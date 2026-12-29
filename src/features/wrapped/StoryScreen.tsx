@@ -131,8 +131,8 @@ export function Story({
         if (document.activeElement === document.body) sceneRef.current?.focus({ preventScroll: true })
     }, [focusKey])
     const final = scene === 'final'
-    // The sticker game comes right before the last page, so the badge is there when that page opens.
-    const finishing = toss || final || scene === 'hello'
+    // From the step before the last page (the wish can be skipped straight to it), so the badge is there when it opens.
+    const finishing = scene === 'wish' || toss || final || scene === 'hello'
     useEffect(() => {
         if (finishing) onFinish?.()
     }, [finishing, onFinish])

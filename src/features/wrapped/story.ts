@@ -107,7 +107,7 @@ export type Scene =
     | Moment
 export const isMoment = (scene: Scene): scene is Moment => Object.hasOwn(artwork, scene)
 
-/** The badge for the member's title. A year without payments has none. */
+/** The badge for the member's title. The four titles for a year without payments or friends brought have none. */
 export function badgeCode(f: WrappedFacts) {
     const title = identity(f)
     if (title === 'guest' || title === 'collector' || title === 'class' || title === 'encore') return null

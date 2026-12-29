@@ -56,12 +56,18 @@ it('claims nothing for a member who already has a Wrapped badge', async () => {
     expect(mockClaim).not.toHaveBeenCalled()
 })
 
+it('claims the badge of a member who only brought friends', async () => {
+    open({ total: 0, joins: 2 })
+    await finish()
+    expect(mockClaim).toHaveBeenCalledWith('WRAPPED_2026_HOST')
+})
+
 it.each<[string, Partial<WrappedFacts>]>([
     ['was only invited', { invited: true }],
     ['only has badges', { badges: 2 }],
     ['only joined', {}],
     ['joined before', { joinedThisYear: false }],
-])('claims nothing for a member without payments who %s', async (_, facts) => {
+])('claims nothing for a member without payments or friends who %s', async (_, facts) => {
     open({ total: 0, ...facts })
     await finish()
     expect(mockClaim).not.toHaveBeenCalled()

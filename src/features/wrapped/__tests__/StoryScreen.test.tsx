@@ -144,20 +144,36 @@ it.each([
     expect(screen.queryByText(/on your profile/)?.textContent ?? null).toBe(line)
 })
 
-// One payment: gift, debut, wish, toss, hello. No final page.
-it('claims the badge once and names it at the end of a short story', async () => {
+// One payment: gift, debut, wish, toss, hello. No final page, and the wish can be skipped straight to the end.
+it('claims the badge once, before the last page of a short story names it', async () => {
     const once = { ...quiet, total: 1, cards: 1, purchaseDays: 1, activeDays: 1, countries: ['AR'] }
     const onFinish = jest.fn()
     renderWithIntl(<Story facts={once} avatar={null} badge="debut" exit={jest.fn()} onFinish={onFinish} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'debut'))
+    expect(onFinish).not.toHaveBeenCalled()
     const line = '“First bite” is on your profile.'
-    for (let i = 0; i < 4 && scene().dataset.scene !== 'hello'; i++) {
-        expect(screen.queryByText(line)).not.toBeInTheDocument()
-        expect(onFinish).toHaveBeenCalledTimes(scene().dataset.scene === 'toss' ? 1 : 0)
-        fireEvent.click(screen.getByRole('button', { name: /^(Next|Skip)$/ }))
-    }
-    expect(scene()).toHaveAttribute('data-scene', 'hello')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(scene()).toHaveAttribute('data-scene', 'wish')
     expect(onFinish).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(line)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(scene()).toHaveAttribute('data-scene', 'hello')
     expect(screen.getByText(line)).toBeInTheDocument()
+    expect(onFinish).toHaveBeenCalledTimes(1)
+})
+
+it('claims the badge at the sticker game of a full story, not earlier', async () => {
+    const onFinish = jest.fn()
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} onFinish={onFinish} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
+    await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'tap'))
+    for (let i = 0; i < 12 && scene().dataset.scene !== 'toss'; i++) {
+        expect(onFinish).not.toHaveBeenCalled()
+        fireEvent.click(screen.getAllByRole('button', { name: /^(Next|Reveal|Skip|Toss Peanut)$/ }).at(-1)!)
+    }
+    expect(scene()).toHaveAttribute('data-scene', 'toss')
+    expect(onFinish).toHaveBeenCalledTimes(1)
 })
