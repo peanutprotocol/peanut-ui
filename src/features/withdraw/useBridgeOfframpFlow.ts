@@ -235,6 +235,8 @@ export function useBridgeOfframpFlow() {
         speed: UsdPayoutSpeed
     } | null>(null)
     const [isFeeChange, setIsFeeChange] = useState(false)
+    // What the review showed at the tap that opened the terms step, which then resumes that tap itself.
+    const tapBeforeTos = useRef<{ speed: UsdPayoutSpeed | null; feeUsd: string | null } | null>(null)
     const heldOption =
         unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
             ? unansweredCreate.option
@@ -537,6 +539,8 @@ export function useBridgeOfframpFlow() {
                 return
             }
             if (remedy === 'accept-tos') {
+                tapBeforeTos.current ??= { speed, feeUsd: speedFeeUsd }
+                if (bankAccount && speed) setSubmitted({ accountId: bankAccount.id, amount: urlAmount, speed })
                 guardWithTos()
             } else if (remedy === 'provide-email') {
                 // the KYC modal could only offer support here; the email sheet clears it
@@ -563,6 +567,17 @@ export function useBridgeOfframpFlow() {
         if (referenceProblem) return
         // and while the USD speeds are still loading
         if (!isSpeedReady) return
+        // A fee read behind the terms step was on no screen the user confirmed: back to the review.
+        const tapped = tapBeforeTos.current
+        tapBeforeTos.current = null
+        if (tapped && (tapped.speed !== speed || Number(speedFeeUsd) > Number(tapped.feeUsd))) {
+            setIsFeeChange(true)
+            setError({
+                showError: true,
+                errorMessage: t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
+            })
+            return
+        }
 
         // The amount is a user-editable URL param — revalidate synchronously
         // before anything fires (Chip review, PR #2917): finite, positive, at
@@ -908,6 +923,7 @@ export function useBridgeOfframpFlow() {
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
                       setSubmitted(null)
+                      tapBeforeTos.current = null
                       void setAskedSpeed(next)
                   },
                   feeUsd: speedFeeUsd,
