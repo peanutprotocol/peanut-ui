@@ -11,7 +11,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { WishPicker } from './WishPicker'
 import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
-import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
+import { LAST_DAY, YEAR_START, type WrappedFacts } from './facts'
 import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
 import { initial, transition, type Card } from './journey'
 import { Toss } from './Toss'
@@ -49,7 +49,7 @@ function dateRange(locale: string) {
     // "up to now" is the device's date, so it never names tomorrow; past the year it stops at Dec 31
     const end =
         now.getFullYear() > new Date(YEAR_START).getUTCFullYear()
-            ? format.format(YEAR_END - 1)
+            ? format.format(LAST_DAY)
             : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(now)
     return { start: format.format(YEAR_START), end }
 }
