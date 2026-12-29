@@ -125,7 +125,7 @@ describe('rates-fees.utils', () => {
                       : row
             ),
         }
-        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '$1 + 0.5%', wire: '$21 + 0.5%', wireRail: '$21' })
+        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '$1 + 0.5%', wire: '$21 + 0.5%', wireRail: '$20' })
         expect(getPctFee(schedule, 'USD', 'withdraw')).toBe(0.005)
         expect(getPctFee(schedule, 'USD', 'add')).toBeNull()
         expect(getPctFee(schedule, 'EUR', 'withdraw')).toBeNull()

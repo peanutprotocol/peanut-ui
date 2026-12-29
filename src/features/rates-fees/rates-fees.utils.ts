@@ -308,11 +308,12 @@ export function usdPayoutFees(
         const percent = formatFeePercent(Number(row.withdrawPctFee) * 100)
         return Number(row.flatFee) > 0 ? `${flat} + ${percent}` : percent
     }
-    const wireRow = schedule.bankTransfers.find((entry) => entry.id === 'usd-wire-out')
+    const flatFeeOf = (id: string) => Number(schedule.bankTransfers.find((entry) => entry.id === id)?.flatFee ?? '0')
+    // what a wire costs on top of an ACH: Peanut's own flat part is in both rows
+    const wireExtra = Math.max(0, flatFeeOf('usd-wire-out') - flatFeeOf('usd-ach-out'))
     return {
         ach: fee('usd-ach-out'),
         wire: fee('usd-wire-out'),
-        // without Peanut's percentage, which the provider does not charge
-        wireRail: formatMoneyFee(wireRow?.flatFee ?? '0', '$', locale),
+        wireRail: formatMoneyFee(String(wireExtra), '$', locale),
     }
 }

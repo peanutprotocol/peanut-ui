@@ -699,6 +699,43 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(mockCreateOfframp.mock.calls[1][0]).toEqual(mockCreateOfframp.mock.calls[0][0])
     })
 
+    it('a changed fee keeps the speed that was sent, when the next read brings the wire back', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.25', bankReceivesUsd: '49.75', minimumUsd: '1.00', block: null }
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({
+            error: 'stale',
+            code: 'FEE_QUOTE_STALE',
+            status: 409,
+            staleFee: { feeUsd: '0.25', bankReceivesUsd: '49.75' },
+        })
+        mockSpeedOptions = usdPayoutSpeedOptions({ fees: null, amountUsd: 50 })
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [
+            ach,
+            { speed: 'wire', feeUsd: '20.25', bankReceivesUsd: '29.75', minimumUsd: '21.00', block: null },
+        ]
+        view.rerender()
+
+        expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach', feeUsd: '0.25' })
+    })
+
+    it('a refused wire lets the ACH go out when the wire is no longer offered for the amount', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '21.00', minimumUsd: '1.00', block: null }
+        const wire = { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '1.00', minimumUsd: '21.00', block: null }
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Low.', code: 'BANK_PAYOUT_AMOUNT_REFUSED', status: 422 })
+        mockSpeedOptions = [ach, wire]
+        const view = renderFlow({ amount: '21', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [ach, { ...wire, block: 'belowMinimum' }]
+        view.rerender()
+
+        expect(view.result.current.usdSpeed!.selected).toBe('ach')
+        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
+    })
+
     it('after a lost answer, tapping the speed that the link asks for is a new choice', async () => {
         armHappyOfframp()
         mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
