@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { WORDMARK } from '@/assets/brand'
-import { type Moment, sticker, stamp } from './story'
+import { type Moment, countryArt, sticker } from './story'
 import styles from './wrapped.module.css'
 
 export function Mark() {
@@ -39,9 +39,13 @@ export function Portrait({ moment }: { moment: Moment }) {
 
 export function Stamps({ countries }: { countries: string[] }) {
     return (
-        <div className={styles.stamps} data-dense={countries.length > 6}>
+        <div
+            className={styles.stamps}
+            data-dense={countries.length > 6}
+            data-rows={countries.length <= 4 ? Math.ceil(countries.length / 2) : undefined}
+        >
             {countries.map((country) => {
-                const file = stamp(country)
+                const file = countryArt(country)
                 return (
                     <div key={country}>
                         {file && <Decal src={file} />}
