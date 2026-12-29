@@ -154,8 +154,10 @@ jest.mock('@/utils/settled-tx-hash.utils', () => ({
     resolveSettledTxHash: ({ txHash }: { txHash?: string }) => ({ hash: txHash ?? null }),
 }))
 
+const mockReturnTo = jest.fn()
 jest.mock('@/hooks/useSafeBack', () => ({
     useSafeBack: () => jest.fn(),
+    useReturnTo: (origin: string) => () => mockReturnTo(origin),
 }))
 
 // mutable: the recovery cases assert the send marker rides along
@@ -268,6 +270,8 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
 const mockSetError = jest.fn()
 const mockSetSelectedBankAccount = jest.fn()
 const mockSetRefusedBankAccount = jest.fn()
+const mockSetSelectedMethod = jest.fn()
+let mockSelectedMethod: { type: string } | null = { type: 'bridge' }
 const bankAccount = { id: 'acct-1', bridgeAccountId: 'ext-1' }
 // mutable: the context-loss recovery cases simulate a refresh that remounted
 // the withdraw-scoped provider without a selected account
@@ -281,6 +285,8 @@ jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
         setError: mockSetError,
         setSelectedBankAccount: mockSetSelectedBankAccount,
         setRefusedBankAccount: mockSetRefusedBankAccount,
+        selectedMethod: mockSelectedMethod,
+        setSelectedMethod: mockSetSelectedMethod,
     }),
 }))
 
@@ -310,6 +316,7 @@ const armHappyOfframp = () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockSelectedMethod = { type: 'bridge' }
     mockSetError.mockReset()
     mockFlowError = { showError: false, errorMessage: '' }
     window.localStorage.clear()
@@ -756,7 +763,7 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         view.rerender()
 
         expect(view.result.current.usdSpeed!.selected).toBe('ach')
-        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(view.result.current.onChangeAmount).toBeUndefined()
         expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
     })
 
@@ -862,7 +869,7 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         act(() => view.result.current.usdSpeed!.onSelect('ach'))
 
         expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
-        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(view.result.current.onChangeAmount).toBeUndefined()
     })
 
     it.each([
@@ -970,7 +977,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             mockFlowError = next
         })
         const view = renderFlow({ amount: '50', step: 'review' })
-        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(view.result.current.onChangeAmount).toBeUndefined()
 
         await act(async () => {
             view.result.current.handleCreateAndInitiateOfframp()
@@ -979,12 +986,52 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
 
         expect(mockSendMoney).not.toHaveBeenCalled()
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
-        expect(view.result.current.isAmountRefused).toBe(true)
+        expect(view.result.current.onChangeAmount).toBeDefined()
 
         await act(async () => {
             view.result.current.setAmountUsd('40')
         })
-        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(view.result.current.onChangeAmount).toBeUndefined()
+    })
+
+    it.each<[string, Record<string, string>, string]>([
+        ['USD', { amount: '50' }, '/withdraw?step=amount&amount=50'],
+        ['an amount typed in EUR', { destinationAmount: '45' }, '/withdraw?step=amount&destinationAmount=45'],
+        [
+            'USD typed for a EUR account',
+            { amount: '50', currency: 'eur' },
+            '/withdraw?step=amount&amount=50&amountCurrency=usd',
+        ],
+    ])('changing a refused amount opens the amount step, account kept: %s', async (_, params, url) => {
+        const { currency, ...search } = params
+        if (currency || search.destinationAmount) {
+            mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+            mockQuote = { rate: '0.9', sourceAmount: '50.00' }
+        }
+        mockCreateOfframp.mockResolvedValue({
+            error: 'This amount cannot be sent to a bank.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        mockSetError.mockImplementation((next: typeof mockFlowError) => {
+            mockFlowError = next
+        })
+        const view = renderFlow({ ...search, step: 'review' })
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        view.rerender()
+
+        act(() => view.result.current.onChangeAmount!())
+        expect(mockReturnTo).toHaveBeenCalledWith(url)
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+        expect(mockSetSelectedMethod).not.toHaveBeenCalled()
+
+        // after a reload the amount step would fall back to the method list without a method
+        mockSelectedMethod = null
+        view.rerender()
+        act(() => view.result.current.onChangeAmount!())
+        expect(mockSetSelectedMethod).toHaveBeenCalledWith({ type: 'bridge', countryPath: 'us', title: 'To Bank' })
     })
 
     // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
@@ -1012,7 +1059,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             view.result.current.handleCreateAndInitiateOfframp()
         })
 
-        expect(view.result.current.isAmountRefused).toBe(false)
+        expect(view.result.current.onChangeAmount).toBeUndefined()
         expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'Bridge is down' })
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })

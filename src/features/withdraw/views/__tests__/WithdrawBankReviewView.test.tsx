@@ -40,7 +40,7 @@ const Harness = ({
     onRetryQuote,
     isSubmitReady = true,
     onAddBankAccountAgain,
-    isAmountRefused,
+    onChangeAmount,
 }: {
     rail: string
     isLoading?: boolean
@@ -50,7 +50,7 @@ const Harness = ({
     onRetryQuote?: () => void
     isSubmitReady?: boolean
     onAddBankAccountAgain?: () => void
-    isAmountRefused?: boolean
+    onChangeAmount?: () => void
 }) => {
     const [reference, setReference] = React.useState('')
     const spec = bankReferenceSpecForRail(rail)
@@ -76,7 +76,7 @@ const Harness = ({
             onSubmit={jest.fn()}
             onRetryQuote={onRetryQuote}
             onAddBankAccountAgain={onAddBankAccountAgain}
-            isAmountRefused={isAmountRefused}
+            onChangeAmount={onChangeAmount}
             providerId="bridge-eea"
             {...noAddMoney}
         />
@@ -209,9 +209,12 @@ describe('WithdrawBankReviewView — the optional reference', () => {
         expect(onAddBankAccountAgain).toHaveBeenCalled()
     })
 
-    it('a refused amount shows its error with no Retry, which would send the same amount', () => {
-        renderWithIntl(<Harness rail="sepa" showError isAmountRefused />)
-        expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
+    it('a refused amount offers to change it instead of Retry, which would send the same amount', () => {
+        const onChangeAmount = jest.fn()
+        renderWithIntl(<Harness rail="sepa" showError onChangeAmount={onChangeAmount} />)
+        expect(screen.queryByRole('button', { name: /retry|withdraw/i })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Change amount' }))
+        expect(onChangeAmount).toHaveBeenCalledTimes(1)
         expect(screen.getByText('Something went wrong')).toBeInTheDocument()
     })
 

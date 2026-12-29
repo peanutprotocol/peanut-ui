@@ -47,7 +47,7 @@ import { usePointsCalculation } from '@/hooks/usePointsCalculation'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { withdrawCountryUrl } from '@/utils/native-routes'
-import { useSafeBack } from '@/hooks/useSafeBack'
+import { useReturnTo, useSafeBack } from '@/hooks/useSafeBack'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { useTranslations } from 'next-intl'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
@@ -61,6 +61,7 @@ import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
 import { useSubmissionKey } from '@/hooks/useSubmissionKey'
 import { bankStepGuards } from './step-guards'
+import { withdrawAmountStepUrl } from './routes'
 import {
     BRIDGE_OFFRAMP_MIN_USD,
     bankPayoutMinimum,
@@ -134,6 +135,8 @@ export function useBridgeOfframpFlow() {
         selectedBankAccount: bankAccount,
         setSelectedBankAccount,
         setRefusedBankAccount,
+        selectedMethod,
+        setSelectedMethod,
         error,
         setError,
     } = useWithdrawFlow()
@@ -441,6 +444,14 @@ export function useBridgeOfframpFlow() {
     }, [country, router, fromSendFlow])
 
     const onBack = useSafeBack(fromSendFlow ? '/send' : '/withdraw')
+    const returnToAmountStep = useReturnTo(
+        withdrawAmountStepUrl({
+            method: fromSendFlow ? 'bank' : null,
+            amount: urlAmount,
+            destinationAmount,
+            amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+        })
+    )
 
     // Calculate points API call. Once the offramp executed, the estimate keys
     // off the EXECUTED amount — the URL stays editable after completion, and
@@ -928,7 +939,16 @@ export function useBridgeOfframpFlow() {
         pointsData,
         onBack,
         handleCreateAndInitiateOfframp,
-        isAmountRefused: error.showError && refusedAmount?.amount === typedAmount,
+        // Set while the refused amount stands. The error stays up until the amount step reads the amount again:
+        // cleared here, it would put Withdraw under a second tap.
+        onChangeAmount:
+            error.showError && refusedAmount?.amount === typedAmount
+                ? () => {
+                      // a reload keeps the account (it is in the URL) and loses the method, which the amount step needs
+                      if (!selectedMethod) setSelectedMethod({ type: 'bridge', countryPath: country, title: 'To Bank' })
+                      returnToAmountStep()
+                  }
+                : undefined,
         // Clearing the account sends the review back to this country's bank
         // form with the amount kept (see the redirect effect above).
         onAddBankAccountAgain: isBankAccountNotUsable
