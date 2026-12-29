@@ -314,6 +314,25 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
 
+    it.each(['available', 'not_set_up'] as const)(
+        'at the limit an account never opened (%s) shows no pill and still opens the limit drawer; an open one keeps its pill',
+        (word) => {
+            const { drawer } = renderDrawer(
+                model([
+                    { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' },
+                    { corridor: 'FASTER_PAYMENTS_GB', currency: 'GBP', word, link: 'ask-support' },
+                ])
+            )
+            expect(within(drawer).getByRole('button', { name: /USD account/ })).toHaveTextContent(
+                /^USD accountAvailable$/
+            )
+            const row = within(drawer).getByRole('button', { name: /GBP account/ })
+            expect(row).toHaveTextContent(/^GBP account$/)
+            fireEvent.click(row)
+            expect(screen.getByTestId('verification-limit-drawer')).toBeInTheDocument()
+        }
+    )
+
     it('keeps bank rows single-line with no second summary repeating or contradicting the step link', () => {
         const addressRow: AccountRow = {
             corridor: 'ACH_US',
