@@ -128,11 +128,15 @@ export function AddMoneyOptions() {
                 }}
             />
             <div className="flex flex-col gap-4" data-testid="add-money-options-list">
-                {!deposit.isLoading && !deposit.isError && open.length > 0 && deposit.accountLimit !== undefined && (
-                    <div className="flex justify-end">
-                        <AccountCounter used={deposit.slotsHeld} cap={deposit.accountLimit} />
-                    </div>
-                )}
+                {!deposit.isLoading &&
+                    !deposit.isError &&
+                    open.length > 0 &&
+                    deposit.accountLimit !== undefined &&
+                    !deposit.offer && (
+                        <div className="flex justify-end">
+                            <AccountCounter used={deposit.slotsHeld} cap={deposit.accountLimit} />
+                        </div>
+                    )}
                 {(readyOnly && readiness.isLoading) || deposit.isLoading ? (
                     <Loading />
                 ) : deposit.isError ? (

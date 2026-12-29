@@ -2393,6 +2393,196 @@ const VA_READY_RESPONSE = {
 
 const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
 
+// Accounts that cost money (TASK-26027): one is free, each one more costs OFFER. All of it is off until the API
+// sends `extraAccounts`.
+const OFFER = { priceUsd: 10, months: 6, left: 4 }
+const EXTRA = { blockedBy: 'account-limit', extra: true } as const
+const CLAIMABLE_MXN: ClaimableCorridor = {
+    ...DEPOSIT_ACCOUNT_MXN,
+    method: 'SPEI_MX',
+    matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender },
+}
+const EXTRA_CLAIMABLE: ClaimableCorridor[] = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_MXN].map((offer) => ({
+    ...offer,
+    ...EXTRA,
+}))
+const PAID_CHARGE = 'fixture-bank-account-payment'
+const orderPayment = (status: string) => ({ chargeId: PAID_CHARGE, amountUsd: 10, months: 6, status })
+const listedPayment = (status: string) => ({
+    method: 'ACH_US',
+    currency: 'USD',
+    status,
+    amountUsd: 10,
+    chargeId: PAID_CHARGE,
+})
+/** One held EUR account at a limit of one, with everything else on sale. */
+const PAID_ACCOUNTS = {
+    depositAccounts: [DEPOSIT_ACCOUNT_EUR],
+    accountLimit: 1,
+    accountsHeld: 1,
+    claimable: EXTRA_CLAIMABLE,
+    extraAccounts: { offer: OFFER, payments: [] },
+}
+const paidAccounts = (
+    about: string,
+    route: string,
+    accounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    route,
+    about,
+    balance: '25',
+    ...extra,
+    responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': accounts, ...extra.responses },
+})
+const HUB = '/add-money?method=bank'
+const PAUSED_EUR: ClaimableCorridor = {
+    ...CLAIMABLE_EUR,
+    reopens: true,
+    paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
+    closedUnusedAt: '2026-08-01T14:05:00.000Z',
+}
+const PAID_EUR = { ...DEPOSIT_ACCOUNT_EUR, paid: { until: '2027-06-30T00:00:00.000Z' } }
+const RENEWABLE_EUR = {
+    ...DEPOSIT_ACCOUNT_EUR,
+    paid: { until: '2027-06-30T00:00:00.000Z', renewal: { priceUsd: 10, months: 6 } },
+}
+const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
+    'bank-accounts-pick-free': paidAccounts('No account yet: one is free, and the title says so.', HUB, {
+        ...PAID_ACCOUNTS,
+        depositAccounts: [],
+        accountsHeld: 0,
+        claimable: [CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW, CLAIMABLE_MXN],
+    }),
+    'bank-accounts-open-free': paidAccounts(
+        'Opening the free account: it is the one, and the small line says what more cost.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        {
+            ...PAID_ACCOUNTS,
+            depositAccounts: [],
+            accountsHeld: 0,
+            claimable: [{ ...CLAIMABLE_EUR, pausesIfIdle: true }],
+        },
+        { fullPage: true }
+    ),
+    'bank-accounts-open-free-only': paidAccounts(
+        'The same step while paid accounts are off: one free account, and no price.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        { depositAccounts: [], accountLimit: 1, accountsHeld: 0, claimable: [CLAIMABLE_EUR] },
+        { fullPage: true }
+    ),
+    'bank-accounts-add-another': paidAccounts(
+        'The free account is open: each of the others stands with its price.',
+        HUB,
+        PAID_ACCOUNTS,
+        {
+            capture: {
+                actions: [{ clickSelector: '[data-testid="open-accounts-toggle"]' }],
+                expectSelector: '[data-testid="deposit-account-ACH_US"]',
+            },
+        }
+    ),
+    'bank-account-pay': paidAccounts(
+        'One more account: the price, the period, its end and the refund stand with the one button.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS
+    ),
+    'bank-account-pay-short': paidAccounts(
+        'The same with $3 in the balance: the button adds what is missing.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS,
+        { balance: '3' }
+    ),
+    'bank-account-pay-swap': paidAccounts(
+        'The free account was never used: switching is free, and paying keeps both.',
+        `${HUB}&step=claim&corridor=ACH_US`,
+        {
+            ...PAID_ACCOUNTS,
+            claimable: [
+                { ...CLAIMABLE_USD_PREVIEW, ...EXTRA, swapFrom: { id: DEPOSIT_ACCOUNT_EUR.id, currency: 'EUR' } },
+            ],
+        },
+        { fullPage: true }
+    ),
+    'bank-account-pay-checking': paidAccounts(
+        'The payment is on its way: no button, and no word of a failure.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('confirming')] } },
+        {
+            responses: {
+                'POST /users/deposit-accounts': { outcome: 'payment_required', payment: orderPayment('confirming') },
+            },
+            completeResponses: ['POST /users/deposit-accounts'],
+        }
+    ),
+    'bank-account-pay-opening': paidAccounts(
+        'Paid: the account is being opened.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('opening')] } },
+        {
+            responses: { 'POST /users/deposit-accounts': { outcome: 'opening', payment: orderPayment('opening') } },
+            completeResponses: ['POST /users/deposit-accounts'],
+        }
+    ),
+    'bank-account-pay-review': paidAccounts(
+        'Nobody can say yet where the money is: support, and no pay button.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('review')] } }
+    ),
+    'bank-account-pay-refund': paidAccounts(
+        'It did not open after the payment: the $10 is on its way back.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS,
+        {
+            responses: {
+                'POST /users/deposit-accounts': { outcome: 'payment_refunded', payment: orderPayment('refund_owed') },
+            },
+            completeResponses: ['POST /users/deposit-accounts'],
+            capture: {
+                actions: [{ clickSelector: '[data-testid="account-payment-pay"]' }],
+                expectSelector: '[data-testid="account-wait"]',
+            },
+        }
+    ),
+    'bank-accounts-refunded': paidAccounts('The list after it: the $10 is back.', HUB, {
+        ...PAID_ACCOUNTS,
+        extraAccounts: { offer: OFFER, payments: [listedPayment('refunded')] },
+    }),
+    'bank-account-paid': paidAccounts(
+        'A paid account: until when, in one quiet line under its details.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [PAID_EUR] },
+        { fullPage: true }
+    ),
+    'bank-account-renewal': paidAccounts(
+        'Its last two weeks: the day it pauses, and the way to keep it.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [RENEWABLE_EUR] },
+        { fullPage: true }
+    ),
+    'bank-account-renew': paidAccounts(
+        'Six more months of the same account, on the same payment screen.',
+        `${HUB}&step=pay&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [RENEWABLE_EUR] }
+    ),
+    'bank-account-paused': paidAccounts(
+        'No money arrived, so the account is paused: what happens to payments, and Switch on.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        { depositAccounts: [], accountLimit: 1, accountsHeld: 0, claimable: [PAUSED_EUR] }
+    ),
+    'bank-account-paused-paid': paidAccounts(
+        'The paid time of the EUR account ended: switching it on costs the same $10.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        {
+            ...PAID_ACCOUNTS,
+            depositAccounts: [DEPOSIT_ACCOUNT_USD],
+            claimable: [
+                { ...PAUSED_EUR, ...EXTRA, paused: { since: '2026-08-01T14:05:00.000Z', reason: 'unpaid' as const } },
+            ],
+        }
+    ),
+}
+
 // The celebration only appears for a claim in this session. The first read
 // offers the account and the refetch after the claim returns its details.
 // Where the owner lives decides what the screen leads with: a transfer from their own bank, or sharing the details.
@@ -8571,6 +8761,7 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'A link straight to the USD claim for a Bangladesh resident: the drawer says USD is not available where they live, with no ID check offered.',
         responses: PAPERWORK_BANGLADESH_RESPONSE,
     },
+    ...PAID_ACCOUNT_FIXTURES,
     'get-paid-claim': {
         route: '/add-money?method=bank&step=claim&corridor=ACH_US',
         // The payer terms sit under the benefit rows, below the fold at 375.

@@ -3176,7 +3176,9 @@
             "depositOrderExpired": "Deposit order expired",
             "verificationDeposit": "Verification deposit",
             "accountUnlock": "Account unlock",
-            "accountUnlockRefund": "Account unlock refund"
+            "accountUnlockRefund": "Account unlock refund",
+            "bankAccountPayment": "Bank account, 6 months",
+            "bankAccountRefund": "Bank account refund"
         },
         "nameInSentence": {
             "merchant": "merchant",
@@ -5444,7 +5446,7 @@
             "copReference": "In your banking app, use the key and include the reference every time.",
             "copyIban": "Copy IBAN",
             "cta": "See bank details",
-            "reopened": "{currency} account reopened",
+            "reopened": "{currency} account is on again",
             "sameDetails": "The bank details are the same as before.",
             "newDetails": "The bank details have changed. Send the new ones to anyone who pays you."
         },
@@ -5482,8 +5484,12 @@
             "errorRetry": "Try again",
             "badgeUnderReview": "Under review",
             "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}",
-            "closesOn": "Closes {day}",
-            "switchRow": "Replaces the {from} account"
+            "closesOn": "Pauses {day}",
+            "switchRow": "Replaces the {from} account",
+            "pickFree": "{limit, plural, one {Pick your free account} other {Pick your free accounts}}",
+            "addAnother": "Add another",
+            "priceFor": "{price} for {months, plural, one {# month} other {# months}}",
+            "oneTimeLine": "Just one payment? <link>Use a one-time transfer.</link>"
         },
         "claim": {
             "heading": "Get paid in {currency}",
@@ -5505,7 +5511,6 @@
             "swapTitle": "Switch to {currency}",
             "swapBody": "Switching closes the {from} account. It is free, and possible only once.",
             "swapCloses": "Money sent to the old {from} details goes back to the sender.",
-            "closesIfUnused": "Closes after about five weeks without a payment",
             "swapClosed": "Your {from} account is closed.",
             "swapNoticeTitle": "This closes the {from} account for good",
             "swapConfirmTitle": "Switch to {currency}?",
@@ -5513,9 +5518,16 @@
             "swapKeep": "Keep {from} account",
             "swapTopUp": "One-time {currency} transfer",
             "swapTopUpBody": "Add {currency} once. The {from} account stays open.",
-            "closesIfUnusedBody": "We tell you 30 days before.",
             "reopenTitle": "Reopen {currency} account",
-            "closedUnusedReopen": "This account closed on {day} because no money arrived. You can reopen it."
+            "closedUnusedReopen": "This account closed on {day} because no money arrived. You can reopen it.",
+            "ctaFree": "Open free {currency} account",
+            "freeAccounts": "{limit, plural, one {You get one free account.} other {You get # free accounts.}}",
+            "moreCost": "More are {price} for {months, plural, one {# month} other {# months}}.",
+            "keepBoth": "Keep both for {price}",
+            "pausesIfIdle": "If no money arrives for 3 months, we may pause it.",
+            "pausesIfUnused": "If no money arrives in about five weeks, we pause it.",
+            "pausesIfIdleOrUnused": "If no money arrives for 3 months, or five weeks for a new account, we may pause it.",
+            "pauseNotice": "We tell you 30 days before, and you can switch it on again."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5545,7 +5557,10 @@
             "closingKeptTitle": "{currency} account kept until {day}",
             "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good.",
             "newDetailsTitle": "These bank details are new",
-            "newDetailsBody": "Send them to anyone who pays you."
+            "newDetailsBody": "Send them to anyone who pays you.",
+            "paidUntil": "Paid until {day}",
+            "paidStaysFree": "Paid until {day}, then free",
+            "renewLine": "Renew for {price}"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5786,6 +5801,39 @@
             "noFee": "No Peanut fee.",
             "converted": "Converted to USD at the exchange rate. A conversion fee applies.",
             "seeRates": "See exchange rates"
+        },
+        "paused": {
+            "title": "{currency} account paused",
+            "body": "Payments to it go back to the sender.",
+            "cta": "Switch it on",
+            "small": "The bank details can change. We tell you if they do.",
+            "switchingTitle": "Switching on the {currency} account",
+            "switchingBody": "This can take a few minutes."
+        },
+        "pay": {
+            "openTitle": "Add an account in {currency}",
+            "switchOnTitle": "Switch on the {currency} account",
+            "renewTitle": "Keep the {currency} account",
+            "price": "{price} for {months, plural, one {# month} other {# months}}. No automatic renewal.",
+            "priceMore": "{price} for {months, plural, one {# more month} other {# more months}}. No automatic renewal.",
+            "small": "Without a renewal it then pauses. You get the {price} back if the account doesn’t open.",
+            "smallRenew": "Without a payment it pauses on {day}.",
+            "checkingTitle": "Confirming your {amount} payment",
+            "checkingBody": "We’re checking it. No need to pay again.",
+            "openingTitle": "{amount} received",
+            "openingBody": "We’re opening your account.",
+            "reviewTitle": "We’re checking your {amount} payment",
+            "reviewBody": "Don’t pay again.",
+            "refundTitle": "The account didn’t open",
+            "renewRefundTitle": "The account wasn’t renewed",
+            "refundOwedBody": "Your {amount} is on its way back.",
+            "refundedBody": "Your {amount} is back in your balance.",
+            "seeAccounts": "See accounts",
+            "rowOpening": "Opening the account",
+            "rowRefundOwed": "{amount} is on its way back",
+            "rowRefunded": "{amount} is back in the balance",
+            "rowChecking": "Confirming the payment",
+            "rowReview": "Checking the payment"
         }
     },
     "provider": {

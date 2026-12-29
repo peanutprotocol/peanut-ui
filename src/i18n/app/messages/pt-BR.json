@@ -3176,7 +3176,9 @@
             "depositOrderExpired": "O pedido de depósito expirou",
             "verificationDeposit": "Depósito de verificação",
             "accountUnlock": "Desbloqueio da conta",
-            "accountUnlockRefund": "Reembolso do desbloqueio"
+            "accountUnlockRefund": "Reembolso do desbloqueio",
+            "bankAccountPayment": "Conta bancária, 6 meses",
+            "bankAccountRefund": "Reembolso da conta bancária"
         },
         "nameInSentence": {
             "merchant": "estabelecimento",
@@ -5444,7 +5446,7 @@
             "copReference": "No app do seu banco, use a chave e inclua sempre a referência.",
             "copyIban": "Copiar IBAN",
             "cta": "Ver dados bancários",
-            "reopened": "Conta em {currency} reaberta",
+            "reopened": "A conta em {currency} está ativa de novo",
             "sameDetails": "Os dados bancários são os mesmos de antes.",
             "newDetails": "Os dados bancários mudaram. Envie os novos para quem paga você."
         },
@@ -5482,8 +5484,12 @@
             "errorRetry": "Tentar de novo",
             "badgeUnderReview": "Em análise",
             "accountLimitNotice": "{left, plural, one {Você pode abrir mais # conta bancária, e depois não dá para mudar a moeda dela.} other {Você pode abrir # contas bancárias, e depois não dá para mudar a moeda delas.}}",
-            "closesOn": "Fecha em {day}",
-            "switchRow": "Substitui a conta em {from}"
+            "closesOn": "Pausa em {day}",
+            "switchRow": "Substitui a conta em {from}",
+            "pickFree": "{limit, plural, one {Escolha uma conta grátis} other {Escolha # contas grátis}}",
+            "addAnother": "Adicionar outra",
+            "priceFor": "{price} por {months, plural, one {# mês} other {# meses}}",
+            "oneTimeLine": "É só um pagamento? <link>Use uma transferência única.</link>"
         },
         "claim": {
             "heading": "Receba pagamentos em {currency}",
@@ -5505,7 +5511,6 @@
             "swapTitle": "Trocar para {currency}",
             "swapBody": "Ao trocar, a conta em {from} fecha. É grátis e só dá para fazer uma vez.",
             "swapCloses": "O dinheiro enviado para os dados antigos em {from} volta para quem enviou.",
-            "closesIfUnused": "Fecha após cerca de cinco semanas sem pagamentos",
             "swapClosed": "Sua conta em {from} foi fechada.",
             "swapNoticeTitle": "Isto fecha a conta em {from} de vez",
             "swapConfirmTitle": "Trocar para {currency}?",
@@ -5513,9 +5518,16 @@
             "swapKeep": "Manter a conta em {from}",
             "swapTopUp": "Transferência única em {currency}",
             "swapTopUpBody": "Adicione {currency} uma única vez. A conta em {from} continua aberta.",
-            "closesIfUnusedBody": "Avisamos 30 dias antes.",
             "reopenTitle": "Reabrir conta em {currency}",
-            "closedUnusedReopen": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Você pode reabri-la."
+            "closedUnusedReopen": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Você pode reabri-la.",
+            "ctaFree": "Abrir conta grátis em {currency}",
+            "freeAccounts": "{limit, plural, one {Você tem uma conta grátis.} other {Você tem # contas grátis.}}",
+            "moreCost": "Cada conta a mais custa {price} por {months, plural, one {# mês} other {# meses}}.",
+            "keepBoth": "Manter as duas por {price}",
+            "pausesIfIdle": "Se não chegar dinheiro em 3 meses, podemos pausar a conta.",
+            "pausesIfUnused": "Se não chegar dinheiro em cerca de cinco semanas, pausamos a conta.",
+            "pausesIfIdleOrUnused": "Se não chegar dinheiro em 3 meses, ou em cinco semanas se a conta for nova, podemos pausar a conta.",
+            "pauseNotice": "Avisamos 30 dias antes, e dá para ativar de novo."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5545,7 +5557,10 @@
             "closingKeptTitle": "Conta em {currency} mantida até {day}",
             "closingKeptBody": "Ela fecha nesse dia se não receber dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta de vez.",
             "newDetailsTitle": "Estes dados bancários são novos",
-            "newDetailsBody": "Envie-os para quem paga você."
+            "newDetailsBody": "Envie-os para quem paga você.",
+            "paidUntil": "Paga até {day}",
+            "paidStaysFree": "Paga até {day}, depois grátis",
+            "renewLine": "Renovar por {price}"
         },
         "share": {
             "copyCta": "Copiar todos os dados",
@@ -5786,6 +5801,39 @@
             "noFee": "Sem taxa do Peanut.",
             "converted": "Convertido para USD pela cotação. Aplica-se uma taxa de conversão.",
             "seeRates": "Ver cotações"
+        },
+        "paused": {
+            "title": "Conta em {currency} pausada",
+            "body": "Os pagamentos para esta conta voltam para quem enviou.",
+            "cta": "Ativar de novo",
+            "small": "Os dados bancários podem mudar. Se mudarem, avisamos você.",
+            "switchingTitle": "Reativando a conta em {currency}",
+            "switchingBody": "Isso pode levar alguns minutos."
+        },
+        "pay": {
+            "openTitle": "Adicionar uma conta em {currency}",
+            "switchOnTitle": "Reativar a conta em {currency}",
+            "renewTitle": "Manter a conta em {currency}",
+            "price": "{price} por {months, plural, one {# mês} other {# meses}}. Sem renovação automática.",
+            "priceMore": "{price} por mais {months, plural, one {# mês} other {# meses}}. Sem renovação automática.",
+            "small": "Sem renovação, a conta é pausada no fim. Se ela não abrir, você recebe os {price} de volta.",
+            "smallRenew": "Sem um pagamento, ela é pausada em {day}.",
+            "checkingTitle": "Confirmando seu pagamento de {amount}",
+            "checkingBody": "Estamos verificando. Não precisa pagar de novo.",
+            "openingTitle": "Recebemos {amount}",
+            "openingBody": "Estamos abrindo sua conta.",
+            "reviewTitle": "Estamos verificando seu pagamento de {amount}",
+            "reviewBody": "Não pague de novo.",
+            "refundTitle": "A conta não foi aberta",
+            "renewRefundTitle": "A conta não foi renovada",
+            "refundOwedBody": "Vamos devolver seus {amount}.",
+            "refundedBody": "Seus {amount} já estão no seu saldo.",
+            "seeAccounts": "Ver contas",
+            "rowOpening": "Abrindo a conta",
+            "rowRefundOwed": "Os {amount} estão voltando para o saldo",
+            "rowRefunded": "Os {amount} já voltaram para o saldo",
+            "rowChecking": "Confirmando o pagamento",
+            "rowReview": "Verificando o pagamento"
         }
     },
     "provider": {

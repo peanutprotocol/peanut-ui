@@ -14,6 +14,8 @@ import type {
     ClaimableCorridor,
     DepositAccountView,
     DepositCorridor,
+    ExtraAccountOffer,
+    ExtraAccountPayment,
     UnavailableCause,
     UnavailableCorridor,
 } from './types'
@@ -34,6 +36,12 @@ export interface HubAccounts extends VirtualAccountsInput {
     slotsHeld: number
     /** this user's account limit, where the backend sends it */
     accountLimit?: number
+    /** what one more account costs; absent while none can be bought */
+    offer?: ExtraAccountOffer
+    /** payments for accounts that are unfinished, or came back lately */
+    payments?: readonly ExtraAccountPayment[]
+    /** one transfer, with no account; absent where no listed currency has it */
+    onOneTime?: () => void
     isLoading: boolean
     /** the accounts could not be read at all */
     isError: boolean

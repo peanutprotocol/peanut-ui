@@ -21,6 +21,7 @@ import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import type { UnlockRow } from '@/utils/unlock-payments.utils'
+import { formatBankAmount } from '@/utils/currency'
 import { formatEffectiveDate } from '@/utils/format.utils'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
@@ -40,6 +41,8 @@ import {
     type HubAccounts,
     type OpenAccountRow,
 } from '../hubRows'
+import { unfinishedPayment } from '../accountOrder'
+import { opensAtLimit } from '../depositGate'
 import { isPausedCorridor } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
 import { Skeleton } from '@/components/0_Bruddle/Skeleton'
@@ -48,6 +51,7 @@ import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { useResidenceIso2s } from '../useResidenceIso2s'
 import { AccountCounter } from './AccountCounter'
 import { ClosedRowDrawer } from './ClosedRowDrawer'
+import { PaymentRows } from './PaymentRows'
 import { CorridorFlag } from './CorridorFlag'
 
 /**
@@ -126,8 +130,17 @@ export function AccountsHubList({
     const { held, open } = accounts
         ? virtualAccountRows(accounts, claimsEnabled, identityFailed, residenceAccountCorridor(residenceIso2s))
         : { held: [], open: [] }
+    const { offer, payments = [] } = accounts ?? {}
+    // a payment for an account that is not open yet has its own row; more months of an open one do not need one
+    const heldIds = new Set(held.map((corridor) => accounts?.accounts[corridor]?.id))
+    const paymentRows = payments.filter(
+        ({ depositAccountId, status }) =>
+            status === 'refund_owed' || status === 'refunded' || !depositAccountId || !heldIds.has(depositAccountId)
+    )
     const shownHeld = held.filter((corridor) => matches(corridor, railName(corridor)))
-    const shownOpen = open.filter((row) => matches(row.corridor, railName(row.corridor)))
+    const shownOpen = open.filter(
+        (row) => matches(row.corridor, railName(row.corridor)) && !unfinishedPayment(payments, row.corridor)
+    )
     // Each corridor the address step holds, reported once per state while the list is on screen (TASK-24662).
     const addressRows = open.flatMap((row) => {
         const state = addressStepOf(accounts?.unavailable?.[row.corridor], accounts?.gates[row.corridor])
@@ -175,7 +188,10 @@ export function AccountsHubList({
     // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
     const paused = (corridor: DepositCorridor) => isPausedCorridor(accounts?.unavailable?.[corridor])
     const openWord = (row: OpenAccountRow, oneTime: boolean): StatusWord | null => {
-        if (paused(row.corridor)) return 'paused'
+        // by the provider, or by us until the user switches it on
+        if (paused(row.corridor) || termsOf(row.corridor)?.paused) return 'paused'
+        // the price stands in the pill's place
+        if (termsOf(row.corridor)?.extra) return null
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.
@@ -191,6 +207,7 @@ export function AccountsHubList({
      * IS the count, and below the default the default holds.
      */
     const slotsHeld = accounts?.slotsHeld ?? 0
+    const termsOf = (corridor: DepositCorridor) => accounts?.claimable?.[corridor]
     const blockedByLimit = DEPOSIT_RAIL_ORDER.some(
         (corridor) => accounts?.claimable?.[corridor]?.blockedBy === 'account-limit'
     )
@@ -211,7 +228,8 @@ export function AccountsHubList({
     // (`useDepositCountryRouting` makes the same call for a country).
     // An account that can be swapped for this one opens the claim step, which offers the top-up too.
     const limitTopUp = (row: OpenAccountRow) =>
-        !accounts?.claimable?.[row.corridor]?.swapFrom &&
+        !opensAtLimit(termsOf(row.corridor)) &&
+        !termsOf(row.corridor)?.paused &&
         (atLimit || accounts?.claimable?.[row.corridor]?.blockedBy === 'account-limit') &&
         !row.identityRefused &&
         !paused(row.corridor) &&
@@ -221,7 +239,8 @@ export function AccountsHubList({
     // the fold sits under the held rows; a search lists every match instead
     const foldOpen = held.length > 0 && !searching
     const counter =
-        claimsEnabled && !isError && accountLimit !== undefined ? (
+        // before the first pick the title says how many are free, and with a price on every row there is no limit to count
+        claimsEnabled && !isError && accountLimit !== undefined && slotsHeld > 0 && !offer ? (
             <AccountCounter used={slotsHeld} cap={accountLimit} />
         ) : undefined
 
@@ -229,7 +248,8 @@ export function AccountsHubList({
     // With a limit of one it can, once (the free swap), so there is nothing to warn about.
     // Only where a listed row opens: a refused identity, a closed residence or a search can leave no pick to make.
     const limitNotice =
-        counter &&
+        claimsEnabled &&
+        !isError &&
         accountLimit !== undefined &&
         accountLimit > 1 &&
         !atLimit &&
@@ -254,7 +274,8 @@ export function AccountsHubList({
         word: StatusWord | null,
         onClick: () => void,
         position?: 'middle' | 'bottom',
-        body?: string
+        body?: string,
+        price?: string
     ) => (
         <ListItem
             key={corridor}
@@ -263,7 +284,13 @@ export function AccountsHubList({
             title={DEPOSIT_RAILS[corridor].currency}
             body={body}
             bodyWrap
-            trailing={word ? <StatusPill word={word} /> : null}
+            trailing={
+                word ? (
+                    <StatusPill word={word} />
+                ) : price ? (
+                    <span className="text-body-s text-foreground-secondary">{price}</span>
+                ) : null
+            }
             chevron={!isError && !isBlockedOrReviewWord(word)}
             disabled={isError}
             onClick={onClick}
@@ -311,10 +338,10 @@ export function AccountsHubList({
             {shownOpen.map((row, index) => {
                 const topUp = limitTopUp(row)
                 const canOpen = row.openable && !capFirst(row.corridor)
-                const swapFrom = accounts?.claimable?.[row.corridor]?.swapFrom
+                const { swapFrom, extra } = termsOf(row.corridor) ?? {}
                 const body = topUp
                     ? t('list.oneTimeTransfer')
-                    : swapFrom
+                    : swapFrom && !extra
                       ? t('list.switchRow', { from: swapFrom.currency })
                       : canOpen && accountHolder(DEPOSIT_RAILS[row.corridor].currency) === 'provider'
                         ? t('list.partnerHeld')
@@ -335,19 +362,44 @@ export function AccountsHubList({
                         )
                     },
                     inFold ? (index === shownOpen.length - 1 ? 'bottom' : 'middle') : undefined,
-                    body
+                    body,
+                    extra && offer
+                        ? t('list.priceFor', {
+                              price: formatBankAmount(offer.priceUsd, 'USD'),
+                              months: offer.months,
+                          })
+                        : undefined
                 )
             })}
         </ListGroup>
     )
-    const closesOn = (corridor: DepositCorridor) => {
-        const day = formatEffectiveDate(accounts?.accounts[corridor]?.closing?.closesAt, locale)
+    const pausesOn = (corridor: DepositCorridor) => {
+        const { closing, paid } = accounts?.accounts[corridor] ?? {}
+        const day = formatEffectiveDate(closing?.closesAt ?? (paid?.renewal && paid.until), locale)
         return day ? t('list.closesOn', { day }) : undefined
     }
     const heldRows = shownHeld.map((corridor) =>
-        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor), undefined, closesOn(corridor))
+        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor), undefined, pausesOn(corridor))
     )
     const showFold = foldOpen && shownOpen.length > 0
+    // before the first pick: this is the account, or the accounts, that cost nothing
+    const openTitle =
+        slotsHeld > 0 || held.length > 0
+            ? t('list.addAnother')
+            : claimsEnabled && !isError && accounts?.accountLimit
+              ? t('list.pickFree', { limit: accounts.accountLimit })
+              : t('list.openTitle')
+    const oneTime = !isLoading && !isError && !searching && accounts?.onOneTime && shownOpen.length > 0 && (
+        <p className="text-body-s text-foreground-secondary" data-testid="one-time-line">
+            {t.rich('list.oneTimeLine', {
+                link: (chunks) => (
+                    <button type="button" className="underline underline-offset-2" onClick={accounts.onOneTime}>
+                        {chunks}
+                    </button>
+                ),
+            })}
+        </p>
+    )
     const accountSkeletons = isLoading
         ? (accounts?.corridors.filter((corridor) => isClaimable(DEPOSIT_RAILS[corridor])).length ?? 0)
         : 0
@@ -383,6 +435,10 @@ export function AccountsHubList({
 
             {accountSkeletons > 0 && <ListGroup>{skeletonRows(accountSkeletons)}</ListGroup>}
 
+            {!isLoading && paymentRows.length > 0 && (
+                <PaymentRows payments={paymentRows} onOpen={(corridor) => accounts?.onOpen(corridor)} />
+            )}
+
             {!isLoading && shownHeld.length > 0 && (
                 <Section title={t('list.heldTitle')} trailing={counter} data-testid="virtual-accounts">
                     {showFold && limitNotice}
@@ -394,7 +450,7 @@ export function AccountsHubList({
                                 <Accordion.Item value="open" data-testid="open-accounts-item">
                                     <Accordion.Trigger
                                         leading={<IconBubble {...CONCEPT_ICONS.bank} size="s" />}
-                                        title={t('list.openTitle')}
+                                        title={openTitle}
                                         data-testid="open-accounts-toggle"
                                     />
                                     <Accordion.Content flush data-testid="open-virtual-accounts">
@@ -406,17 +462,19 @@ export function AccountsHubList({
                     ) : (
                         <ListGroup>{heldRows}</ListGroup>
                     )}
+                    {showFold && oneTime}
                 </Section>
             )}
 
             {!isLoading && !foldOpen && shownOpen.length > 0 && (
                 <Section
-                    title={t('list.openTitle')}
+                    title={openTitle}
                     trailing={shownHeld.length === 0 ? counter : undefined}
                     data-testid="open-virtual-accounts"
                 >
                     {limitNotice}
                     {openRows(false)}
+                    {oneTime}
                 </Section>
             )}
 

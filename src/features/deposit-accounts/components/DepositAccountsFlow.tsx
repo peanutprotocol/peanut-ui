@@ -18,6 +18,7 @@ import { isResidenceGated } from '../residenceGate'
 import { corridorHasTopUp } from '@/features/add-money/countryRoutes'
 import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { canShare, isHeld, resolveScreen } from '../resolveScreen'
+import { unfinishedPayment } from '../accountOrder'
 import type {
     ClaimableCorridor,
     SwapFrom,
@@ -25,6 +26,8 @@ import type {
     DepositAccountView,
     DepositCorridor,
     DepositSupportReason,
+    ExtraAccountOffer,
+    ExtraAccountPayment,
 } from '../types'
 import type { DepositClaimError } from '../useDepositAccounts'
 import type { EndorsementReview } from '../useEndorsementReview'
@@ -33,6 +36,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { AccountPaymentScreen } from './AccountPaymentScreen'
 import { ClaimAccountScreen } from './ClaimAccountScreen'
 import { CorridorGateDrawer } from './CorridorGateDrawer'
 import { CorridorUnavailableScreen } from './CorridorUnavailableScreen'
@@ -57,6 +61,10 @@ export interface DepositAccountsFlowProps {
     slotsHeld?: number
     /** this user's account limit, where the backend sends it */
     accountLimit?: number
+    /** what one more account costs; absent while none can be bought */
+    offer?: ExtraAccountOffer
+    /** payments for accounts that are unfinished, or came back lately */
+    payments?: readonly ExtraAccountPayment[]
     /** `gateFor('deposit', { railId })` per corridor — the app primitive, one rail at a time */
     gates: Record<DepositCorridor, GateState>
     /** true until the corridors and the held accounts are known */
@@ -77,6 +85,8 @@ export interface DepositAccountsFlowProps {
     /** leaving the flow entirely — the list is a destination now, not a tab root */
     onExit: () => void
     onClaim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
+    /** asks for an account that costs money; the payment step opens once every check passed */
+    onOrder?: (corridor: DepositCorridor) => void
     /** the corridor rides along: the verification it starts is that corridor's level */
     onResolveGate: (gate: GateState, corridor: DepositCorridor) => void
     onRetry: () => void
@@ -109,6 +119,8 @@ export interface DepositAccountsFlowProps {
     workingRouteFor?: (corridor: DepositCorridor) => { kind: WorkingRouteKind; onOpen: () => void }
 }
 
+const NO_PAYMENTS: readonly ExtraAccountPayment[] = []
+
 /** The drawer each address-step state opens. */
 const ADDRESS_STEP_ACTIONS = {
     required: 'provide-address',
@@ -133,6 +145,8 @@ export function DepositAccountsFlow({
     unavailable,
     slotsHeld = 0,
     accountLimit,
+    offer,
+    payments = NO_PAYMENTS,
     gates,
     isLoading = false,
     isError = false,
@@ -143,6 +157,7 @@ export function DepositAccountsFlow({
     onClearClaimError,
     onExit,
     onClaim,
+    onOrder,
     onResolveGate,
     onRetry,
     onContactSupport,
@@ -217,12 +232,18 @@ export function DepositAccountsFlow({
     const terms = claimable?.[corridor]
     // With claims off, a link to the claim step lands on the list; details of
     // a held account resolve as they always do.
+    // A payment that goes on, and more months of a held account, are not a new account: the flag does not stop them.
+    const heldAccount = isHeld(account) ? account : undefined
+    const payment = unfinishedPayment(payments, corridor, heldAccount)
+    const opensAccount = (next: DepositAccountScreen) =>
+        next === 'claim' || (next === 'pay' && !heldAccount && !payment)
     const withClaimsGate = (next: DepositAccountScreen): DepositAccountScreen =>
-        next === 'claim' && !claimsEnabled ? 'list' : next
+        opensAccount(next) && !claimsEnabled ? 'list' : next
     const resolved =
-        isError || !offered || namesUnknownCorridor
+        // one failed read must not take a payment that goes on off the screen: what was read before still stands
+        (isError && screen !== 'pay') || (!offered && !payment) || namesUnknownCorridor
             ? 'list'
-            : withClaimsGate(resolveScreen(screen, rail, account, gate, terms))
+            : withClaimsGate(resolveScreen(screen, rail, account, gate, terms, payment))
 
     // A user who asked for a screen and was handed a lesser one hit the gate.
     // Reported per corridor and per gate kind, because "blocked" as one number
@@ -400,7 +421,7 @@ export function DepositAccountsFlow({
         !isLoading &&
         !isError &&
         ((claimsEnabled && isClaimable(rail) && !isHeld(account)) || pixNeedsIdentity)
-    const gateOpen = gateApplies && screen !== 'list' && !!gateNotice
+    const gateOpen = gateApplies && screen !== 'list' && resolved !== 'pay' && !!gateNotice
     const closeGate = () => setParams({ step: 'list' })
     const gateDrawer =
         gateApplies && gateNotice ? (
@@ -469,7 +490,8 @@ export function DepositAccountsFlow({
         // only a corridor a user can hold has something to claim; the rest go
         // straight to their details, which are the user's own top-up details
         const needsClaim = isClaimable(DEPOSIT_RAILS[next]) && (!nextAccount || nextAccount.status === 'unclaimed')
-        setParams({ corridor: next, step: needsClaim ? 'claim' : 'details' })
+        const paying = needsClaim && unfinishedPayment(payments, next)
+        setParams({ corridor: next, step: paying ? 'pay' : needsClaim ? 'claim' : 'details' })
     }
 
     // The provider closed a corridor the user holds an account on. There are no
@@ -477,6 +499,43 @@ export function DepositAccountsFlow({
     // still works.
     if (view === 'details' && account?.status === 'unavailable') {
         return <CorridorUnavailableScreen rail={rail} onBack={back} />
+    }
+
+    if (view === 'pay') {
+        return (
+            <AccountPaymentScreen
+                key={heldAccount?.id ?? corridor}
+                rail={rail}
+                account={heldAccount}
+                price={heldAccount ? heldAccount.paid?.renewal : offer}
+                terms={terms}
+                payments={payments}
+                userName={userName}
+                isOrdering={claimingCorridor === corridor}
+                orderError={
+                    claimError?.corridor === corridor ? claimErrorBody(claimError.code, claimError.status) : undefined
+                }
+                onOrder={
+                    onOrder &&
+                    (() => {
+                        setOpeningCorridor(corridor)
+                        onOrder(corridor)
+                    })
+                }
+                onBack={() => {
+                    if (heldAccount) return void setParams({ step: 'details' })
+                    back()
+                }}
+                onDone={() => {
+                    // a renewal ends on the details, whose last line has the new day
+                    if (heldAccount) void setParams({ step: 'details' })
+                    else setOpeningCorridor(corridor)
+                }}
+                // the claim's own answer starts the check, or the list's drawer names it
+                onGated={() => void setParams({ step: 'list' })}
+                onContactSupport={() => onContactSupport(corridor, 'payment')}
+            />
+        )
     }
 
     if (view === 'claim') {
@@ -507,6 +566,9 @@ export function DepositAccountsFlow({
                 }
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
+                freeAccounts={accountLimit}
+                offer={offer}
+                onKeepBoth={terms?.extra ? () => void setParams({ step: 'pay' }) : undefined}
                 onTopUp={terms?.swapFrom && hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
@@ -549,6 +611,7 @@ export function DepositAccountsFlow({
                 canShare={canShare(account, gate)}
                 onBack={back}
                 onRetry={() => onClaim(corridor)}
+                onRenew={() => void setParams({ step: 'pay' })}
                 onContactSupport={() => onContactSupport(corridor, 'revoked')}
             />
         )
@@ -564,6 +627,8 @@ export function DepositAccountsFlow({
                 unavailable={unavailable}
                 slotsHeld={slotsHeld}
                 accountLimit={accountLimit}
+                offer={offer}
+                payments={payments}
                 gates={gates}
                 isLoading={isLoading}
                 isError={isError}

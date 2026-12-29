@@ -117,6 +117,42 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({ accountLimit: 1 }).slotsLeft).toBeUndefined()
     })
 
+    it('at the limit, leads to the payment where one more account costs money, with its price', () => {
+        const offer = { priceUsd: 10, months: 6, left: 4 }
+        const m = model({
+            ...holding('ACH_US'),
+            accountLimit: 1,
+            extra: new Set(['SEPA_EU' as const]),
+            offer,
+        })
+        const row = m.mine.find(({ currency }) => currency === 'EUR')!
+        expect(row).toMatchObject({ link: 'set-up', price: offer })
+        // "Available" beside a price would read as an account that is open
+        expect(rowPill(row)).toBeNull()
+        expect(m.mine.find(({ currency }) => currency === 'USD')?.price).toBeUndefined()
+        expect(m.mine.find(({ currency }) => currency === 'GBP')?.link).toBe('ask-support')
+    })
+
+    it('offers to switch a paused account on, or the limit drawer where no place is free', () => {
+        const paused = new Set(['SEPA_EU' as const])
+        const row = (over: object) => model(over).mine.find(({ currency }) => currency === 'EUR')!
+        expect(row({ paused })).toMatchObject({ word: 'paused', link: 'set-up', switchOn: true })
+        const full = row({ ...holding('ACH_US'), accountLimit: 1, paused })
+        expect(full).toMatchObject({ word: 'paused', link: 'ask-support' })
+        expect(rowPill(full)).toBe('paused')
+    })
+
+    it('names the day a paid account pauses only while it can be paid again', () => {
+        const until = '2027-06-30T00:00:00.000Z'
+        const base = holding('SEPA_EU')
+        const eur = (paid: object) =>
+            model({ ...base, accounts: { SEPA_EU: { ...base.accounts.SEPA_EU!, paid } } } as never).mine.find(
+                ({ currency }) => currency === 'EUR'
+            )
+        expect(eur({ until })?.closesAt).toBeUndefined()
+        expect(eur({ until, renewal: { priceUsd: 10, months: 6 } })?.closesAt).toBe(until)
+    })
+
     it('at the limit: USD and EUR held, the other currencies a row each, which opens the limit drawer', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')

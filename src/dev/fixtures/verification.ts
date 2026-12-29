@@ -5,7 +5,12 @@
 //
 // Every person here is invented; no identifier is real (peanut-ui is a public repo).
 
-import { DEPOSIT_RAIL_POLICY } from '@/features/deposit-accounts/__fixtures__/railPolicy'
+import {
+    CLAIMABLE_COP,
+    CLAIMABLE_EUR,
+    CLAIMABLE_USD_PREVIEW,
+    DEPOSIT_RAIL_POLICY,
+} from '@/features/deposit-accounts/__fixtures__/railPolicy'
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import type { Fixture } from './types'
@@ -99,6 +104,8 @@ export interface State {
     mantecaAtLimit?: boolean
     /** the corridors `GET /users/deposit-accounts` withholds, and why */
     unavailable?: Record<string, unknown>[]
+    /** more of `GET /users/deposit-accounts`: the limit, the price of one more account, a paused one */
+    accounts?: Record<string, unknown>
 }
 
 /** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
@@ -242,6 +249,7 @@ export function responses(state: State): Record<string, unknown> {
             claimable: [],
             ...(state.unavailable && { unavailable: state.unavailable }),
             accountLimit: 2,
+            ...state.accounts,
         },
         // a provider shows limits only where the user holds an account
         'GET /users/limits': {
@@ -318,6 +326,44 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
             bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
             held: [usdAccount, eurAccount],
             card: ON,
+        }
+    ),
+    'verification-accounts-paid': fixture(
+        'accounts',
+        'One free account is open: each of the others names its price, and Set up goes on to the payment.',
+        {
+            residence: 'DE',
+            bank: { EUR: ON, USD: ON },
+            held: [eurAccount],
+            accounts: {
+                accountLimit: 1,
+                accountsHeld: 1,
+                extraAccounts: { offer: { priceUsd: 10, months: 6, left: 4 }, payments: [] },
+                claimable: [
+                    { ...CLAIMABLE_USD_PREVIEW, blockedBy: 'account-limit', extra: true },
+                    { ...CLAIMABLE_COP, blockedBy: 'account-limit', extra: true },
+                ],
+            },
+        }
+    ),
+    'verification-accounts-paused': fixture(
+        'accounts',
+        'No money arrived in the EUR account, so it is paused: its row offers Switch on.',
+        {
+            residence: 'DE',
+            bank: { EUR: ON },
+            accounts: {
+                accountLimit: 1,
+                accountsHeld: 0,
+                claimable: [
+                    {
+                        ...CLAIMABLE_EUR,
+                        reopens: true,
+                        paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
+                        closedUnusedAt: '2026-08-01T14:05:00.000Z',
+                    },
+                ],
+            },
         }
     ),
     'verification-accounts-nothing-set-up': fixture(

@@ -1,6 +1,7 @@
 import { DEPOSIT_RAILS } from '../rails'
 import { canShare, resolveScreen } from '../resolveScreen'
-import type { DepositAccount } from '../types'
+import type { ClaimableCorridor, DepositAccount } from '../types'
+import { CLAIMABLE_EUR } from '../__fixtures__/railPolicy'
 import type { GateState } from '@/utils/capability-gate'
 
 const READY: GateState = { kind: 'ready' }
@@ -121,5 +122,40 @@ describe('canShare', () => {
                 expect(canShare(candidate, gate)).toBe(gate === READY && index === 0)
             }
         }
+    })
+})
+
+describe('the payment step', () => {
+    const extra: ClaimableCorridor = { ...CLAIMABLE_EUR, blockedBy: 'account-limit', extra: true }
+    const renewal = { priceUsd: 10, months: 6 }
+    const until = '2027-06-30T00:00:00.000Z'
+
+    it('takes the place of the claim step where the account costs money', () => {
+        expect(resolveScreen('claim', eur, undefined, READY, extra)).toBe('pay')
+        expect(resolveScreen('details', eur, undefined, READY, extra)).toBe('pay')
+        expect(resolveScreen('list', eur, undefined, READY, extra)).toBe('list')
+        // with a free swap beside it the claim step offers both
+        const swap = { ...extra, swapFrom: { id: 'usd', currency: 'USD' } }
+        expect(resolveScreen('claim', eur, undefined, READY, swap)).toBe('claim')
+        expect(resolveScreen('pay', eur, undefined, READY, swap)).toBe('pay')
+    })
+
+    it('is not there for a free account, nor for one that needs no renewal', () => {
+        expect(resolveScreen('pay', eur, undefined, READY, CLAIMABLE_EUR)).toBe('claim')
+        expect(resolveScreen('pay', eur, account(), READY)).toBe('details')
+        expect(resolveScreen('pay', eur, account({ paid: { until } }), READY)).toBe('details')
+        expect(resolveScreen('pay', eur, account({ paid: { until, renewal } }), READY)).toBe('pay')
+        expect(resolveScreen('pay', eur, undefined, BLOCKED, extra)).toBe('list')
+    })
+
+    it('stays for a payment that goes on, whatever is on offer', () => {
+        const payment = {
+            method: 'SEPA_EU',
+            currency: 'EUR',
+            status: 'confirming' as const,
+            amountUsd: 10,
+            chargeId: 'charge',
+        }
+        expect(resolveScreen('pay', eur, undefined, BLOCKED, undefined, payment)).toBe('pay')
     })
 })

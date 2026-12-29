@@ -1,0 +1,287 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { NextIntlClientProvider } from 'next-intl'
+import type { ComponentProps } from 'react'
+import enMessages from '@/i18n/app/messages/en.json'
+import { AccountPaymentScreen } from '../components/AccountPaymentScreen'
+import { accountOrderKey } from '../accountOrder'
+import { DEPOSIT_RAILS } from '../rails'
+import type { ExtraAccountPayment } from '../types'
+import { CLAIMABLE_EUR } from '../__fixtures__/railPolicy'
+
+const RECIPIENT = '0x1111111111111111111111111111111111111111'
+// the double-send guard lives as long as the page, so every test pays a charge of its own
+let testNumber = 0
+let CHARGE = ''
+const mockSendMoney = jest.fn()
+const mockRecordPayment = jest.fn()
+const mockGetCharge = jest.fn()
+const mockOrder = jest.fn()
+const mockRenew = jest.fn()
+let mockBalance: bigint | undefined = 25_000_000n
+
+jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ userId: 'user-1', user: { user: { userId: 'user-1' } } }),
+}))
+jest.mock('@/hooks/wallet/useWallet', () => ({
+    useWallet: () => ({
+        address: '0x2222222222222222222222222222222222222222',
+        sendMoney: mockSendMoney,
+        availableSpendableBalance: mockBalance,
+        isSpendableBalanceReady: mockBalance !== undefined,
+        isSpendableBalanceSettled: true,
+    }),
+}))
+jest.mock('@/features/payments/shared/hooks/usePaymentRecorder', () => ({
+    usePaymentRecorder: () => ({ recordPayment: mockRecordPayment }),
+}))
+jest.mock('@/services/charges', () => ({ chargesApi: { get: (id: string) => mockGetCharge(id) } }))
+jest.mock('@/services/deposit-accounts', () => ({
+    orderExtraAccount: (method: string) => mockOrder(method),
+    renewDepositAccount: (id: string) => mockRenew(id),
+}))
+jest.mock('../useDepositAccounts', () => ({ DEPOSIT_ACCOUNTS_QUERY_KEY: ['deposit-accounts'] }))
+jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'bridge' }))
+const mockOpenAddMoney = jest.fn()
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: ({ targetUsd, spendableUsd }: { targetUsd: number; spendableUsd?: number }) => ({
+        gapUsd: spendableUsd === undefined ? undefined : Math.max(0, targetUsd - spendableUsd),
+        openAddMoney: mockOpenAddMoney,
+        drawer: null,
+    }),
+}))
+jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
+
+const charge = (status = 'PENDING', settledAmount?: string) => ({
+    uuid: CHARGE,
+    status,
+    tokenAmount: '10',
+    settledAmount,
+    requestLink: { recipientAddress: RECIPIENT },
+    payments: [],
+})
+const answer = (status: string, over = {}) => ({
+    outcome: status === 'open' || status === 'confirming' ? 'payment_required' : status,
+    payment: { chargeId: CHARGE, amountUsd: 10, months: 6, status, ...over },
+})
+const listed = (status: ExtraAccountPayment['status']): ExtraAccountPayment => ({
+    method: 'SEPA_EU',
+    currency: 'EUR',
+    status,
+    amountUsd: 10,
+    chargeId: CHARGE,
+})
+const held = {
+    id: 'acct-eur',
+    railId: 'bridge.sepa_eu',
+    country: 'DEU',
+    currency: 'EUR',
+    status: 'active',
+    isPrimary: true,
+    matching: { nameOnAccount: 'user', sender: 'anyone' },
+    paid: { until: '2027-06-30T00:00:00.000Z', renewal: { priceUsd: 10, months: 6 } },
+} as const
+
+type Props = ComponentProps<typeof AccountPaymentScreen>
+function show(over: Partial<Props> = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const props: Props = {
+        rail: DEPOSIT_RAILS.SEPA_EU,
+        terms: { ...CLAIMABLE_EUR, extra: true },
+        price: { priceUsd: 10, months: 6 },
+        payments: [],
+        userName: 'Demo User',
+        // the claim that runs every check, and leaves its answer where the payment starts from
+        onOrder: jest.fn(async () => {
+            const given = await mockOrder('SEPA_EU')
+            client.setQueryData(accountOrderKey('user-1', 'SEPA_EU'), given)
+        }),
+        onBack: jest.fn(),
+        onDone: jest.fn(),
+        onGated: jest.fn(),
+        onContactSupport: jest.fn(),
+        ...over,
+    }
+    const ui = (now: Props) => (
+        <QueryClientProvider client={client}>
+            <NextIntlClientProvider locale="en" messages={enMessages}>
+                <AccountPaymentScreen {...now} />
+            </NextIntlClientProvider>
+        </QueryClientProvider>
+    )
+    const view = render(ui(props))
+    return { props, client, update: (next: Partial<Props>) => view.rerender(ui({ ...props, ...next })) }
+}
+const payButton = () => screen.queryByTestId('account-payment-pay')
+const tap = async () => {
+    await act(async () => {
+        fireEvent.click(payButton()!)
+    })
+}
+
+beforeEach(() => {
+    jest.clearAllMocks()
+    CHARGE = `charge-${++testNumber}`
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    mockBalance = 25_000_000n
+    mockGetCharge.mockResolvedValue(charge())
+    mockOrder.mockResolvedValue(answer('open'))
+    mockRenew.mockResolvedValue(answer('open'))
+    mockSendMoney.mockResolvedValue({ receipt: { transactionHash: `0x${'a'.repeat(64)}` } })
+    mockRecordPayment.mockResolvedValue({})
+})
+
+describe('before the tap', () => {
+    it('puts the price, the period, its end and the refund beside the button, and asks for nothing', async () => {
+        show()
+        expect(screen.getByText('Add an account in EUR')).toBeInTheDocument()
+        expect(screen.getByText('$10 for 6 months. No automatic renewal.')).toBeInTheDocument()
+        expect(
+            screen.getByText('Without a renewal it then pauses. You get the $10 back if the account doesn’t open.')
+        ).toBeInTheDocument()
+        expect(payButton()).toHaveTextContent('Pay $10 from balance')
+        expect(mockOrder).not.toHaveBeenCalled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('adds the missing money first', () => {
+        mockBalance = 3_000_000n
+        show()
+        expect(payButton()).toBeNull()
+        fireEvent.click(screen.getByTestId('account-payment-add-money'))
+        expect(screen.getByTestId('account-payment-add-money')).toHaveTextContent('$7')
+        expect(mockOpenAddMoney).toHaveBeenCalled()
+    })
+})
+
+describe('one tap', () => {
+    it('runs the checks, then pays the charge once, and waits', async () => {
+        show()
+        await tap()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
+        expect(mockSendMoney).toHaveBeenCalledWith(
+            RECIPIENT,
+            '10',
+            expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: CHARGE })
+        )
+        expect(await screen.findByText('Confirming your $10 payment')).toBeInTheDocument()
+        expect(payButton()).toBeNull()
+        expect(mockRecordPayment).toHaveBeenCalledTimes(1)
+    })
+
+    it('never pays twice on a double tap', async () => {
+        show()
+        await act(async () => {
+            fireEvent.click(payButton()!)
+            fireEvent.click(payButton()!)
+        })
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalled())
+        await screen.findByText('Confirming your $10 payment')
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not pay a price the user did not tap: that needs its own tap', async () => {
+        mockOrder.mockResolvedValue(answer('open', { amountUsd: 12 }))
+        mockGetCharge.mockResolvedValue({ ...charge(), tokenAmount: '12' })
+        show()
+        await tap()
+        await waitFor(() => expect(payButton()).toHaveTextContent('Pay $12 from balance'))
+        await waitFor(() => expect(payButton()).toBeEnabled())
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it.each(['PROCESSING', 'COMPLETED'])('does not pay a charge that is %s', async (status) => {
+        mockGetCharge.mockResolvedValue(charge(status, status === 'COMPLETED' ? '4' : undefined))
+        show()
+        await tap()
+        expect(await screen.findByText('Confirming your $10 payment')).toBeInTheDocument()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('says that it checks, never that it failed, when the answer to the payment is lost', async () => {
+        mockRecordPayment.mockRejectedValue(new Error('timeout'))
+        show()
+        await tap()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
+        expect(await screen.findByText('Confirming your $10 payment')).toBeInTheDocument()
+        expect(screen.queryByText(/failed/i)).toBeNull()
+        expect(payButton()).toBeNull()
+    })
+
+    it('offers another try when nothing was sent', async () => {
+        mockSendMoney.mockRejectedValue(new Error('user rejected'))
+        show()
+        await tap()
+        expect(await screen.findByText('Payment failed. Try again.')).toBeInTheDocument()
+        await waitFor(() => expect(payButton()).toBeEnabled())
+    })
+
+    it('says why the checks refused, and that is all', () => {
+        show({ orderError: 'You’ve reached your account limit.' })
+        expect(screen.getByText('You’ve reached your account limit.')).toBeInTheDocument()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+})
+
+describe('after the payment', () => {
+    it('asks once more as soon as the money is booked, and hands the open account over', async () => {
+        const { update, props } = show()
+        await tap()
+        await screen.findByText('Confirming your $10 payment')
+        mockOrder.mockClear()
+        mockOrder.mockResolvedValue({ outcome: 'opened', depositAccount: held })
+        await act(async () => update({ payments: [listed('opening')] }))
+        await waitFor(() => expect(props.onDone).toHaveBeenCalledTimes(1))
+        expect(mockOrder).toHaveBeenCalledTimes(1)
+    })
+
+    it('picks a payment up again after a restart, without a pay button', async () => {
+        mockOrder.mockResolvedValue(answer('confirming'))
+        show({ payments: [listed('confirming')] })
+        expect(screen.getByText('Confirming your $10 payment')).toBeInTheDocument()
+        await waitFor(() => expect(mockOrder).toHaveBeenCalledTimes(1))
+        expect(payButton()).toBeNull()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('sends an unknown payment to support, and asks for nothing', () => {
+        const { props } = show({ payments: [listed('review')] })
+        expect(screen.getByText('We’re checking your $10 payment')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(props.onContactSupport).toHaveBeenCalled()
+        expect(mockOrder).not.toHaveBeenCalled()
+    })
+
+    it('says what goes back when the account did not open', async () => {
+        mockOrder.mockResolvedValue({ outcome: 'payment_refunded', payment: answer('refund_owed').payment })
+        const { update } = show()
+        await tap()
+        expect(await screen.findByText('Your $10 is on its way back.')).toBeInTheDocument()
+        await act(async () => update({ payments: [{ ...listed('refunded'), amountUsd: 12 }] }))
+        expect(screen.getByText('Your $12 is back in your balance.')).toBeInTheDocument()
+    })
+})
+
+describe('more months of a held account', () => {
+    it('says when it pauses without a payment, and pays through the renewal', async () => {
+        const { props } = show({ account: held, terms: undefined, price: held.paid.renewal })
+        expect(screen.getByText('Keep the EUR account')).toBeInTheDocument()
+        expect(screen.getByText('$10 for 6 more months. No automatic renewal.')).toBeInTheDocument()
+        expect(screen.getByText('Without a payment it pauses on June 30, 2027.')).toBeInTheDocument()
+        await tap()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
+        expect(mockRenew).toHaveBeenCalledWith('acct-eur')
+        expect(mockOrder).not.toHaveBeenCalled()
+        expect(props.onDone).not.toHaveBeenCalled()
+    })
+
+    it('ends once the account is renewed', async () => {
+        mockRenew.mockResolvedValue({ outcome: 'renewed', paidUntil: '2027-12-30T00:00:00.000Z' })
+        const { props } = show({ account: held, terms: undefined, price: held.paid.renewal })
+        await tap()
+        await waitFor(() => expect(props.onDone).toHaveBeenCalledTimes(1))
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+})

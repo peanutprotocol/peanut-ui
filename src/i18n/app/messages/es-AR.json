@@ -2561,7 +2561,9 @@
             "railPausedBody": "Nuestro proveedor pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escribinos.",
             "informationRequestPausedBody": "Nuestro socio de pagos devuelve los depósitos a quien los envió hasta que respondas su solicitud de información. Los retiros funcionan como siempre. Escribí a soporte para responderla.",
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}"
+            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}",
+            "pickFree": "{limit, plural, one {Elegí una cuenta gratis} other {Elegí # cuentas gratis}}",
+            "oneTimeLine": "¿Es un solo pago? <link>Usá una transferencia única.</link>"
         },
         "claim": {
             "heading": "Recibí pagos en {currency}",
@@ -2571,7 +2573,9 @@
             "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
             "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo podés cambiar una vez.",
             "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
-            "closedUnusedReopen": "Esta cuenta se cerró el {day} porque no recibió dinero. Podés reabrirla."
+            "closedUnusedReopen": "Esta cuenta se cerró el {day} porque no recibió dinero. Podés reabrirla.",
+            "freeAccounts": "{limit, plural, one {Tenés una cuenta gratis.} other {Tenés # cuentas gratis.}}",
+            "pauseNotice": "Te avisamos 30 días antes y podés volver a activarla."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2670,6 +2674,9 @@
             "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
             "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
+        },
+        "pay": {
+            "small": "Si no la renovás, después se pausa. Si la cuenta no se abre, te devolvemos los {price}."
         }
     },
     "provider": {

@@ -33,6 +33,27 @@ export function trackClaimed(corridor: DepositCorridor, currency: string): void 
     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_CLAIMED, { corridor, currency })
 }
 
+/** An account that costs money: its price was shown, the pay button tapped, the money sent, and how it ended. */
+export type AccountPaymentKind = 'open' | 'switch_on' | 'renew'
+export function trackAccountPaymentViewed(corridor: DepositCorridor, kind: AccountPaymentKind): void {
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_PAYMENT_VIEWED, { corridor, kind })
+}
+
+export function trackAccountPaymentTapped(corridor: DepositCorridor, kind: AccountPaymentKind): void {
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_PAYMENT_TAPPED, { corridor, kind })
+}
+
+export function trackAccountPaymentSubmitted(corridor: DepositCorridor): void {
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_PAYMENT_SUBMITTED, { corridor })
+}
+
+export function trackAccountPaymentEnded(
+    corridor: DepositCorridor,
+    result: 'done' | 'refund_owed' | 'refunded' | 'review'
+): void {
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_PAYMENT_ENDED, { corridor, result })
+}
+
 /** The provider was asked to review this corridor, and later granted it. */
 export function trackEndorsementRequested(corridor: DepositCorridor): void {
     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_ENDORSEMENT_REQUESTED, { corridor })

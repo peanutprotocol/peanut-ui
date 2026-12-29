@@ -9,6 +9,7 @@ import {
     claimDepositAccount,
     DepositClaimReverificationError,
     fetchDepositAccounts,
+    orderExtraAccount,
     type DepositAccountsSnapshot,
 } from '@/services/deposit-accounts'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
@@ -37,6 +38,7 @@ import { applyDepositPreviewGate } from './depositGate'
 import { closeRefusedCorridors } from './reportClosures'
 import { pixCorridorGate, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { holdsSlot } from './resolveScreen'
+import { accountOrderKey } from './accountOrder'
 import type {
     ClaimableCorridor,
     SwapFrom,
@@ -44,6 +46,8 @@ import type {
     DepositAccount,
     DepositAccountView,
     DepositCorridor,
+    ExtraAccountOffer,
+    ExtraAccountPayment,
 } from './types'
 
 export const DEPOSIT_ACCOUNTS_QUERY_KEY = ['deposit-accounts'] as const
@@ -61,6 +65,10 @@ export const ENDORSEMENT_POLL_MS = 15_000
 /** how long a provisioning account is given before the screen stops waiting */
 export const PROVISIONING_POLL_MS = 5_000
 export const MAX_PROVISIONING_POLLS = 24
+
+/** An account that is switched on again is read this often for a minute, then on the next visit. */
+export const MAX_SWITCH_ON_POLLS = 12
+const NO_PAYMENTS: ExtraAccountPayment[] = []
 
 /** the corridor a claim failed on, so a stale error cannot be shown on another */
 export interface DepositClaimError {
@@ -111,6 +119,10 @@ export interface UseDepositAccountsResult {
     slotsHeld: number
     /** this user's account limit, which support can raise; undefined on an API that does not send it */
     accountLimit?: number
+    /** what one more account costs above the free ones; undefined where none can be bought */
+    offer?: ExtraAccountOffer
+    /** payments for accounts that are unfinished, or came back lately */
+    payments: ExtraAccountPayment[]
     /** the capability gate for EACH corridor, asked one rail id at a time */
     gates: Record<DepositCorridor, GateState>
     /** true until both the corridors and the held accounts are known */
@@ -122,10 +134,12 @@ export interface UseDepositAccountsResult {
     clearClaimError: () => void
     /** `confirmedSwap`: the account that the user agreed to close for this one. Never taken from the offer here. */
     claim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
+    /** asks to open, or switch on, an account that costs money: every check runs, and the answer is the charge */
+    order: (corridor: DepositCorridor) => void
     refetch: () => void
 }
 
-type ClaimAttempt = { corridor: DepositCorridor; confirmedSwap?: SwapFrom }
+type ClaimAttempt = { corridor: DepositCorridor; confirmedSwap?: SwapFrom; paid?: true }
 
 /**
  * Everything the get-paid flow needs, from the places that own it: which
@@ -143,6 +157,7 @@ type ClaimAttempt = { corridor: DepositCorridor; confirmedSwap?: SwapFrom }
 export function useDepositAccounts({
     enabled = true,
     onVerificationRequired,
+    onPayment,
 }: {
     enabled?: boolean
     /**
@@ -151,6 +166,8 @@ export function useDepositAccounts({
      * so the user comes back to the same corridor.
      */
     onVerificationRequired?: (corridor: DepositCorridor, nextAction?: NextAction) => void
+    /** The checks passed, and this account has a payment to make or to follow. */
+    onPayment?: (corridor: DepositCorridor) => void
 } = {}): UseDepositAccountsResult {
     const { userId } = useAuth()
     const claimOwner = useRef(userId)
@@ -176,12 +193,20 @@ export function useDepositAccounts({
     // earned.
     const [provisioningPolls, setProvisioningPolls] = useState<Record<string, number>>({})
 
+    // answers in a row that still said a payment or a switch-on has no result
+    const [unsettledPolls, setUnsettledPolls] = useState(0)
+
     const query = useQuery({
         queryKey: [...DEPOSIT_ACCOUNTS_QUERY_KEY, userId],
         enabled: !!userId && enabled,
         queryFn: fetchDepositAccounts,
         refetchInterval: (q) => {
             if (hasAccountStillWaiting(q.state.data?.accounts, provisioningPolls)) return PROVISIONING_POLL_MS
+            // money is on its way, or paid for an account that is being opened
+            if (hasMovingPayment(q.state.data))
+                return unsettledPolls < MAX_PROVISIONING_POLLS ? PROVISIONING_POLL_MS : ENDORSEMENT_POLL_MS
+            if (q.state.data?.claimable.some(isSwitchingOn) && unsettledPolls < MAX_SWITCH_ON_POLLS)
+                return PROVISIONING_POLL_MS
             // A corridor whose review is under way resolves on its own, and the
             // screen is waiting on exactly this read to continue into the claim.
             // The same holds for the user's own review of a rail (`review-pending`):
@@ -205,6 +230,8 @@ export function useDepositAccounts({
     const { dataUpdatedAt } = query
     useEffect(() => {
         if (!dataUpdatedAt) return
+        const unsettled = hasMovingPayment(query.data) || query.data?.claimable.some(isSwitchingOn)
+        setUnsettledPolls((polls) => (unsettled ? polls + 1 : 0))
         setProvisioningPolls((polls) => {
             const next: Record<string, number> = {}
             for (const account of query.data?.accounts ?? []) {
@@ -220,7 +247,8 @@ export function useDepositAccounts({
 
     const claim = useMutation({
         // the swap travels with the attempt: a list read between two tries must not add an account to close
-        mutationFn: ({ corridor, confirmedSwap }: ClaimAttempt) => claimDepositAccount(corridor, confirmedSwap?.id),
+        mutationFn: ({ corridor, confirmedSwap, paid }: ClaimAttempt) =>
+            paid ? orderExtraAccount(corridor) : claimDepositAccount(corridor, confirmedSwap?.id),
         onMutate: ({ corridor, confirmedSwap }: ClaimAttempt) => {
             // a fresh attempt owns the error slot: the previous corridor's
             // failure must not sit on this screen while this one is in flight
@@ -244,6 +272,11 @@ export function useDepositAccounts({
         onSuccess: (result, { corridor }, context) => {
             if (result.outcome === 'opened') trackClaimed(corridor, DEPOSIT_RAILS[corridor].currency)
             if (result.outcome === 'endorsement_pending') trackEndorsementRequested(corridor)
+            if (result.payment && context?.userId === claimOwner.current) {
+                // the payment step starts from this answer, so it does not ask again
+                queryClient.setQueryData(accountOrderKey(userId, corridor), result)
+                onPayment?.(corridor)
+            }
             if (result.outcome === 'verification_required' && context?.userId === claimOwner.current) {
                 if (result.nextAction?.kind === 'restart-identity') {
                     // the API's schema still lists `hosted-identity`, which this build no longer handles
@@ -426,6 +459,7 @@ export function useDepositAccounts({
         (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => claim.mutate({ corridor, confirmedSwap }),
         [claim]
     )
+    const order = useCallback((corridor: DepositCorridor) => claim.mutate({ corridor, paid: true }), [claim])
     const clearClaimError = useCallback(() => setClaimError(undefined), [])
 
     return {
@@ -435,6 +469,8 @@ export function useDepositAccounts({
         unavailable,
         slotsHeld,
         accountLimit: query.data?.accountLimit,
+        offer: query.data?.extraAccounts?.offer,
+        payments: query.data?.extraAccounts?.payments ?? NO_PAYMENTS,
         gates,
         // a flow that is not asking for accounts is never waiting for them
         isLoading: enabled && (!userId || query.isLoading || capabilitiesLoading),
@@ -443,11 +479,13 @@ export function useDepositAccounts({
         claimError: withClosedSwap(claimError, query.data),
         clearClaimError,
         claim: doClaim,
+        order,
         refetch: () => {
             // an explicit retry is the user saying to wait again, on every
             // account that is still waiting, and clears any stale claim failure
             setClaimError(undefined)
             setProvisioningPolls({})
+            setUnsettledPolls(0)
             void query.refetch()
         },
     }
@@ -485,6 +523,14 @@ function withClosedSwap(
 function isNotAvailableYet(error: unknown): boolean {
     if (wireErrorCode(error) === API_ERROR_CODES.DEPOSIT_ACCOUNTS_NOT_AVAILABLE) return true
     return apiErrorStatus(error) === 404
+}
+
+/** the provider has not answered yet whether a paused account is on again */
+const isSwitchingOn = ({ paused }: ClaimableCorridor) => !!paused?.switchingOn
+
+/** money for an account is on its way, or arrived and the account is being opened */
+function hasMovingPayment(read: DepositAccountsSnapshot | undefined): boolean {
+    return !!read?.extraAccounts?.payments.some(({ status }) => status === 'confirming' || status === 'opening')
 }
 
 function hasAccountStillWaiting(accounts: DepositAccount[] | undefined, polls: Record<string, number>): boolean {

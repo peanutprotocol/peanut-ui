@@ -1,7 +1,8 @@
 import { parseAsStringEnum } from 'nuqs'
 import { DEPOSIT_RAIL_ORDER } from './rails'
 
-export const DEPOSIT_ACCOUNT_SCREENS = ['list', 'claim', 'details'] as const
+/** `pay` is one paid period of an account: a new one, a paused one that comes back, or a renewal. */
+export const DEPOSIT_ACCOUNT_SCREENS = ['list', 'claim', 'details', 'pay'] as const
 export type DepositAccountScreen = (typeof DEPOSIT_ACCOUNT_SCREENS)[number]
 
 /**

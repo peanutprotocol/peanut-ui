@@ -18517,10 +18517,21 @@ export interface paths {
                                 closesIfUnused?: true;
                                 country: string;
                                 currency: string;
+                                /** @enum {boolean} */
+                                extra?: true;
                                 matching: {
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
                                 };
                                 method: string;
+                                paused?: {
+                                    reason: "unused" | "idle" | "unpaid";
+                                    /** Format: date-time */
+                                    since: string;
+                                    /** @enum {boolean} */
+                                    switchingOn?: true;
+                                };
+                                /** @enum {boolean} */
+                                pausesIfIdle?: true;
                                 /** @enum {boolean} */
                                 preview?: true;
                                 railId: string;
@@ -18579,6 +18590,7 @@ export interface paths {
                                     /** Format: date-time */
                                     closesAt: string;
                                     kept: boolean;
+                                    reason?: "unused" | "idle";
                                 };
                                 country: string;
                                 currency: string;
@@ -18604,6 +18616,16 @@ export interface paths {
                                 matching: {
                                     nameOnAccount: "user" | "provider" | "unknown";
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
+                                };
+                                paid?: {
+                                    renewal?: {
+                                        months: number;
+                                        priceUsd: number;
+                                    };
+                                    /** @enum {boolean} */
+                                    staysFree?: true;
+                                    /** Format: date-time */
+                                    until: string;
                                 };
                                 railId: string;
                                 reopened?: "same-details" | "new-details";
@@ -18646,6 +18668,21 @@ export interface paths {
                                 };
                                 status: "provisioning" | "active" | "retiring" | "revoked";
                             }[];
+                            extraAccounts?: {
+                                offer?: {
+                                    left: number;
+                                    months: number;
+                                    priceUsd: number;
+                                };
+                                payments: {
+                                    amountUsd: number;
+                                    chargeId: string;
+                                    currency: string;
+                                    depositAccountId?: string;
+                                    method: string;
+                                    status: "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                                }[];
+                            };
                             unavailable: {
                                 cause?: "review-action" | "review-pending" | "not_started" | "setup-pending" | "setup-failed" | "review-closed" | "residence-restricted" | "identity-rejected" | "address-required" | "address-in-review" | "not-open" | "paused";
                                 country: string;
@@ -18686,6 +18723,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         method: string;
+                        /** @enum {boolean} */
+                        payExtra?: true;
                         /** Format: uuid */
                         swapFrom?: string;
                     };
@@ -18705,6 +18744,7 @@ export interface paths {
                                     /** Format: date-time */
                                     closesAt: string;
                                     kept: boolean;
+                                    reason?: "unused" | "idle";
                                 };
                                 country: string;
                                 currency: string;
@@ -18730,6 +18770,16 @@ export interface paths {
                                 matching: {
                                     nameOnAccount: "user" | "provider" | "unknown";
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
+                                };
+                                paid?: {
+                                    renewal?: {
+                                        months: number;
+                                        priceUsd: number;
+                                    };
+                                    /** @enum {boolean} */
+                                    staysFree?: true;
+                                    /** Format: date-time */
+                                    until: string;
                                 };
                                 railId: string;
                                 reopened?: "same-details" | "new-details";
@@ -18787,7 +18837,13 @@ export interface paths {
                                 requirementKey?: string;
                                 tosUrl?: string;
                             };
-                            outcome: "opened" | "endorsement_pending" | "endorsement_required" | "verification_required";
+                            outcome: "opened" | "endorsement_pending" | "endorsement_required" | "verification_required" | "payment_required" | "opening" | "payment_refunded";
+                            payment?: {
+                                amountUsd: number;
+                                chargeId: string;
+                                months: number;
+                                status: "open" | "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                            };
                             requirements?: {
                                 issues: string[];
                                 missing: string[];
@@ -18964,6 +19020,89 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/deposit-accounts/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            outcome: "payment_required" | "renewed" | "opening" | "payment_refunded";
+                            /** Format: date-time */
+                            paidUntil?: string;
+                            payment?: {
+                                amountUsd: number;
+                                chargeId: string;
+                                months: number;
+                                status: "open" | "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
                             error: string;
                         };
                     };
