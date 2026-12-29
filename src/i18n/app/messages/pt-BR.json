@@ -310,7 +310,8 @@
             "selfieRetake": "É preciso tirar outra selfie",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "Conta em {currency} pronta · Copie os dados",
-            "addMoneyOpenAccounts": "Contas prontas · Copie os dados"
+            "addMoneyOpenAccounts": "Contas prontas · Copie os dados",
+            "verifyIdentityUnlockFirst": "Pague ou adicione dinheiro primeiro"
         },
         "fundingSetup": {
             "updateTitle": "Atualização dos pagamentos com cartão",
@@ -1597,11 +1598,23 @@
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "O Peanut deve receber pelo menos {amount} após as taxas.",
+                "sendAtLeast": "Exatamente {amount} devem chegar ao Peanut após as taxas. O valor a mais não entra no seu saldo.",
                 "processingTitle": "Processando o pagamento",
                 "processingBody": "Confirmando seu pagamento."
             },
-            "notNow": "Agora não"
+            "notNow": "Agora não",
+            "choice": {
+                "title": "Escolha como desbloquear",
+                "sub": "Uma destas opções abre a verificação de identidade.",
+                "pay": "Pagar {amount}",
+                "payMore": "Pagar mais {amount}",
+                "payBody": "Pagamento único ao Peanut; não entra no saldo. Reembolsável se recusarmos o que você pediu no cadastro.",
+                "deposit": "Adicionar {amount}",
+                "depositMore": "Adicionar mais {amount}",
+                "depositBody": "Continua sendo seu, no seu saldo. Gaste ou envie quando quiser.",
+                "reviewTitle": "Pagamento em análise",
+                "reviewBody": "Fale com o suporte ou adicione dinheiro."
+            }
         },
         "iosCopy": {
             "invite": {
@@ -3154,7 +3167,9 @@
             "transaction": "Transação",
             "failedQrPayment": "Tentativa de pagamento com QR falhou",
             "depositOrderExpired": "O pedido de depósito expirou",
-            "verificationDeposit": "Depósito de verificação"
+            "verificationDeposit": "Depósito de verificação",
+            "accountUnlock": "Desbloqueio da conta",
+            "accountUnlockRefund": "Reembolso do desbloqueio da conta"
         },
         "nameInSentence": {
             "merchant": "estabelecimento",

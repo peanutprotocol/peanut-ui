@@ -169,7 +169,9 @@ const GettingStartedChecklist = ({
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
         const gated = gate !== null && idRow === 'start'
-        const gateMode = gate ? kycGateMode(gate) : null
+        // a person who chooses picks on the gate itself, so Home sends them there as it does for the payment
+        const gateChoice = gate?.choice
+        const gateMode = gate ? (gateChoice ? 'payment' : kycGateMode(gate)) : null
         const gateAmount = gate ? formatGateUsd(gate.requiredUsd) : ''
         const gateLeft = gate ? formatGateUsd(gateUsdLeft(gate)) : ''
         const gatePartly = gated && gateMode === 'deposit' && gate.depositedUsd > 0
@@ -222,11 +224,13 @@ const GettingStartedChecklist = ({
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
                 sub: gated
-                    ? gateMode === 'payment'
-                        ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
-                        : gatePartly
-                          ? t('verifyIdentityDepositMore', { left: gateLeft })
-                          : t('verifyIdentityDepositFirst', { amount: gateAmount })
+                    ? gateChoice
+                        ? t('verifyIdentityUnlockFirst')
+                        : gateMode === 'payment'
+                          ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
+                          : gatePartly
+                            ? t('verifyIdentityDepositMore', { left: gateLeft })
+                            : t('verifyIdentityDepositFirst', { amount: gateAmount })
                     : idRow === 'action_needed'
                       ? tKyc('actionNeeded')
                       : idRow === 'failed'

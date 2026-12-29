@@ -7,6 +7,7 @@
 
 import { type HistoryEntry } from '@/hooks/useTransactionHistory'
 import { type TransactionStrategy } from './types'
+import { accountUnlock } from './intent/account-unlock'
 import { p2pSendOrRequestFulfill } from './intent/p2p-send'
 import { sendLink } from './intent/send-link'
 import { cryptoDeposit, cryptoWithdraw } from './intent/crypto'
@@ -105,6 +106,7 @@ export function resolveReceiptKind(
 }
 
 export function dispatchStrategy(entry: HistoryEntry): TransactionStrategy {
+    if (entry.extraData?.companyCharge) return accountUnlock
     const kind = entry.extraData?.kind
     if (isIntentKind(kind)) return STRATEGIES[kind]
     return intentFallback

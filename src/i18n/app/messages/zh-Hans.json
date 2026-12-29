@@ -310,7 +310,8 @@
             "selfieRetake": "自拍需要重拍",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} 账户已就绪 · 复制账户信息",
-            "addMoneyOpenAccounts": "账户已就绪 · 复制账户信息"
+            "addMoneyOpenAccounts": "账户已就绪 · 复制账户信息",
+            "verifyIdentityUnlockFirst": "请先付款或充值"
         },
         "fundingSetup": {
             "updateTitle": "卡支付更新",
@@ -1597,11 +1598,23 @@
                 "retry": "重试",
                 "payFailed": "付款失败，请重试。",
                 "terminalFailed": "付款失败，请联系客服。",
-                "sendAtLeast": "扣除手续费后，Peanut 至少要收到 {amount}。",
+                "sendAtLeast": "扣除手续费后，Peanut 需要正好收到 {amount}。多付的部分不会计入你的余额。",
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
-            "notNow": "稍后再说"
+            "notNow": "稍后再说",
+            "choice": {
+                "title": "选择解锁方式",
+                "sub": "完成任意一项即可开始身份验证。",
+                "pay": "支付 {amount}",
+                "payMore": "再支付 {amount}",
+                "payBody": "向 Peanut 一次性付款，不计入你的余额。如果你注册时申请的功能被拒，可退款。",
+                "deposit": "充值 {amount}",
+                "depositMore": "再充值 {amount}",
+                "depositBody": "存入你的余额，仍归你所有，随时可以消费或转账。",
+                "reviewTitle": "付款正在审核",
+                "reviewBody": "请联系客服，或改为充值。"
+            }
         },
         "iosCopy": {
             "invite": {
@@ -3154,7 +3167,9 @@
             "transaction": "交易",
             "failedQrPayment": "二维码支付尝试失败",
             "depositOrderExpired": "充值订单已过期",
-            "verificationDeposit": "验证充值"
+            "verificationDeposit": "验证充值",
+            "accountUnlock": "账户解锁",
+            "accountUnlockRefund": "账户解锁退款"
         },
         "nameInSentence": {
             "merchant": "商户",

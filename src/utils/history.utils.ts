@@ -1,3 +1,4 @@
+import { LOGO } from '@/assets/brand'
 import { MERCADO_PAGO, PIX } from '@/assets/payment-apps'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { readSendLinkPassword } from '@/utils/send-link-password'
@@ -180,6 +181,8 @@ export interface HistoryEntryExtraData {
      *  on the feed and on `GET /history/:entryId`. Absent means no public
      *  receipt. */
     publicReceipt?: boolean
+    /** the account unlock payment to Peanut, or its refund */
+    companyCharge?: 'unlock' | 'unlock_refund'
     // Request-pot rollup discriminator — single P2P_REQUEST_FULFILL entry
     // that summarises a request pot's contributors rather than an
     // individual fulfilment.
@@ -460,6 +463,7 @@ export function getAvatarUrl(transaction: TransactionDetails): string | undefine
     // A Pix transaction leads with the Pix logo, the Activity row and the receipt alike; the title
     // keeps the person's or the merchant's name.
     if (transaction.extraDataForDrawer?.isPix) return PIX
+    if (transaction.extraDataForDrawer?.isPeanutCharge) return LOGO.src
     const kind = transaction.extraDataForDrawer?.kind
     const provider = transaction.extraDataForDrawer?.provider
     if (kind === 'QR_PAY' && provider === 'MANTECA') {
