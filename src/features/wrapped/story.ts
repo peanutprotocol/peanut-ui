@@ -23,7 +23,8 @@ export function identity(f: WrappedFacts) {
         if (f.countries.length >= 3) return 'passport'
         if (f.cards && f.qr) return 'switch'
         if (f.purchaseDays >= 3) return f.cards ? 'tap' : 'qr'
-        return 'debut'
+        // "Just getting a taste" is not true for a member whose year was transfers and deposits.
+        if ((f.cards + f.qr) * 2 >= f.total) return 'debut'
     }
     if (f.mutual) return 'mutual'
     if (f.total) return (f.bankIn && (f.cryptoIn || f.bankOut)) || (f.bankOut && f.cryptoIn) ? 'routes' : 'move'

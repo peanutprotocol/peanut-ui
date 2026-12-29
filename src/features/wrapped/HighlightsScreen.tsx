@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useProof } from './AlbumScreen'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
+import { addressCountryAlpha3 } from '@/components/AddWithdraw/bank-corridors'
 import { Decal, Portrait, Stamps } from './Artwork'
 import type { WrappedFacts } from './facts'
 import { countryArt, countryOptions, dualWeeks, isMoment, stamp, type Scene } from './story'
@@ -94,7 +95,9 @@ export function HighlightsScreen({
         const date = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
             Date.UTC(2026, month, 1)
         )
-        const place = country && new Intl.DisplayNames(locale, { type: 'region' }).of(country)
+        // a private code has no name: the line then shows the month only
+        const place =
+            country && addressCountryAlpha3(country) && new Intl.DisplayNames(locale, { type: 'region' }).of(country)
         return (
             <>
                 <h2>{facts.joinedThisYear ? t('firstPayment') : t('title.debut')}</h2>

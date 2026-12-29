@@ -126,6 +126,7 @@ const confirmFoundDeposit = ({ chargeId: transferId }: PendingChargeSend, txHash
 export function useBridgeOfframpFlow() {
     const t = useTranslations('withdraw')
     const tErrors = useTranslations('errors')
+    const tUnconfirmed = useTranslations('pix.withdraw')
     const toFriendlyError = useFriendlyError()
 
     const {
@@ -209,7 +210,8 @@ export function useBridgeOfframpFlow() {
         enabled: isUsdPayout,
         customerId: user?.user.bridgeCustomerId,
         externalAccountId: bankAccount?.bridgeAccountId,
-        amountUsd: Number(urlAmount),
+        // the create sends whole cents: the same figure, or its free month would not match the fee read here
+        amountUsd: Number(usdAmountInCents(urlAmount) ?? urlAmount),
     })
     // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
     // a focus reads the fee again; a changed one would make a second transfer (a new body, a new
@@ -679,7 +681,10 @@ export function useBridgeOfframpFlow() {
                         ? t('bank.feeChanged', { fee: formatBankAmount(Number(staleFee.feeUsd), 'USD') })
                         : payoutError
                           ? toFriendlyError(payoutError)
-                          : error,
+                          : // the API's text for these two names an idempotency key
+                            code?.startsWith('IDEMPOTENCY_KEY_')
+                            ? tUnconfirmed('unconfirmed')
+                            : error,
                 })
                 errorAlreadyDisplayed = true
                 throw new Error(error)
@@ -883,8 +888,10 @@ export function useBridgeOfframpFlow() {
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
                       // the notice names the fee of the speed that was refused
-                      if (isFeeChange && next !== speed) {
+                      // and an amount one speed cannot take may still go out on another
+                      if ((isFeeChange || refusedAmount === typedAmount) && next !== speed) {
                           setIsFeeChange(false)
+                          setRefusedAmount(null)
                           setError({ showError: false, errorMessage: '' })
                       }
                       setUnansweredCreate((held) => held && { ...held, speedPickedSince: true })

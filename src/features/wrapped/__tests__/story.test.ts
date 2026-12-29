@@ -10,6 +10,8 @@ it.each<[string, Partial<WrappedFacts>]>([
     ['tap', { cards: 4, purchaseDays: 3 }],
     ['qr', { qr: 4, purchaseDays: 3 }],
     ['debut', { qr: 1 }],
+    // one purchase in a year of transfers is not the story
+    ['routes', { cards: 1, total: 60, bankIn: 30, bankOut: 29 }],
     ['routes', { bankIn: 1, bankOut: 1, total: 2 }],
     ['move', { total: 1 }],
     ['guest', { invited: true }],

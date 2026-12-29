@@ -773,6 +773,36 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(keys()).toEqual([expect.any(String), keys()[0]])
     })
 
+    it.each(['IDEMPOTENCY_KEY_IN_PROGRESS', 'IDEMPOTENCY_KEY_REUSED'])(
+        '%s shows our own words, never the text about a key',
+        async (code) => {
+            armHappyOfframp()
+            mockCreateOfframp.mockResolvedValueOnce({ error: 'This idempotency key was used.', code, status: 409 })
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await confirm(view)
+
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'pix.withdraw.unconfirmed',
+            })
+        }
+    )
+
+    it('an amount one speed cannot take can go out on another speed', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({
+            error: 'Too low.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        const view = renderFlow({ amount: '21', step: 'review', speed: 'wire' })
+        await confirm(view)
+        act(() => view.result.current.usdSpeed!.onSelect('ach'))
+
+        expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
+        expect(view.result.current.isAmountRefused).toBe(false)
+    })
+
     it.each([
         ['a refusal', { error: 'Invalid amount.', status: 400 }],
         ['a used-up key', { error: 'used', code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }],

@@ -55,7 +55,7 @@
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
         "bankPayoutAmountRefused": "El banco no puede recibir este monto. No se movió dinero. Probá con otro monto.",
         "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. No se movió dinero. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
-        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió plata. Revisá los datos o contactá a soporte.",
+        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió dinero. Revisá los datos o contactá a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualizá la página e intentalo de nuevo.",

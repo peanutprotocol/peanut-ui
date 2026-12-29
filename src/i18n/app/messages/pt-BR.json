@@ -5163,7 +5163,7 @@
         "bankAccountNotUsable": "Esta conta bancária não pode mais ser usada. Adicione-a novamente.",
         "bankPayoutAmountRefused": "O banco não pode receber este valor. Nenhum dinheiro foi movimentado. Tente outro valor.",
         "bankPayoutAccountRefused": "Estes dados bancários foram recusados. Nenhum dinheiro foi movimentado. Confira os dados e adicione a conta novamente, ou fale com o suporte.",
-        "bankPayoutRefused": "Esta transferência bancária foi recusada. Nenhum dinheiro saiu. Confira os dados ou fale com o suporte.",
+        "bankPayoutRefused": "Esta transferência bancária foi recusada. Nenhum dinheiro foi movimentado. Confira os dados ou fale com o suporte.",
         "belowMinBridgeAmount": "Este valor está abaixo do mínimo para esta rede. Tente um valor maior ou outra rede.",
         "cardRateLimited": "Muitas solicitações com o cartão. Aguarde um momento e tente novamente.",
         "linkTransactionHashFetch": "Não conseguimos carregar a transação deste link. Atualize a página e tente novamente.",

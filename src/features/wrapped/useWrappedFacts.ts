@@ -8,6 +8,8 @@ import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts
 
 // Stop at 3,000 rows. Never show partial counts.
 export const MAX_WRAPPED_PAGES = 60
+// The API filters on creation, the facts count by settlement: December keeps a payment that settled in January.
+const HISTORY_FROM = '2025-12-01T00:00:00.000Z'
 
 export function useWrappedFacts() {
     const { user, isFetchingUser, fetchUser } = useAuth()
@@ -19,6 +21,7 @@ export function useWrappedFacts() {
         mode: 'infinite',
         enabled: !!user && !ineligible && !facts,
         cacheScope: `wrapped-2026-${user?.user.userId}`,
+        from: HISTORY_FROM,
     })
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
     const pages = history.isFetchedAfterMount ? data?.pages : undefined
