@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { getSupportedTokens } from '@/constants/rhino.consts'
 import { isCapacitor, openExternalUrl } from '@/utils/capacitor'
@@ -30,21 +30,24 @@ const routes = [
 export default function UsdcDepositHelp() {
     const t = useTranslations('addMoney.crypto')
     const common = useTranslations('common')
-    const opening = useRef(false)
+    const opening = useRef<AbortController | null>(null)
     const [launchFailed, setLaunchFailed] = useState(false)
+    // Cancel a pending browser launch if we leave while the plugin loads.
+    useLayoutEffect(() => () => opening.current?.abort(), [])
     const options = routes.filter((route) => route.relevant())
     if (!options.length) return null
 
     async function openNativeRoute(url: string) {
         if (opening.current) return
-        opening.current = true
+        const controller = new AbortController()
+        opening.current = controller
         setLaunchFailed(false)
         try {
-            await openExternalUrl(url)
+            await openExternalUrl(url, controller.signal)
         } catch {
-            setLaunchFailed(true)
+            if (!controller.signal.aborted) setLaunchFailed(true)
         } finally {
-            opening.current = false
+            opening.current = null
         }
     }
 

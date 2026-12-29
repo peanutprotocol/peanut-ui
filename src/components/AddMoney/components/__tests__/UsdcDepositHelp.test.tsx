@@ -50,7 +50,10 @@ it('uses the native browser only after selection', async () => {
     fireEvent.click(screen.getByText('Have an unsupported asset?'))
     fireEvent.click(screen.getByText('Swap POL for USDC on Polygon'))
     expect(openExternalUrl).toHaveBeenCalledTimes(1)
-    expect(openExternalUrl).toHaveBeenCalledWith('https://www.bitpont.com/swap/polygon/pol/usdc/')
+    expect(openExternalUrl).toHaveBeenCalledWith(
+        'https://www.bitpont.com/swap/polygon/pol/usdc/',
+        expect.any(AbortSignal)
+    )
 })
 
 it('opens only one route while the native browser is starting', async () => {
@@ -69,7 +72,29 @@ it('opens only one route while the native browser is starting', async () => {
     await act(async () => finish())
     fireEvent.click(bridge)
     expect(openExternalUrl).toHaveBeenCalledTimes(2)
-    expect(openExternalUrl).toHaveBeenLastCalledWith(bridge.getAttribute('href'))
+    expect(openExternalUrl).toHaveBeenLastCalledWith(bridge.getAttribute('href'), expect.any(AbortSignal))
+})
+
+it('cancels a delayed native launch when the payer leaves the deposit screen', async () => {
+    jest.mocked(isCapacitor).mockReturnValue(true)
+    const opened: string[] = []
+    let finish!: () => void
+    const loading = new Promise<void>((resolve) => {
+        finish = resolve
+    })
+    jest.mocked(openExternalUrl).mockImplementationOnce(async (url, signal) => {
+        // The native helper checks cancellation after importing the browser plugin.
+        await loading
+        if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
+        opened.push(url)
+    })
+    const { container, unmount } = await mount()
+    fireEvent.click(container.querySelector('summary')!)
+    fireEvent.click(screen.getAllByRole('link')[0])
+    expect(openExternalUrl).toHaveBeenCalledTimes(1)
+    unmount()
+    await act(async () => finish())
+    expect(opened).toEqual([])
 })
 
 it('announces a failed native launch and lets the user retry', async () => {
