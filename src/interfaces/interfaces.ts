@@ -136,6 +136,7 @@ export interface User {
     avatarKey?: string | null
     username: string | null
     bridgeCustomerId: string | null
+    mantecaUserId?: string | null
     fullName: string
     telegram: string | null
     /** Self-reported offramp.xyz username/email — collected once on the

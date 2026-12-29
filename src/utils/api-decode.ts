@@ -306,10 +306,15 @@ export async function decodeApiResponse<T>(
 ): Promise<DecodeApiResult<T>> {
     let parsed: unknown
     let jsonValid = true
+    // Only a SyntaxError says the body was read and is not JSON. An abort (our own timeout or an
+    // unmount) or a dropped connection rejects too, and breaks no contract. Compared by name:
+    // WebKit can throw a DOMException here.
+    let notJson = false
     try {
         parsed = await response.json()
-    } catch {
+    } catch (error) {
         jsonValid = false
+        notJson = (error as { name?: unknown } | null)?.name === 'SyntaxError'
     }
 
     if (!response.ok) {
@@ -325,7 +330,7 @@ export async function decodeApiResponse<T>(
     const method = (meta.method ?? 'GET').toUpperCase()
 
     if (!jsonValid) {
-        reportApiContractError(meta.route, method, 'invalid_json:/', response.status)
+        if (notJson) reportApiContractError(meta.route, method, 'invalid_json:/', response.status)
         return {
             ok: false,
             kind: 'invalid_json',
