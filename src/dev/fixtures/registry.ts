@@ -2394,13 +2394,19 @@ const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
 
 // The celebration only appears for a claim in this session. The first read
 // offers the account and the refetch after the claim returns its details.
-function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string): Fixture {
+// Where the owner lives decides what the screen leads with: a transfer from their own bank, or sharing the details.
+function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string, residence = 'DE'): Fixture {
     return {
         route: `/add-money?method=bank&step=claim&corridor=${offer.method}`,
         about,
         responses: {
             'GET /users/me': {
                 ...VA_READY_RESPONSE['GET /users/me'],
+                residence: {
+                    verified: { country: residence, status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
                 capabilities: offer.method === 'BANK_TRANSFER_CO' ? BRIDGE_CO_CAPABILITIES : VA_READY_CAPABILITIES,
             },
             'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: account },
@@ -8557,17 +8563,25 @@ export const FIXTURES: Record<string, Fixture> = {
     'get-paid-opened-usd': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         DEPOSIT_ACCOUNT_USD,
-        'New USD account with an ACH example and a link to the routing and account numbers.'
+        'New USD account of a US resident, with an ACH example and a link to the routing and account numbers.',
+        'US'
+    ),
+    'get-paid-opened-usd-abroad': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        DEPOSIT_ACCOUNT_USD,
+        'New USD account of a resident of Germany, who has no US bank to send from: share the details with the payer.'
     ),
     'get-paid-opened-wire': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['wire'] } },
-        'USD account that only accepts wires. Check the fee before sending.'
+        'USD account that only accepts wires. Check the fee before sending.',
+        'US'
     ),
     'get-paid-opened-instant': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['fednow'] } },
-        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.'
+        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.',
+        'US'
     ),
     'get-paid-opened-gbp': accountOpened(
         {
@@ -8580,17 +8594,19 @@ export const FIXTURES: Record<string, Fixture> = {
             matching: { ...DEPOSIT_ACCOUNT_GBP.matching, nameOnAccount: 'provider' },
             instructions: { ...DEPOSIT_ACCOUNT_GBP.instructions, accountHolderName: 'Northwind Payments Ltd' },
         },
-        'New GBP account held by a partner. Check the payee, sort code and account number.'
+        'New GBP account of a resident of Germany, held by a partner: share the details with a business that pays.'
     ),
     'get-paid-opened-mxn': accountOpened(
         { ...DEPOSIT_ACCOUNT_MXN, method: 'SPEI_MX', matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender } },
         DEPOSIT_ACCOUNT_MXN,
-        'New MXN account with a CLABE and SPEI limits.'
+        'New MXN account with a CLABE and SPEI limits.',
+        'MX'
     ),
     'get-paid-opened-cop-key': accountOpened(
         CLAIMABLE_COP,
         { ...DEPOSIT_ACCOUNT_COP, rules: CLAIMABLE_COP.rules },
-        'New COP account that only requires the Bre-B key.'
+        'New COP account that only requires the Bre-B key.',
+        'CO'
     ),
     'get-paid-opened-cop': accountOpened(
         CLAIMABLE_COP,
@@ -8599,7 +8615,8 @@ export const FIXTURES: Record<string, Fixture> = {
             rules: CLAIMABLE_COP.rules,
             instructions: { ...DEPOSIT_ACCOUNT_COP.instructions, depositMessage: 'DEMO1234' },
         },
-        'New COP account that needs a payment reference. The full instructions come first.'
+        'New COP account that needs a payment reference. The full instructions come first.',
+        'CO'
     ),
     'get-paid-details-eur': {
         route: '/add-money?method=bank&step=details&corridor=SEPA_EU',

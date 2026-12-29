@@ -43,7 +43,7 @@ const PAYOUT_OPEN: ReadonlySet<PixWithdrawOutcomeKind> = new Set(['on-its-way', 
  * It ends like every other withdrawal (ruling 2026-11-12): the shared payment
  * loader while the provider pays, the shared success view once the Pix landed.
  * The loader lasts at most the quoted arrival time ("About 1 minute" on the
- * review); a payout still open after it reads as on its way, with Done. A
+ * review); a payout still open after it reads as on its way, with Got it. A
  * payout to another person's key (the quote's `ownAccount` false) reads as a
  * send to them, by the name the provider looked up (TASK-24947).
  */
@@ -223,6 +223,7 @@ export function PixWithdrawOutcome({
                     title={amountBrl ? formatBankAmount(amountBrl, 'BRL') : title}
                     description={description}
                 />
+                {/* "Done" is also the word for a completed transaction (pt "Concluído", zh "完成"): never on one that is not */}
                 {outcome === 'stuck' ? (
                     <>
                         <Button
@@ -242,18 +243,18 @@ export function PixWithdrawOutcome({
                         >
                             {tCommon('contactSupport')}
                         </Button>
-                        <LinkButton onClick={leaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={leaveToHome}>{tCommon('gotIt')}</LinkButton>
                     </>
                 ) : outcome === 'not-sent' ? (
                     <>
                         <Button variant="primary" className="w-full" onClick={handleStartAgain}>
                             {tCommon('tryAgain')}
                         </Button>
-                        <LinkButton onClick={handleLeaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={handleLeaveToHome}>{tCommon('gotIt')}</LinkButton>
                     </>
                 ) : (
                     <Button variant="primary" className="w-full" onClick={leaveToHome}>
-                        {tCommon('done')}
+                        {tCommon(outcome === 'refunded' ? 'done' : 'gotIt')}
                     </Button>
                 )}
                 {openedBy && <ProviderFinePrint providerId={openedBy} />}

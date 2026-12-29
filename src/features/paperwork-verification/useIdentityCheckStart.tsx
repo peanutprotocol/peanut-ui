@@ -39,6 +39,8 @@ export function useIdentityCheckStart(
     } = {}
 ): {
     start: () => Promise<void>
+    /** the start for a person who asked for QR payments */
+    startForQr: () => void
     modals: ReactNode
 } {
     const router = useRouter()
@@ -85,6 +87,12 @@ export function useIdentityCheckStart(
             startingRef.current = false
         }
     }
+    // Where bank and card are both closed, the API refuses a first ID check unless the QR start asked for it
+    // (api#2653), so the check begins there. Elsewhere the general start stays: its check covers bank and card too.
+    const startForQr = () => {
+        if (restrictions.banking && restrictions.card) qrIdentityCheck.start()
+        else void start()
+    }
     // the SDK takes over the screen; the modal that opened it should not stay behind it
     useEffect(() => {
         if (kycFlow.showWrapper) setShowInitiateKyc(false)
@@ -116,5 +124,5 @@ export function useIdentityCheckStart(
             {qrIdentityCheck.modals}
         </>
     )
-    return { start, modals }
+    return { start, startForQr, modals }
 }

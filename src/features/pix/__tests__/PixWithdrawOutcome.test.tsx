@@ -170,7 +170,7 @@ describe('PixWithdrawOutcome while the provider pays', () => {
         expect(screen.queryByTestId('success-sound')).toBeNull()
     })
 
-    it('falls back to "on its way" with Done once the quoted arrival time has passed', () => {
+    it('falls back to "on its way" with Got it once the quoted arrival time has passed', () => {
         mockEntry.mockReturnValue(entry('PENDING', 'PROCESSING'))
         renderOutcome(funded)
 
@@ -183,7 +183,7 @@ describe('PixWithdrawOutcome while the provider pays', () => {
             screen.getByText(en.pix.withdraw.sentTo.replace('{destination}', 'Banco Inter · Ana Souza'))
         ).toBeInTheDocument()
         expect(screen.getByText('R$503')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: en.common.done })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
     })
 
     // a reload has no quote: the loader lasts 90 s, then names no destination
@@ -195,7 +195,7 @@ describe('PixWithdrawOutcome while the provider pays', () => {
         act(() => jest.advanceTimersByTime(90_000))
 
         expect(screen.getByText(en.pix.withdraw.sent)).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: en.common.done })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
     })
 
     it('a funded withdrawal that ended for support opens the chat with the withdrawal named', () => {
@@ -314,7 +314,7 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
         expect(Date.now() - pushedAt).toBeLessThan(3_000)
     })
 
-    // the loader's window: past the quoted arrival time the screen says "on its way" with Done, and the
+    // the loader's window: past the quoted arrival time the screen says "on its way" with Got it, and the
     // read goes back to 15 s; a history push still shows a late result at once
     it.each([
         ['on its way (funded)', funded, read('PENDING', 'PROCESSING')],
@@ -638,5 +638,22 @@ describe('PixWithdrawOutcome cancels unsigned withdrawal when leaving not-sent (
         const view = renderOutcome(funded)
         view.unmount()
         expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+    })
+})
+
+// "Done" is also the word for a completed transaction in some languages (pt "Concluído")
+describe('PixWithdrawOutcome never says Done on a withdrawal that is not complete', () => {
+    beforeEach(() => jest.clearAllMocks())
+
+    it.each([
+        ['unconfirmed', { phase: 'unconfirmed' as const, display }, entry('PENDING'), en.pix.withdraw.unconfirmed],
+        ['stuck', funded, entry('FAILED', 'FAILED'), en.pix.withdraw.stuck],
+        ['not sent', null, entry('PENDING', 'AWAITING_USER_ACTION'), en.pix.withdraw.notSent],
+    ])('%s: the way out reads "Got it"', (_, sent, read, line) => {
+        mockEntry.mockReturnValue(read)
+        renderOutcome(sent)
+        expect(screen.getByText(line)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: en.common.done })).toBeNull()
     })
 })

@@ -61,6 +61,7 @@ import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
 import { useSubmissionKey } from '@/hooks/useSubmissionKey'
 import { bankStepGuards } from './step-guards'
+import { withdrawAmountStepUrl } from './routes'
 import {
     BRIDGE_OFFRAMP_MIN_USD,
     bankPayoutMinimum,
@@ -134,6 +135,8 @@ export function useBridgeOfframpFlow() {
         selectedBankAccount: bankAccount,
         setSelectedBankAccount,
         setRefusedBankAccount,
+        selectedMethod,
+        setSelectedMethod,
         error,
         setError,
     } = useWithdrawFlow()
@@ -928,7 +931,25 @@ export function useBridgeOfframpFlow() {
         pointsData,
         onBack,
         handleCreateAndInitiateOfframp,
-        isAmountRefused: error.showError && refusedAmount?.amount === typedAmount,
+        // Set while the refused amount stands. The error stays up until the amount step reads the amount again:
+        // cleared here, it would put Withdraw under a second tap.
+        onChangeAmount:
+            error.showError && refusedAmount?.amount === typedAmount
+                ? () => {
+                      // a reload keeps the account (it is in the URL) and loses the method, which the amount step needs
+                      if (!selectedMethod) setSelectedMethod({ type: 'bridge', countryPath: country, title: 'To Bank' })
+                      // Never back to the earlier amount step: "Withdraw $<balance>" changes the amount and its
+                      // currency on the review alone, so that entry can hold another amount than the refused one.
+                      router.replace(
+                          withdrawAmountStepUrl({
+                              method: fromSendFlow ? 'bank' : null,
+                              amount: urlAmount,
+                              destinationAmount,
+                              amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+                          })
+                      )
+                  }
+                : undefined,
         // Clearing the account sends the review back to this country's bank
         // form with the amount kept (see the redirect effect above).
         onAddBankAccountAgain: isBankAccountNotUsable

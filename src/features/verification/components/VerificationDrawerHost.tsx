@@ -205,7 +205,7 @@ function VerificationDrawers() {
             idCheck={idCheck.gate}
             submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
-            onIdCheck={() => void close().then(idCheck.open)}
+            onIdCheck={() => void close().then(what === 'qr' ? idCheck.openForQr : idCheck.open)}
         />
     )
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */

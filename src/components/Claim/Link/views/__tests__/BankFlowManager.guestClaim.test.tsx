@@ -98,6 +98,9 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
             {props.error && <p data-testid="claim-error">{props.error}</p>}
             {props.fee && <p data-testid="claim-fee">{`${props.fee.feeUsd} ${props.fee.bankReceivesUsd}`}</p>}
             {props.onOtherMethod && <button data-testid="other-method" onClick={props.onOtherMethod} />}
+            {props.onAddBankAccountAgain && (
+                <button data-testid="add-account-again" onClick={props.onAddBankAccountAgain} />
+            )}
         </div>
     ),
 }))
@@ -426,4 +429,43 @@ test('a guest claim of an amount banks cannot receive leads back to the claim me
     })
     fireEvent.click(screen.getByTestId('other-method'))
     expect(ctx.flowStep).toBeNull()
+})
+
+test.each(['BANK_ACCOUNT_NOT_USABLE', 'BANK_PAYOUT_ACCOUNT_REFUSED'])(
+    'a refused bank account (%s) leads back to the bank form, with nothing claimed',
+    async (code) => {
+        Object.assign(mockSignedIn, {
+            claimType: 'user-bank-claim',
+            user: { user: { userId: 'claimer-1', bridgeCustomerId: 'cust-claimer', fullName: 'Link Claimer' } },
+            gateKind: 'ready',
+        })
+        ;(addBankAccount as jest.Mock).mockResolvedValue({
+            data: { id: 'account-1', type: 'us', identifier: '123456789', bridgeAccountId: 'ext-1', details: {} },
+        })
+        ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'raw API message', code, status: 422 })
+        render(<BankFlowManager {...props} />)
+        await reachConfirmAndClaim()
+
+        expect(screen.getByTestId('claim-error')).toBeInTheDocument()
+        expect(screen.queryByTestId('other-method')).not.toBeInTheDocument()
+        expect(mockClaimLink).not.toHaveBeenCalled()
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('add-account-again'))
+        })
+        expect(ctx.flowStep).toBe('bank-details-form')
+    }
+)
+
+test('a guest whose bank account is refused can add another; an outage offers no such button', async () => {
+    mockCreateGuestOfframp.mockResolvedValueOnce({ error: 'raw', code: 'BANK_PAYOUT_ACCOUNT_REFUSED', status: 422 })
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+    expect(screen.getByTestId('add-account-again')).toBeInTheDocument()
+
+    mockCreateGuestOfframp.mockResolvedValueOnce({ error: 'down', status: 502 })
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    expect(screen.getByTestId('claim-error')).toBeInTheDocument()
+    expect(screen.queryByTestId('add-account-again')).not.toBeInTheDocument()
 })

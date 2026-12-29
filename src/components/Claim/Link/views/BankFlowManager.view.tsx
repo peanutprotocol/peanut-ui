@@ -137,6 +137,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const [error, setError] = useState<string | null>(null)
     // No bank account can receive this link's amount: the confirm step offers the other claim methods, not Retry.
     const [isAmountRefused, setIsAmountRefused] = useState(false)
+    // The bank refused this account, and refuses it again: the confirm step offers to add one, not Retry.
+    const [isAccountRefused, setIsAccountRefused] = useState(false)
     const formRef = useRef<{ handleSubmit: () => void }>(null)
     const [isProcessingKycSuccess, setIsProcessingKycSuccess] = useState(false)
     const [_offrampData, setOfframpData] = useState<TCreateOfframpResponse | null>(null)
@@ -280,6 +282,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
         try {
             setError(null)
             setIsAmountRefused(false)
+            setIsAccountRefused(false)
 
             // for logged-in users, check bank-rail readiness before proceeding
             const isGuestFlow = bankClaimType === BankClaimType.GuestBankClaim
@@ -409,6 +412,10 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             // a link's amount is fixed, so "try another amount" does not help here
             const amountRefused = offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED
             setIsAmountRefused(amountRefused)
+            setIsAccountRefused(
+                offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE ||
+                    offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
+            )
             if (amountRefused || (isGuestFlow && (offrampResponse.error || !offrampResponse.data))) {
                 setError(guestClaimError(offrampResponse))
                 return
@@ -754,6 +761,18 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                                 setError(null)
                             }}
                             onOtherMethod={isAmountRefused ? () => setClaimBankFlowStep(null) : undefined}
+                            onAddBankAccountAgain={
+                                isAccountRefused
+                                    ? () => {
+                                          setClaimBankFlowStep(
+                                              selectedCountry
+                                                  ? ClaimBankFlowStep.BankDetailsForm
+                                                  : ClaimBankFlowStep.BankCountryList
+                                          )
+                                          setError(null)
+                                      }
+                                    : undefined
+                            }
                             isProcessing={isLoading || !usdClaimFee.isReady}
                             fee={usdClaimFee.fee}
                             error={error}
