@@ -11,8 +11,14 @@ const OPTIONS: UsdPayoutSpeedOption[] = [
     { speed: 'wire', feeUsd: '20.25', minimumUsd: '21.00', block: null },
 ]
 
-const Harness = ({ options = OPTIONS }: { options?: UsdPayoutSpeedOption[] }) => {
-    const [selected, setSelected] = React.useState<UsdPayoutSpeed>('ach_same_day')
+const Harness = ({
+    options = OPTIONS,
+    initial = 'ach_same_day',
+}: {
+    options?: UsdPayoutSpeedOption[]
+    initial?: UsdPayoutSpeed
+}) => {
+    const [selected, setSelected] = React.useState<UsdPayoutSpeed>(initial)
     return <UsdPayoutSpeedChoice options={options} selected={selected} onSelect={setSelected} />
 }
 
@@ -33,6 +39,32 @@ describe('UsdPayoutSpeedChoice — the ACH tab shows the fee of the ACH speed in
         fireEvent.click(achTab())
         fireEvent.click(screen.getByRole('switch', { name: 'Same day' }))
         expect(achTab()).toHaveTextContent('ACH ($0.25)')
+    })
+
+    describe('while same-day ACH has a fee', () => {
+        const priced = (block: UsdPayoutSpeedOption['block'] = null): UsdPayoutSpeedOption[] => [
+            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
+            { speed: 'ach_same_day', feeUsd: '5.00', minimumUsd: '6.00', block },
+            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', block: null },
+        ]
+
+        it('shows the price next to the toggle before it is switched on, and in the tab after', () => {
+            renderWithIntl(<Harness initial="ach" options={priced()} />)
+            const toggle = screen.getByRole('switch', { name: 'Same day ($5)' })
+            expect(toggle).toHaveAttribute('aria-checked', 'false')
+            expect(screen.getByText('Same day ($5)')).toBeInTheDocument()
+            expect(achTab()).toHaveTextContent('ACH (free)')
+
+            fireEvent.click(toggle)
+            expect(achTab()).toHaveTextContent('ACH ($5)')
+        })
+
+        it('cannot be switched on for an amount that does not cover it, and says what does', () => {
+            renderWithIntl(<Harness initial="ach" options={priced('belowMinimum')} />)
+            expect(screen.getByRole('switch', { name: 'Same day ($5)' })).toBeDisabled()
+            expect(screen.getByText('Same day needs at least $6.')).toBeInTheDocument()
+            expect(achTab()).toHaveTextContent('ACH (free)')
+        })
     })
 
     it('shows nothing, not an empty heading, when standard ACH is the only speed', () => {

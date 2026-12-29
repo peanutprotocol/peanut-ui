@@ -43,6 +43,25 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(Number.NaN)).toBe('belowMinimum')
     })
 
+    it('blocks same-day ACH under its $5 fee plus the minimum, and leaves standard ACH open', () => {
+        const at = (amountUsd: number) =>
+            usdPayoutSpeedOptions({
+                fees: {
+                    minimumAfterFeeUsd: '1.00',
+                    rails: [
+                        { rail: 'ach', feeUsd: '0.00' },
+                        { rail: 'ach_same_day', feeUsd: '5.00' },
+                    ],
+                },
+                amountUsd,
+            }).map(({ speed, minimumUsd, block }) => [speed, minimumUsd, block])
+        expect(at(5.99)).toEqual([
+            ['ach', '1.00', null],
+            ['ach_same_day', '6.00', 'belowMinimum'],
+        ])
+        expect(at(6)[1]).toEqual(['ach_same_day', '6.00', null])
+    })
+
     it('with a payout fee, passes on what the bank receives and blocks any speed under its fee', () => {
         const fees = {
             minimumAfterFeeUsd: '1.00',
