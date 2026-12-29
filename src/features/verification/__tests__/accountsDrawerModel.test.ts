@@ -313,6 +313,31 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
+    // a user who holds accounts can have the ID check open again (a restart, a retake)
+    it('at the limit, an open ID check changes nothing: an account never opened opens the limit drawer', () => {
+        const m = model({ ...holding('ACH_US', 'SEPA_EU'), locked: true })
+        expect(rest(m).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['GBP', 'ask-support', null],
+            ['MXN', 'ask-support', null],
+            ['COP', 'ask-support', null],
+        ])
+        expect(main(m).map((row) => [row.link, rowPill(row)])).toEqual([
+            ['details', 'available'],
+            ['details', 'available'],
+        ])
+    })
+
+    it('below the limit, an open ID check keeps each word and offers nothing', () => {
+        const m = model({ ...holding('ACH_US'), locked: true })
+        expect(m.mine.slice(1).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['EUR', undefined, 'available'],
+            ['GBP', undefined, 'available'],
+            ['MXN', undefined, 'available'],
+            ['COP', undefined, 'not_set_up'],
+        ])
+        expect(m.slotsLeft).toBeUndefined()
+    })
+
     it('transfers: the residence local account, and the Pix key send outside Brazil', () => {
         const ar = model({
             report: report({}, { ARS: e('on') }),

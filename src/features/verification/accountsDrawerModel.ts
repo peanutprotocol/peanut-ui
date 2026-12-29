@@ -259,9 +259,11 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const word = offeredStatusWord(entry)
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
-        if ((word === 'not_set_up' || word === 'available') && !locked) {
-            // at the limit the row opens the limit drawer (ruling of 29 Nov, TASK-26181); its pill is `rowPill`'s
-            if (full) return { corridor, currency, word, link: 'ask-support' }
+        const unopened = word === 'not_set_up' || word === 'available'
+        // at the limit the row opens the limit drawer, whatever the ID check says (ruling of 29 Nov, TASK-26181);
+        // its pill is `rowPill`'s
+        if (unopened && full) return { corridor, currency, word, link: 'ask-support' }
+        if (unopened && !locked) {
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
             const withheld = unavailable?.[corridor]

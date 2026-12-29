@@ -3213,7 +3213,7 @@
         "awaitingTransferNote": "发送银行转账时请附上以下入账信息。如果不打算发送，请点击更多操作，然后取消入账。",
         "verificationDepositNote": "用于确认你的账户。不会添加到余额中。",
         "belowMinimumNote": "当总额达到 {min} 时，它会随你的下一笔充值一并到账。",
-        "addedToNextDepositNote": "已随你的下一笔入账一并到账。",
+        "addedToNextDepositNote": "已随你的下一笔充值一并到账。",
         "perkBanner": {
             "title": "你获得了奖励！",
             "capped": "${amount} 奖励。活动上限已达！",
