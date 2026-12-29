@@ -69,7 +69,7 @@ export interface CrispUserData {
 const WATCHED_KEYS = new Set<unknown>(['balance', RAIN_CARD_OVERVIEW_QUERY_KEY])
 
 export function useCrispUserData(): CrispUserData {
-    const { username, userId, user } = useAuth()
+    const { username, userId, user, isUserLive } = useAuth()
     const queryClient = useQueryClient()
     const client = useSupportClientContext()
     const { isSupportModalOpen } = useModalsContext()
@@ -134,6 +134,7 @@ export function useCrispUserData(): CrispUserData {
         username,
         userId,
         user,
+        isUserLive,
         walletAddress,
         smartBalance,
         rainOverview,
@@ -155,6 +156,7 @@ type CrispUserDataInput = {
     username: string | undefined
     userId: string | undefined
     user: ReturnType<typeof useAuth>['user']
+    isUserLive: boolean
     walletAddress: string | undefined
     smartBalance: bigint | undefined
     rainOverview: ReturnType<typeof readCachedRainOverview>
@@ -162,7 +164,7 @@ type CrispUserDataInput = {
 }
 
 function buildCrispUserData(input: CrispUserDataInput): CrispUserData {
-    const { username, userId, user, walletAddress, smartBalance, rainOverview, client } = input
+    const { username, userId, user, isUserLive, walletAddress, smartBalance, rainOverview, client } = input
 
     // Use address from user.accounts (database) rather than useWallet hook
     // This ensures we always show the user's wallet address in support metadata,
@@ -216,7 +218,8 @@ function buildCrispUserData(input: CrispUserDataInput): CrispUserData {
         balance,
         accountStats: buildAccountStats(user ?? undefined),
         card: buildCardSummary(rainOverview),
-        linkedAccounts: buildLinkedAccounts(user?.accounts),
+        // the profile saved on the device holds only the wallet row: unknown until /users/me answers
+        linkedAccounts: isUserLive ? buildLinkedAccounts(user?.accounts) : undefined,
         sameEmailAccounts: buildSupportLinkedAccounts(user?.supportLinkedAccounts),
         appContext: buildAppContext(client),
         segments: buildSupportSegments({

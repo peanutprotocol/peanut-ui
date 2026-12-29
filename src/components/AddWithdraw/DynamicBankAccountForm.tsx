@@ -141,7 +141,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const isUk = corridor?.accountType === BridgeAccountType.GB
         const isUs = corridor?.accountType === BridgeAccountType.US
         const asksCountry = asksAddressCountry(corridor)
-        const { user } = useAuth()
+        const { user, isUserConfirmed } = useAuth()
         const locale = useLocale()
         // the owner's own country is the likely answer: the residence every gate reads
         const [residenceIso2] = useResidenceIso2s()
@@ -164,6 +164,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const { isFromSendFlow } = useSendFlowOrigin()
         const framedAsSend = isFromSendFlow && flow === 'withdraw'
         const savedAccounts = useSavedAccounts()
+        // the withdraw flow picks an already saved account on submit, and the profile saved on the
+        // device holds none: submit waits for /users/me
+        const savedAccountsPending = !!onExistingAccount && !isUserConfirmed
         const ctaRef = useRef<HTMLDivElement>(null)
         const toast = useToast()
         const STREET_ADDRESS_MAX_LENGTH = 35 // From bridge docs: street address can be max 35 characters
@@ -1135,8 +1138,8 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                 variant="primary"
                                 shadowSize="4"
                                 className="w-full"
-                                loading={isSubmitting || isValidating}
-                                disabled={isSubmitting || !isValid || isValidating}
+                                loading={isSubmitting || isValidating || savedAccountsPending}
+                                disabled={isSubmitting || !isValid || isValidating || savedAccountsPending}
                             >
                                 {flow === 'withdraw' ? tCommon('continue') : tWithdraw('review')}
                             </Button>

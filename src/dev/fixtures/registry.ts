@@ -5398,6 +5398,14 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Withdraw with two saved bank accounts (a Spanish IBAN and a US account).',
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
     },
+    // the profile saved on the device holds no bank accounts: open once, reload, shoot at once (the
+    // loader), then after 5 s (the saved accounts)
+    'withdraw-slow-profile': {
+        route: '/withdraw',
+        about: 'Withdraw cold start with two saved bank accounts: /users/me answers after 5 s.',
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+        delays: { 'GET /users/me': 5000 },
+    },
     'withdraw-crypto-destination': {
         route: '/withdraw/crypto',
         about: 'Crypto withdrawal: select the token, network and address before entering an amount.',

@@ -14,13 +14,17 @@ import { isUsableSavedAccount } from '@/utils/bridge-accounts.utils'
  */
 export const SAVED_ACCOUNT_PARAM = 'account'
 
-/** The usable saved account the URL names, or null. */
-export function useSavedAccountParam(searchParams: Pick<URLSearchParams, 'get'>): Account | null {
-    const { user } = useAuth()
+/**
+ * The usable saved account the URL names, or null. Undefined while /users/me has not answered: the
+ * profile saved on the device holds no bank accounts, so a missing account there means nothing yet.
+ */
+export function useSavedAccountParam(searchParams: Pick<URLSearchParams, 'get'>): Account | null | undefined {
+    const { user, isUserConfirmed } = useAuth()
     const id = searchParams.get(SAVED_ACCOUNT_PARAM)
     return useMemo(() => {
         if (!id) return null
+        if (!isUserConfirmed) return undefined
         const account = ((user?.accounts ?? []) as unknown as Account[]).find((acc) => acc.id === id)
         return account && isUsableSavedAccount(account) ? account : null
-    }, [id, user])
+    }, [id, user, isUserConfirmed])
 }

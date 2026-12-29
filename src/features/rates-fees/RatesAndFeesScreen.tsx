@@ -53,7 +53,7 @@ export function RatesAndFeesScreen() {
     const native = useNativePlatform()
     const onBackToSettings = useSafeBack('/profile', { replace: true })
 
-    const { user } = useAuth()
+    const { user, isUserConfirmed } = useAuth()
     const userCountryCode = user?.residence?.verified?.country || user?.residence?.declared?.country || null
     const defaultCur = defaultCurrencyForCountry(userCountryCode)
 
@@ -133,6 +133,8 @@ export function RatesAndFeesScreen() {
     const hasSavedPayoutAccount =
         balanceForRouting > 0 &&
         hasSavedWithdrawAccountIn((user?.accounts ?? []) as unknown as Account[], destinationForRouting)
+    // the profile saved on the device holds no bank accounts, so a withdrawal's route waits for /users/me
+    const routePending = balancePending || (activeDirection === 'withdraw' && !isUserConfirmed)
     const destination = hasSavedPayoutAccount
         ? '/withdraw'
         : getExchangeRateWidgetRedirectRoute(
@@ -145,7 +147,7 @@ export function RatesAndFeesScreen() {
     const goesToAddMoney = destination.startsWith('/add-money')
 
     const handleCtaClick = () => {
-        if (balancePending) return
+        if (routePending) return
         const currentUrl =
             typeof window !== 'undefined'
                 ? `${window.location.pathname}${window.location.search}`
@@ -214,7 +216,7 @@ export function RatesAndFeesScreen() {
                                     userCountryCode={userCountryCode}
                                     onSelectCurrency={handleSelectCurrency}
                                     ctaLabel={goesToAddMoney ? t('addMoneyCta') : t('tryIt')}
-                                    ctaDisabled={balancePending}
+                                    ctaDisabled={routePending}
                                     onCtaClick={handleCtaClick}
                                 />
 

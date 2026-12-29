@@ -35,8 +35,11 @@ jest.mock('next-intl', () => ({
 
 // Where the user lives, as /users/me reports it. Nobody by default.
 let mockResidence: { declared: string | null; declaredSecond: string | null; verified: string | null } | undefined
+// false: the profile is the copy saved on the device, which holds no bank accounts
+let mockUserConfirmed = true
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockUserConfirmed,
         user: { user: { fullName: 'John Doe', email: 'john@doe.co' }, residence: normalizeResidence(mockResidence) },
     }),
 }))
@@ -182,11 +185,28 @@ beforeEach(() => {
     mockValidateBankAccount.mockResolvedValue(true)
     mockOwnIdentity = NOTHING_KNOWN
     mockResidence = undefined
+    mockUserConfirmed = true
 })
 
 // ---------- tests ----------
 
 describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', () => {
+    it('withdraw flow: Continue waits for /users/me, which holds the saved accounts it matches against', () => {
+        mockUserConfirmed = false
+        renderForm({ flow: 'withdraw', onSuccess: jest.fn(), onExistingAccount: jest.fn() })
+        const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
+        expect(cta).toBeDisabled()
+        // the button's own spinner: the existing loader, no new state on screen
+        expect(cta.querySelector('[role="status"]')).not.toBeNull()
+    })
+
+    it('claim flow: Continue does not wait, it matches no saved account', () => {
+        mockUserConfirmed = false
+        renderForm({ flow: 'claim', onSuccess: jest.fn() })
+        const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
+        expect(cta.querySelector('[role="status"]')).toBeNull()
+    })
+
     it('withdraw flow: a typed account that already exists goes to onExistingAccount, never onSuccess', async () => {
         const onSuccess = jest.fn(async () => ({}))
         const onExistingAccount = jest.fn()

@@ -426,7 +426,7 @@ export function useBridgeOfframpFlow() {
             router.replace(`/withdraw${recoveryQuery}`)
         } else if (!bankAccount) {
             // the account the URL names is still loading, or is about to seed the context
-            if (accountParam && (!user || urlBankAccount)) return
+            if (accountParam && (!user || urlAccount === undefined || urlBankAccount)) return
             // An amount with no destination — send the user to the country's
             // bank form, named in the URL, with the amount still on it
             recovery.set('step', 'form')
@@ -443,6 +443,7 @@ export function useBridgeOfframpFlow() {
         fromSendFlow,
         accountParam,
         user,
+        urlAccount,
         urlBankAccount,
     ])
 

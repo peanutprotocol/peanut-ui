@@ -10,7 +10,9 @@ import { isUsableSavedAccount } from '@/utils/bridge-accounts.utils'
  * and Manteca LATAM accounts — AR CBU/CVU, BR PIX — which the backend projects
  * under the single 'manteca' type).
  * NOTE: This hook can be extended to support more account types in the future based on requirements
- * @returns {array} An array of the user's saved bank accounts
+ * @returns {array} An array of the user's saved bank accounts. Until `isUserConfirmed` the profile
+ * may be the copy saved on the device, which holds no bank accounts (queryPersistence), so an empty
+ * array then means "not loaded yet": a screen that branches on it waits for `isUserConfirmed`.
  */
 export default function useSavedAccounts() {
     const { user } = useAuth()

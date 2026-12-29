@@ -9,6 +9,7 @@ import {
 } from '@/config/queryPersistence'
 import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+import type { HistoryEntry } from '@/utils/history.utils'
 
 const STORAGE_KEY = 'peanut-query-cache'
 const HOME_HISTORY_KEY = [TRANSACTIONS, 'latest', { limit: 5, targetUsername: undefined }]
@@ -254,6 +255,137 @@ describe('restoring', () => {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
         expect(restore().getQueryData([USER])).toBeUndefined()
         expect(stored()).toBeNull()
+    })
+})
+
+describe('bank details stay off the device', () => {
+    const WALLET = { id: 'w1', type: 'peanut-wallet', identifier: '0xa11ce00000000000000000000000000000000001' }
+    const IBAN = { id: 'a1', type: 'iban', identifier: 'DE89370400440532013000', bic: 'COBADEFFXXX' }
+    const US = { id: 'a2', type: 'us', identifier: '000123456789', routingNumber: '021000021' }
+    const bankProfile = {
+        ...profileOf('u1', 'alice'),
+        user: { userId: 'u1', username: 'alice', accounts: [WALLET, IBAN, US] },
+        accounts: [WALLET, IBAN, US],
+        contacts: [{ userId: 'u9', username: 'carolcontact' }],
+        depositAccounts: { enabled: true },
+    }
+    const bankHistory = {
+        hasMore: false,
+        entries: [
+            {
+                uuid: 'withdrawal',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T10:00:00Z'),
+                amount: '10',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: 'DE89370400440532013000', type: 'iban', isUser: false },
+                extraData: {
+                    kind: 'OFFRAMP',
+                    provider: 'MANTECA',
+                    receipt: {
+                        depositDetails: { depositAddress: '0000003100010000000001', depositAlias: 'mi.alias.mp' },
+                        final_amount: '10',
+                    },
+                },
+            },
+            {
+                uuid: 'deposit',
+                type: 'DEPOSIT',
+                timestamp: new Date('2026-12-01T09:00:00Z'),
+                amount: '25',
+                status: 'COMPLETED',
+                userRole: 'RECIPIENT',
+                senderAccount: { identifier: '9876543210', type: 'us', isUser: false },
+                recipientAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    depositInstructions: { bank_account_number: '1111222233', bank_routing_number: '101019644' },
+                },
+            },
+            {
+                uuid: 'pix-own',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T08:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: '12345678909', type: 'pix', isUser: false },
+                extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: true, pixKey: '12345678909' } },
+            },
+            {
+                uuid: 'pix-friend',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T07:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: 'friend@pix.example', type: 'pix', isUser: false },
+                extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: false, pixKey: 'friend@pix.example' } },
+            },
+        ],
+    }
+    const REMOVED = [
+        'DE89370400440532013000',
+        'COBADEFFXXX',
+        '000123456789',
+        '021000021',
+        'carolcontact',
+        '0000003100010000000001',
+        'mi.alias.mp',
+        '9876543210',
+        '1111222233',
+        '101019644',
+        '12345678909',
+    ]
+    const fill = (client: QueryClient) => {
+        client.setQueryData([USER], bankProfile)
+        client.setQueryData(HOME_HISTORY_KEY, bankHistory)
+    }
+
+    it('the saved JSON holds no account, routing or other removed number', () => {
+        saveFrom(fill)
+        const raw = window.localStorage.getItem(STORAGE_KEY)!
+        for (const removed of REMOVED) expect(raw).not.toContain(removed)
+        // what Home draws stays: the wallet address, and the key of a Pix send to another person
+        expect(raw).toContain(WALLET.identifier)
+        expect(raw).toContain('friend@pix.example')
+    })
+
+    it('leaves the profile and history in memory complete', () => {
+        const profileBefore = JSON.stringify(bankProfile)
+        const historyBefore = JSON.stringify(bankHistory)
+        const client = saveFrom(fill)
+        expect(stored()).not.toBeNull()
+        expect(JSON.stringify(client.getQueryData([USER]))).toBe(profileBefore)
+        expect(JSON.stringify(client.getQueryData(HOME_HISTORY_KEY))).toBe(historyBefore)
+    })
+
+    it('Home still paints from the saved copy: the wallet row, the flags and the same activity rows', () => {
+        saveFrom(fill)
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        const restored = client.getQueryData<typeof bankProfile>([USER])!
+        expect(restored.accounts).toEqual([WALLET])
+        expect(restored.user.accounts).toEqual([WALLET])
+        expect(restored.depositAccounts).toEqual({ enabled: true })
+        expect(restored.contacts).toBeUndefined()
+        // required here: the transformer's imports read isCapacitor, mocked above
+        const { mapTransactionDataForDrawer } = jest.requireActual<
+            typeof import('@/components/TransactionDetails/transactionTransformer')
+        >('@/components/TransactionDetails/transactionTransformer')
+        const rows = (data: typeof bankHistory) =>
+            data.entries.map((entry) => {
+                const { transactionDetails: row, transactionCardType } = mapTransactionDataForDrawer(
+                    entry as unknown as HistoryEntry
+                )
+                return [row.userName, row.nameKey, row.amount, transactionCardType, row.extraDataForDrawer?.isPix]
+            })
+        const before = rows(bankHistory)
+        // the rows Home draws: the bank withdrawal and deposit by their method, the Pix send by the key
+        expect(before.map(([name]) => name)).toEqual(['Bank Account', 'Bank Account', 'Pix', 'friend@pix.example'])
+        expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
     })
 })
 

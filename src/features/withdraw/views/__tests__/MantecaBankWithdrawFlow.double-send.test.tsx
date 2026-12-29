@@ -25,6 +25,8 @@ jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQ
 let mockUserId = 'u1'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: true,
+        isUserLive: true,
         user: {
             user: { userId: mockUserId },
             accounts: [{ id: 'acct-1', type: 'manteca', identifier: 'mi.alias.peanut' }],

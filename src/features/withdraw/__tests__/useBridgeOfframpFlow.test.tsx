@@ -199,8 +199,11 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 const mockFetchUser = jest.fn()
 // the saved accounts a `?account=` id is looked up in; null is a user still loading
 let mockAccounts: Array<{ id: string; type: string }> | null = []
+// false: the profile is the copy saved on the device, which holds no bank accounts
+let mockProfileConfirmed = true
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockAccounts !== null && mockProfileConfirmed,
         user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
         fetchUser: mockFetchUser,
     }),
@@ -322,6 +325,7 @@ beforeEach(() => {
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
     mockAccounts = []
+    mockProfileConfirmed = true
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -838,6 +842,15 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         mockAccounts = null
         renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
         expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('waits for /users/me too when the profile saved on the device is up (it holds no bank accounts)', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileConfirmed = false
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
     })
 
     // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever

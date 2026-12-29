@@ -21,7 +21,12 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 const mockFetchUser = jest.fn(() => Promise.resolve(null))
 let mockUserId = 'u1'
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ fetchUser: mockFetchUser, user: { user: { userId: mockUserId }, accounts: [] } }),
+    useAuth: () => ({
+        fetchUser: mockFetchUser,
+        isUserConfirmed: true,
+        isUserLive: true,
+        user: { user: { userId: mockUserId }, accounts: [] },
+    }),
 }))
 const mockSavePixKey = jest.fn((..._args: unknown[]) => Promise.resolve())
 jest.mock('@/services/manteca', () => ({

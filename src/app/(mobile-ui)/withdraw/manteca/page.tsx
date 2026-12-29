@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 import RouteAlias from '@/components/Global/RouteAlias'
+import Loading from '@/components/Global/Loading'
 import { PIX_WITHDRAW_PATH } from '@/features/pix/pix.routes'
 import { KycFeatureActivationGate } from '@/features/paperwork-verification/KycFeatureActivationGate'
 import { countryData } from '@/components/AddMoney/consts'
@@ -21,6 +22,8 @@ export default function MantecaWithdrawFlow() {
     const pixKeySend = usePixKeySend()
     // `method` names the rail on this page (pix, bank-transfer), so only `sendMethod` marks a Send origin
     const { isFromSendFlow } = useSendFlowOrigin()
+    // the account the URL names comes from the live profile: until then neither flow can prefill it
+    if (savedAccount === undefined) return <Loading variant="mascot" />
     // Brazil PIX sends go through the Manteca QR-payment endpoint (send to any
     // PIX key), not the offramp/withdraw endpoint. Delegate to the lightweight
     // PIX-key entry, which wraps the key and hands off to /qr-pay. The gate
