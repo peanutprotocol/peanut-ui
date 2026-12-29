@@ -24,6 +24,8 @@ interface ButtonVisualProps {
     iconSize?: number
     iconContainerClassName?: HTMLDivElement['className']
     disableHaptics?: boolean
+    /** Keep financial confirmation targets still while pressed. */
+    stationary?: boolean
 }
 
 /**
@@ -132,6 +134,7 @@ const ButtonImpl = forwardRef<HTMLButtonElement, ButtonProps | ButtonLinkProps>(
             longPress,
             onClick,
             disableHaptics,
+            stationary,
             disabled,
             href,
             external,
@@ -184,7 +187,9 @@ const ButtonImpl = forwardRef<HTMLButtonElement, ButtonProps | ButtonLinkProps>(
             // static pressed-state classes: the old `translate-y-[${shadowSize}px]`
             // template never generated a real class under the jit scanner
             'btn w-full flex items-center gap-2 transition-all duration-instant notranslate',
+            hasShadow && stationary && 'active:shadow-none',
             hasShadow &&
+                !stationary &&
                 (shadowSize === '2'
                     ? 'active:translate-x-0.5 active:translate-y-0.5 active:shadow-none'
                     : 'active:translate-x-1 active:translate-y-1 active:shadow-none'),

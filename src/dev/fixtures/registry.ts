@@ -3978,6 +3978,36 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+const QUIET_HOME_RESPONSES = {
+    'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+    'GET /users/me/attention': {
+        catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+        settings: ATTENTION_POLICY.settings,
+        catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+            ...row,
+            policy: { ...row.policy, interrupt: 'never' },
+        })),
+    },
+}
+
+export const MOTION_EVENTS = {
+    'motion-deposit': {
+        balance: '211.07',
+        entry: { ...DEPOSIT_COMPLETED_ENTRY, uuid: 'motion-deposit', timestamp: new Date() },
+    },
+    'motion-payment': {
+        balance: '168.25',
+        entry: {
+            ...DEMO_HISTORY_ENTRIES[1],
+            uuid: 'motion-payment',
+            timestamp: new Date(),
+            amount: '18.50',
+            extraData: { kind: 'DIRECT_TRANSFER', usdAmount: '18.50' },
+            memo: 'Dinner',
+        },
+    },
+} as const
+
 export const FIXTURES: Record<string, Fixture> = {
     ...WITHDRAW_ADD_MONEY_FIXTURES,
     ...QR_ADD_MONEY_FIXTURES,
@@ -4115,17 +4145,21 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-no-drawer': {
         route: '/home',
         about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
-        responses: {
-            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
-            'GET /users/me/attention': {
-                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
-                settings: ATTENTION_POLICY.settings,
-                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
-                    ...row,
-                    policy: { ...row.policy, interrupt: 'never' },
-                })),
-            },
-        },
+        responses: QUIET_HOME_RESPONSES,
+    },
+    'motion-deposit': {
+        route: '/home',
+        about: 'A bank deposit arrives while Home is open. Reload to replay.',
+        balance: '186.75',
+        responses: { ...QUIET_HOME_RESPONSES, 'GET /history/motion-deposit': MOTION_EVENTS['motion-deposit'].entry },
+        completeResponses: ['GET /history/motion-deposit'],
+    },
+    'motion-payment': {
+        route: '/home',
+        about: 'A payment succeeds. Return Home for the new balance and Activity row. Reload to replay.',
+        balance: '186.75',
+        responses: { ...QUIET_HOME_RESPONSES, 'GET /history/motion-payment': MOTION_EVENTS['motion-payment'].entry },
+        completeResponses: ['GET /history/motion-payment'],
     },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
     'home-low-balance-top-up': {

@@ -560,7 +560,7 @@ export function DrawerCryptoDepositView({
     if (view === 'done') {
         return (
             <DrawerStatus
-                icon={<IconBubble icon="check" color="green" />}
+                icon={<IconBubble className="app-success" icon="check" color="green" />}
                 name={t('doneTitle')}
                 testId="card-add-money-done"
             >

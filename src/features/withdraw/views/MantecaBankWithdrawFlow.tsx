@@ -1512,7 +1512,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
                     <Card className="flex flex-row items-center gap-3 p-4">
                         <div className="flex items-center gap-3">
-                            <IconBubble icon="check" color="green" />
+                            <IconBubble className="app-success" icon="check" color="green" />
                         </div>
                         <div className="space-y-1">
                             <h1 className="text-body-s font-normal text-foreground-secondary">
@@ -1909,6 +1909,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
                     <Button
                         icon="arrow-up"
+                        stationary
                         onClick={handleWithdraw}
                         // A quote refresh (cooldown wait included) owns the
                         // button: nothing may be signed against the old lock.

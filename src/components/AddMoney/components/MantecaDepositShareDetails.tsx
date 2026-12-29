@@ -258,7 +258,7 @@ const MantecaDepositShareDetails = ({
             <PageStack>
                 <NavHeader title={t('title')} onPrev={onDone} />
                 <PageStack.Center className="items-center text-center">
-                    <IconBubble icon="check" size="l" color="green" />
+                    <IconBubble className="app-success" icon="check" size="l" color="green" />
                     <TitleBlock align="center" title={t('depositReceived')} description={t('balanceUpdated')} />
                     <Button variant="primary" className="w-full" onClick={onDone}>
                         {tCommon('done')}

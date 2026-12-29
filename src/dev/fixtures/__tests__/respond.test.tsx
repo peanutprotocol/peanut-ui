@@ -5,7 +5,8 @@ import { otherWaysRows } from '@/features/deposit-accounts/hubRows'
 import { useBankRows } from '@/hooks/useBankRows'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { featureReport } from '@/dev/fixtures/featureReport'
-import { fixtureRespond } from '@/dev/fixtures/respond'
+import { fixtureRespond, settleMotion } from '@/dev/fixtures/respond'
+import { getDemoBalanceUnits } from '@/utils/demo-balance'
 import type { Fixture } from '@/dev/fixtures/types'
 import type { IdentityVerification, UserCapabilities } from '@/types/capabilities'
 
@@ -390,5 +391,26 @@ describe('fixtureRespond delays', () => {
         } finally {
             jest.useRealTimers()
         }
+    })
+})
+
+describe('motion fixtures', () => {
+    it.each([
+        ['motion-deposit', 211070000n, '24.32'],
+        ['motion-payment', 168250000n, '18.50'],
+    ] as const)('%s keeps one matching Activity row through background reads', async (name, balance, amount) => {
+        activateFixture(name)
+        mockDemoRespond.mockResolvedValue(new TestResponse({ entries: [], hasMore: false }))
+        const history = async () => (await (await fixtureRespond('/users/history?limit=5')).json()).entries
+        expect(await history()).toEqual([])
+        expect(getDemoBalanceUnits()).toBe(186750000n)
+        settleMotion(name)
+        settleMotion(name)
+        await fixtureRespond('/rewards')
+        const rows = await history()
+        expect(getDemoBalanceUnits()).toBe(balance)
+        expect(rows[0]).toMatchObject({ uuid: name, amount })
+        expect(rows.filter((row: { uuid: string }) => row.uuid === name)).toHaveLength(1)
+        expect(await (await fixtureRespond(`/history/${name}`)).json()).toEqual(rows[0])
     })
 })

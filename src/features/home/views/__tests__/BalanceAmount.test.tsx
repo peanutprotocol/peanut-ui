@@ -1,0 +1,95 @@
+import { act, render, screen } from '@testing-library/react'
+import { HomeMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
+import { BalanceAmount } from '../BalanceAmount'
+
+const amount = (memory: HomeMemory, value: string, hidden = false, stale = false) => (
+    <HomeMotion.Provider value={memory}>
+        <BalanceAmount value={value} hidden={hidden} stale={stale} />
+    </HomeMotion.Provider>
+)
+
+describe('Home balance', () => {
+    const animate = jest.fn(() => ({ cancel: jest.fn() }))
+    const original = HTMLElement.prototype.animate
+    const media = window.matchMedia
+    beforeEach(() => {
+        animate.mockClear()
+        Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true })
+        Object.defineProperty(window, 'matchMedia', {
+            value: () => ({
+                matches: true,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            }),
+        })
+    })
+    afterEach(() => {
+        Object.defineProperty(HTMLElement.prototype, 'animate', { value: original, configurable: true })
+        Object.defineProperty(window, 'matchMedia', { value: media })
+    })
+
+    it('remembers only the last visible amount across a trip away and interrupts on a newer update', () => {
+        const memory = {}
+        const first = render(amount(memory, '100'))
+        first.rerender(amount(memory, '100'))
+        first.rerender(amount(memory, '90', false, true))
+        expect(animate).not.toHaveBeenCalled()
+        first.unmount()
+        const home = render(amount(memory, '75'))
+        expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.getByText('75')).toHaveAttribute('aria-live', 'polite')
+        home.rerender(amount(memory, '81'))
+        expect(screen.queryByText('100')).toBeNull()
+        expect(screen.queryByText('75')).toBeNull()
+        expect(screen.getByText('81')).toBeVisible()
+        expect(animate).toHaveBeenCalledTimes(2)
+        for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
+    })
+
+    it('waits until the tab returns and remembers the newly visible value', () => {
+        const memory: HomeMemory = {}
+        const visibility = jest.spyOn(document, 'visibilityState', 'get')
+        const home = render(amount(memory, '100'))
+        try {
+            visibility.mockReturnValue('hidden')
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'))
+            })
+            home.rerender(amount(memory, '75'))
+            expect(memory.balance).toBe('100')
+            expect(animate).not.toHaveBeenCalled()
+            visibility.mockReturnValue('visible')
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'))
+            })
+            expect(memory.balance).toBe('75')
+            expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
+        } finally {
+            visibility.mockRestore()
+        }
+    })
+
+    it('clears the previous value on hide and never reveals it to another account', () => {
+        const memory = {}
+        const home = render(amount(memory, '35'))
+        home.rerender(amount(memory, '49', true))
+        expect(home.container).toHaveTextContent('****')
+        expect(home.container).not.toHaveTextContent('35')
+        home.rerender(amount(memory, '49'))
+        home.rerender(amount({}, '81'))
+        expect(screen.getByText('81')).toBeVisible()
+        expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('shows the final value immediately without Web Animations or with reduced motion', () => {
+        const memory = {}
+        const home = render(amount(memory, '10'))
+        Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: false }) })
+        home.rerender(amount(memory, '20'))
+        expect(home.container.textContent).toBe('20')
+        Object.defineProperty(HTMLElement.prototype, 'animate', { value: undefined })
+        home.rerender(amount(memory, '30'))
+        expect(home.container.textContent).toBe('30')
+        expect(animate).not.toHaveBeenCalled()
+    })
+})

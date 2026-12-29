@@ -219,6 +219,7 @@ export function SemanticRequestConfirmView() {
                     ) : (
                         <Button
                             disabled={isLoading || isCalculatingRoute || isFeeEstimationError}
+                            stationary
                             onClick={handleConfirm}
                             loading={isLoading || isCalculatingRoute}
                             shadowSize="4"

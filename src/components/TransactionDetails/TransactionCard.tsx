@@ -59,6 +59,7 @@ interface TransactionCardProps {
     initials?: string
     position?: CardPosition
     transaction: TransactionDetails
+    arriving?: boolean
     isPending?: boolean
     haveSentMoneyToUser?: boolean
     hideTxnAmount?: boolean
@@ -83,6 +84,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
     initials = '',
     position = 'middle',
     transaction,
+    arriving,
     isPending = false,
     haveSentMoneyToUser = false,
     hideTxnAmount = false,
@@ -326,7 +328,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             {/* the clickable row — figma list-item board anatomy */}
             {/* ph-sensitive: the row can show a counterparty's real name; autocapture keeps the click, not the text */}
             <ListItem
-                className="ph-sensitive"
+                className={twMerge('ph-sensitive', arriving && 'app-arrival')}
                 position={position}
                 onClick={handleClick}
                 data-testid="transaction-card"

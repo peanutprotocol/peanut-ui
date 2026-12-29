@@ -356,6 +356,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     // returns early on a reference problem or a quote that is
                     // not current, so without them Retry looks live and does nothing.
                     disabled={isLoading || !!referenceProblem || !isSubmitReady}
+                    stationary
                     onClick={onSubmit}
                     loading={isLoading}
                     shadowSize="4"
@@ -377,6 +378,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                         icon="arrow-up"
                         loading={isLoading}
                         shadowSize="4"
+                        stationary
                         onClick={onSubmit}
                         disabled={
                             isLoading || !bankAccount || !!balanceErrorMessage || !isSubmitReady || !!referenceProblem

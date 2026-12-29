@@ -293,6 +293,7 @@ export default function ConfirmWithdrawView({
                         <Button
                             variant="primary"
                             shadowSize="4"
+                            stationary
                             onClick={onConfirm}
                             disabled={
                                 isProcessing ||

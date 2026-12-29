@@ -2,6 +2,8 @@ import { act, render, screen } from '@testing-library/react'
 import { AppShell } from '..'
 import { acquireBottomNavHide, resetBottomNavVisibilityForTests } from '@/utils/bottom-nav-visibility'
 
+jest.mock('../RouteMotion', () => ({ RouteMotion: () => null }))
+
 describe('AppShell bottom nav slot', () => {
     beforeEach(() => {
         resetBottomNavVisibilityForTests()

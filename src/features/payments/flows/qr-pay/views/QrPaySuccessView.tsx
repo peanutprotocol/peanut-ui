@@ -104,7 +104,7 @@ export function QrPaySuccessView() {
                 {!rewardRevealed && (
                     <Card className="flex flex-row items-center gap-3 p-4">
                         <div className="flex items-center gap-3">
-                            <IconBubble icon="check" color="green" />
+                            <IconBubble className="app-success" icon="check" color="green" />
                         </div>
 
                         <div className="flex flex-col gap-1">

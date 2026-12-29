@@ -81,3 +81,15 @@ it('flies back only after a jump, and not once the member has left another way',
     expect(animate).toHaveBeenCalled()
     expect(document.querySelector<HTMLElement>('img')!.style.visibility).toBe('')
 })
+
+it('opens the gift without a layer when the browser has no Web Animations', async () => {
+    const open = jest.fn()
+    Reflect.deleteProperty(Element.prototype, 'animate')
+    try {
+        await jumpIntoWrapped(place('home'), open)
+        expect(open).toHaveBeenCalledTimes(1)
+        expect(curtains()).toBe(0)
+    } finally {
+        Element.prototype.animate = animate
+    }
+})

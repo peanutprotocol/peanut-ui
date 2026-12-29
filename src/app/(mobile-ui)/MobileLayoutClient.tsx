@@ -10,7 +10,7 @@ import OfflineScreen from '@/components/Global/OfflineScreen'
 import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { useAuth } from '@/context/authContext'
 import { usePathname } from 'next/navigation'
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { twMerge } from '@/utils/tw'
 import QRScannerOverlay from '@/components/Global/QRScannerOverlay'
 import SecurityVerificationOverlay from '@/components/Global/SecurityVerificationOverlay'
@@ -27,6 +27,7 @@ import { saveRedirectUrl } from '@/utils/general.utils'
 import { consumeHeldSession, markSessionHeld } from '@/utils/session-presence'
 import { IS_DEV } from '@/constants/general.consts'
 import { HARNESS_ENABLED } from '@/constants/harness.consts'
+import { HomeMotion } from '@/components/Global/AppShell/motion'
 import { FixtureBanner } from '@/dev/fixtures/FixtureBanner'
 import { usePullToRefresh, useShouldPullToRefresh } from '@/hooks/usePullToRefresh'
 import { useLongPressGuard } from '@/hooks/useLongPressGuard'
@@ -79,6 +80,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     const isPublicPath = isPublicRoute(pathName, IS_DEV)
 
     const { isFetchingUser, user, userFetchError } = useAuth()
+    const homeMemory = useMemo(() => ({}), [user?.user.userId])
     const [isReady, setIsReady] = useState(false)
     const isUserLoggedIn = !!user?.user.userId || false
     const isHome = pathName === '/home' || pathName === '/home/'
@@ -267,7 +269,14 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             <NavHeaderPresenceProvider>
                 <AppShell
                     variant="app"
-                    banner={!isDev && <ShellBannerFallback />}
+                    banner={
+                        <>
+                            {!isDev && <ShellBannerFallback />}
+                            <Suspense fallback={null}>
+                                <FixtureBanner />
+                            </Suspense>
+                        </>
+                    }
                     nav={!isDev && !isVerify && hasBottomNav && <BottomNav />}
                     // Verification and setup surface previews share the real setup status-bar paint.
                     pageClassName={
@@ -332,12 +341,14 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                             {/* push pre-prompt for money moments off Home; on Home it
                         renders inside HomeModals' priority chain instead */}
                             {isUserLoggedIn && <SetupNotificationsModal />}
-                            {/* dev fixture warning strip — renders null outside fixture mode */}
-                            <FixtureBanner />
                         </>
                     }
                 >
-                    <BankWithdrawKycDraftProvider userId={user?.user.userId}>{children}</BankWithdrawKycDraftProvider>
+                    <HomeMotion.Provider value={homeMemory}>
+                        <BankWithdrawKycDraftProvider userId={user?.user.userId}>
+                            {children}
+                        </BankWithdrawKycDraftProvider>
+                    </HomeMotion.Provider>
                 </AppShell>
             </NavHeaderPresenceProvider>
         </AttentionProvider>

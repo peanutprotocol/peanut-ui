@@ -1,5 +1,6 @@
 'use client'
 
+import { BalanceAmount } from './BalanceAmount'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Loading from '@/components/Global/Loading'
@@ -108,9 +109,11 @@ export function BalanceSection({
                     ) : (
                         <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
                             <span className="text-heading-s text-foreground-primary">$</span>
-                            <span className="text-heading-xl text-foreground-primary">
-                                {isHidden ? '****' : formatExtendedNumber(printableUsdc(balance!))}
-                            </span>
+                            <BalanceAmount
+                                hidden={isHidden}
+                                stale={showStaleStatus}
+                                value={isHidden ? '' : formatExtendedNumber(printableUsdc(balance!))}
+                            />
                         </span>
                     )}
                     {/* hidden while the line shows a message, so the message is centred

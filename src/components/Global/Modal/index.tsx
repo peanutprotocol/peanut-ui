@@ -93,11 +93,11 @@ const Modal = ({
                 <Transition.Child
                     as={Fragment}
                     enter="ease-out duration-moderate"
-                    enterFrom={`opacity-0 ${!video && 'scale-95'}`}
+                    enterFrom={`opacity-0 ${!video && 'motion-safe:scale-95'}`}
                     enterTo={`opacity-100 ${!video && 'scale-100'}`}
                     leave="ease-in duration-fast"
                     leaveFrom={`opacity-100 ${!video && 'scale-100'}`}
-                    leaveTo={`opacity-0 ${!video && 'scale-95'}`}
+                    leaveTo={`opacity-0 ${!video && 'motion-safe:scale-95'}`}
                 >
                     <DialogPanel
                         className={twMerge(

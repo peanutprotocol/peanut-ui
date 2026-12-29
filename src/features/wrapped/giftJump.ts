@@ -17,7 +17,8 @@ export async function waitForGift(ms: number, ...spots: GiftSpot[]) {
     return gift
 }
 
-export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = () =>
+    typeof Element.prototype.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const PICTURE = '/wrapped/gift.webp'
 const FADE = 200

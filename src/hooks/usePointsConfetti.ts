@@ -15,7 +15,7 @@ export const usePointsConfetti = (points: number | undefined, elementRef: React.
 
             // Wait for next frame to ensure layout is complete
             const frame = requestAnimationFrame(() => {
-                if (elementRef.current) {
+                if (elementRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     const rect = elementRef.current.getBoundingClientRect()
                     const x = (rect.left + rect.width / 2) / window.innerWidth
                     const y = (rect.top + rect.height / 2) / window.innerHeight

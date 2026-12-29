@@ -308,6 +308,7 @@ export function QrPayFormView() {
                         ) : (
                             <Button
                                 data-testid="qr-pay-confirm"
+                                stationary
                                 onClick={pay}
                                 shadowSize="4"
                                 loading={isLoading || isQuoteRecovering}

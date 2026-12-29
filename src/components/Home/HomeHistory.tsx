@@ -14,7 +14,8 @@ import { useAuth } from '@/context/authContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { HomeMotion } from '@/components/Global/AppShell/motion'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { twMerge } from '@/utils/tw'
 import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
@@ -188,6 +189,8 @@ const HomeHistory = ({
     const { interactions } = useUserInteractions(userIds)
     // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
     const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
+    const memory = useContext(HomeMotion)
+    const [arrival, setArrival] = useState<string>()
 
     useEffect(() => {
         if (!isLoading && historyData?.entries) {
@@ -314,6 +317,18 @@ const HomeHistory = ({
         }
         return m
     }, [combinedEntries])
+
+    // Use the same mapped status as the receipt. A settled bank deposit can say PAYMENT_PROCESSED.
+    useLayoutEffect(() => {
+        if (!memory || !isViewingOwnHistory || isLoading || isError || !historyData) return
+        if (!combinedEntries.length && (historyData.entries.length || liveEntries.length)) return
+        const completed = Array.from(drawerByUuid)
+            .filter(([, row]) => row.transactionDetails.status === 'completed')
+            .map(([id]) => id)
+        const first = completed[0]
+        if (first && memory.activity && !memory.activity.has(first)) setArrival(first)
+        memory.activity = new Set(completed)
+    }, [memory, isViewingOwnHistory, isLoading, isError, historyData, combinedEntries, liveEntries, drawerByUuid])
 
     const activityHeader = !isViewingOwnHistory ? (
         <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
@@ -490,6 +505,7 @@ const HomeHistory = ({
                     return (
                         <TransactionCard
                             key={item.uuid}
+                            arriving={arrival === item.uuid && transactionDetails.status === 'completed'}
                             type={transactionCardType}
                             name={transactionDetails.userName}
                             amount={Number(transactionDetails.amount)}

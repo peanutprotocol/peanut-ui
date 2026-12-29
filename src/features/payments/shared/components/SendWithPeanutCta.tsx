@@ -123,6 +123,7 @@ export default function SendWithPeanutCta({
                 className="w-full"
                 icon={icon}
                 iconSize={16}
+                stationary
                 onClick={handleClick}
                 {...props}
             >
