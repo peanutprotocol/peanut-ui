@@ -72,6 +72,17 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
     })
 
+    it('offers the closed account back, and promises nothing about its bank details', () => {
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z', reopens: true }, onClaim })
+
+        expect(
+            screen.getByText('This account closed on January 28, 2027 because no money arrived. You can reopen it.')
+        ).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Reopen EUR account' }))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
     it('switches only after the user confirmed what it closes, and offers the transfer that closes nothing', () => {
         const onTopUp = jest.fn()
         const onClaim = jest.fn()

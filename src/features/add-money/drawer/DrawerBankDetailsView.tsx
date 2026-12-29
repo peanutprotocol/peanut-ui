@@ -12,6 +12,7 @@ import Loading from '@/components/Global/Loading'
 import { useAuth } from '@/context/authContext'
 import { AccountClosingNotice } from '@/features/deposit-accounts/components/AccountClosingNotice'
 import { DepositAccountDetailsBody } from '@/features/deposit-accounts/components/DepositAccountDetailsBody'
+import { NewDetailsNotice } from '@/features/deposit-accounts/components/NewDetailsNotice'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { useDepositAccountCopy } from '@/features/deposit-accounts/useDepositAccountCopy'
@@ -173,7 +174,11 @@ export function DrawerBankDetailsView({
                     {amountLine}
                 </p>
             )}
-            {account.closing && <AccountClosingNotice account={account} closing={account.closing} />}
+            {account.closing ? (
+                <AccountClosingNotice account={account} closing={account.closing} />
+            ) : (
+                account.reopened === 'new-details' && <NewDetailsNotice />
+            )}
             {/* which account, as the bank list names it: a caption, so the drawer keeps one heading */}
             <p className="text-body-s text-foreground-secondary" data-testid="card-add-money-bank-account">
                 {tAccounts('details.heading', {

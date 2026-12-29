@@ -13,6 +13,7 @@ import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { AccountClosingNotice } from './AccountClosingNotice'
 import { DepositAccountDetailsBody } from './DepositAccountDetailsBody'
 import { DepositShareActions } from './DepositShareActions'
+import { NewDetailsNotice } from './NewDetailsNotice'
 
 /**
  * Screen 2 — the user's own view of one account.
@@ -113,7 +114,11 @@ export function DepositAccountDetailsScreen({
     return (
         <PageStack>
             <NavHeader title={t('title')} onPrev={onBack} />
-            {account.closing && <AccountClosingNotice account={account} closing={account.closing} />}
+            {account.closing ? (
+                <AccountClosingNotice account={account} closing={account.closing} />
+            ) : (
+                account.reopened === 'new-details' && <NewDetailsNotice />
+            )}
             <DepositAccountDetailsBody rail={rail} account={account} userName={userName} />
 
             {/* Keep both sharing actions behind the same eligibility check. */}

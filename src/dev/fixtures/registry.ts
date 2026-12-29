@@ -8664,6 +8664,37 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'get-paid-claim-reopen': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'The same closed euro account, offered back. Opening it answers with the same bank details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /users/deposit-accounts': {
+                outcome: 'opened',
+                depositAccount: { ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' },
+            },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [],
+                    claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z', reopens: true }],
+                },
+                { depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' }], claimable: [] },
+            ],
+        },
+    },
+    'get-paid-details-reopened-new': {
+        route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
+        about: 'A reopened euro account that came back with other bank details: its payers need the new ones.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'new-details' }],
+            },
+        },
+    },
     'get-paid-claim-swap': {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
         about: 'A limit of one, and the dollar account never received money: it can be exchanged for a euro one, once.',

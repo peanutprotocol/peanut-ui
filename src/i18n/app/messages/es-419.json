@@ -5421,7 +5421,10 @@
             "copReferenceDetails": "Consulta la llave Bre-B y la referencia.",
             "copReference": "En la app de tu banco, usa la llave e incluye siempre la referencia.",
             "copyIban": "Copiar IBAN",
-            "cta": "Ver datos bancarios"
+            "cta": "Ver datos bancarios",
+            "reopened": "Cuenta en {currency} reabierta",
+            "sameDetails": "Los datos bancarios son los mismos de antes.",
+            "newDetails": "Los datos bancarios cambiaron. Envía los nuevos a quienes te pagan."
         },
         "title": "Datos bancarios",
         "list": {
@@ -5488,7 +5491,9 @@
             "swapKeep": "Conservar la cuenta en {from}",
             "swapTopUp": "Transferencia única en {currency}",
             "swapTopUpBody": "Agrega {currency} una sola vez. La cuenta en {from} sigue abierta.",
-            "closesIfUnusedBody": "Te avisamos 30 días antes."
+            "closesIfUnusedBody": "Te avisamos 30 días antes.",
+            "reopenTitle": "Reabrir cuenta en {currency}",
+            "closedUnusedReopen": "Esta cuenta se cerró el {day} porque no recibió dinero. Puedes reabrirla."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5516,7 +5521,9 @@
             "closingKeep": "Conservar la cuenta",
             "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo.",
             "closingKeptTitle": "Cuenta en {currency} conservada hasta el {day}",
-            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago que llegue antes de ese día la mantiene abierta para siempre."
+            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago que llegue antes de ese día la mantiene abierta para siempre.",
+            "newDetailsTitle": "Estos datos bancarios son nuevos",
+            "newDetailsBody": "Cambiaron cuando reabriste la cuenta. Envíalos a quienes te pagan."
         },
         "share": {
             "copyCta": "Copiar todos los datos",

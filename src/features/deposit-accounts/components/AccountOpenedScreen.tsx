@@ -33,9 +33,9 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     const addMoney = useTranslations('addMoney')
     const celebrated = useRef(false)
     const [copied, setCopied] = useState(false)
-    const { currency, rules } = account
+    const { currency, rules, reopened } = account
     const abroad = ownerLivesAbroad(account, useResidenceIso2s())
-    const transfer = abroad ? undefined : firstTransfer(account)
+    const transfer = abroad || reopened ? undefined : firstTransfer(account)
     const iban = transfer?.iban
     const corridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
     // the USD line names wire, so an account that takes no wire gets no line
@@ -52,7 +52,11 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
         shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.4 } })
     }, [])
 
-    const heading = t('opened.heading', { currency })
+    const heading = t(reopened ? 'opened.reopened' : 'opened.heading', { currency })
+    // whoever paid into the old account has its details: whether they still work comes before anything else
+    const body = reopened
+        ? t(reopened === 'same-details' ? 'opened.sameDetails' : 'opened.newDetails')
+        : t(abroad && rules ? payersSubheadingKey(rules) : 'opened.body')
     // A bare dollar sign can mean pesos in the Spanish locales.
     const amount = {
         amount:
@@ -111,7 +115,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                         <TitleBlock
                             size="s"
                             title={<h1 data-testid="account-opened">{heading}</h1>}
-                            description={t(abroad && rules ? payersSubheadingKey(rules) : 'opened.body')}
+                            description={body}
                         />
                     </>
                 )}
