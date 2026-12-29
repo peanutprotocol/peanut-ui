@@ -34,8 +34,9 @@ export function useWrappedArrival(ready: boolean) {
             const open = () => push('/home/wrapped')
             // only now: Activity draws a new gift when its history loads
             const gift = await waitForGift(0, 'home')
-            if (gift) await jumpIntoWrapped(gift, open)
-            else open()
+            if (!gift) return open()
+            const stayed = await jumpIntoWrapped(gift, open)
+            if (stayed) setLeaving(false)
         })()
         return () => {
             left = true

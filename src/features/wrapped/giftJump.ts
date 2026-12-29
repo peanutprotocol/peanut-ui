@@ -85,14 +85,23 @@ function once(change: () => void) {
     }
 }
 
-/** The gift jumps off Home and lands as the gift on Wrapped's first page. The page changes once the sky covers it. */
+/** Whether the member has pressed Back since. The flight then leaves the page they went to alone. */
+function watchBack() {
+    let pressed = false
+    window.addEventListener('popstate', () => (pressed = true), { once: true })
+    return () => pressed
+}
+
+/** The gift jumps off Home and lands as the gift on Wrapped's first page. The page changes once the sky covers it.
+ * Answers whether the member pressed Back instead, and so stays where they are. */
 export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
-    if (calm()) return openPage()
-    if (flying) return
+    if (flying) return false
+    if (calm()) {
+        openPage()
+        return false
+    }
     flying = true
-    // Back during the flight wins: the member stays where they went
-    const home = location.pathname
-    const left = () => location.pathname !== home
+    const left = watchBack()
     const open = once(() => {
         if (!left()) openPage()
     })
@@ -129,7 +138,7 @@ export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
             { duration: OUT, fill: 'both' }
         )
         await pause(OUT * COVERED)
-        if (left()) return
+        if (left()) return true
         open()
         cameFromHome = true
         window.addEventListener('popstate', () => (cameFromHome = false), { once: true })
@@ -145,6 +154,7 @@ export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
         }
         gift.remove()
         await sky.animate({ opacity: [1, 0] }, { duration: FADE, fill: 'both' }).finished
+        return false
     } finally {
         open()
         from.style.visibility = ''
@@ -155,10 +165,14 @@ export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
 
 /** The X after a jump: the gift goes back to its place beside Activity. */
 export async function jumpBackHome(leavePage: () => void) {
-    if (!cameFromHome || calm() || flying) return leavePage()
+    if (flying) return
+    if (!cameFromHome || calm()) return leavePage()
     flying = true
     cameFromHome = false
-    const leave = once(leavePage)
+    const left = watchBack()
+    const leave = once(() => {
+        if (!left()) leavePage()
+    })
     const shown = find('story')
     const start = shown ? placeOf(shown) : middle()
     const { sky, gift, at, hole, remove } = curtain(start.size)

@@ -80,7 +80,7 @@ export function WrappedGiftLink({ invitedAt }: { invitedAt: MutableRefObject<num
                 <span
                     ref={label}
                     aria-hidden
-                    className="pointer-events-auto absolute top-3.5 left-8.5 origin-left scale-0 -rotate-6 rounded-xs border border-border-default bg-background-default px-2 py-0.5 text-label-l whitespace-nowrap shadow-[3px_3px_0_var(--color-border-default)]"
+                    className="pointer-events-auto absolute top-3.5 left-8.5 origin-left scale-0 -rotate-6 rounded-xs border border-border-default bg-background-default px-2 py-0.5 text-label-l whitespace-nowrap shadow-[3px_3px_0_var(--color-shadow-primary)]"
                 >
                     {wrapped('fragile')}
                 </span>

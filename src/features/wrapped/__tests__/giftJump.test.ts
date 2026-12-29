@@ -27,11 +27,26 @@ it('opens the page while the sky covers Home, then takes the sky away', async ()
 it('stays where the member went when they press Back during the flight', async () => {
     const open = jest.fn()
     const flight = jumpIntoWrapped(place('home'), open)
-    window.history.pushState(null, '', '/history')
-    await flight
+    // the page before may be Home too, so the address tells nothing
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(await flight).toBe(true)
     expect(open).not.toHaveBeenCalled()
     expect(curtains()).toBe(0)
-    window.history.pushState(null, '', '/')
+})
+
+it('goes back one page when the member closes and presses Back, or closes twice', async () => {
+    const land = () => jumpIntoWrapped(place('home'), () => void place('story'))
+    const leave = jest.fn(() => void place('home'))
+    await land()
+    await Promise.all([jumpBackHome(leave), jumpBackHome(leave)])
+    expect(leave).toHaveBeenCalledTimes(1)
+
+    await land()
+    const flight = jumpBackHome(leave)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    place('home')
+    await flight
+    expect(leave).toHaveBeenCalledTimes(1)
 })
 
 it('ignores a second tap during the flight', async () => {

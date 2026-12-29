@@ -6,12 +6,17 @@ const push = jest.fn()
 const router = { push, prefetch: jest.fn() }
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => router }))
 let mockCovered = false
+let mockBack = false
 const mockHold = jest.fn()
 jest.mock('@/utils/overlay-visibility', () => ({ useOverlayVisibility: (open: boolean) => mockHold(open) }))
 jest.mock('../useHomeCovered', () => ({ useHomeCovered: () => mockCovered }))
 jest.mock('../giftJump', () => ({
     waitForGift: async () => document.createElement('img'),
-    jumpIntoWrapped: async (_gift: HTMLElement, open: () => void) => open(),
+    jumpIntoWrapped: async (_gift: HTMLElement, open: () => void) => {
+        if (!mockBack) open()
+        else await new Promise((done) => setTimeout(done, 100))
+        return mockBack
+    },
 }))
 
 const onUrlUpdate = jest.fn()
@@ -29,6 +34,7 @@ const settle = () => new Promise((done) => setTimeout(done, 400))
 beforeEach(() => {
     jest.clearAllMocks()
     mockCovered = false
+    mockBack = false
 })
 
 it('opens Wrapped once from the launch link and leaves the campaign tags on a clean Home', async () => {
@@ -39,6 +45,14 @@ it('opens Wrapped once from the launch link and leaves the campaign tags on a cl
     expect(onUrlUpdate.mock.lastCall[0].queryString).toBe('?utm_medium=email')
     await settle()
     expect(push).toHaveBeenCalledTimes(1)
+})
+
+it('lets prompts open again when the member pressed Back during the jump', async () => {
+    mockBack = true
+    arrive('?wrapped=open')
+    await waitFor(() => expect(mockHold).toHaveBeenCalledWith(true))
+    await waitFor(() => expect(mockHold).toHaveBeenLastCalledWith(false))
+    expect(push).not.toHaveBeenCalled()
 })
 
 it('does nothing on a plain Home', async () => {
