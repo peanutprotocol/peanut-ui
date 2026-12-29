@@ -36,7 +36,7 @@
         "components/Claim/Link/Initial.view.tsx": 376,
         "components/Claim/Link/Onchain/Success.view.tsx": 275,
         "components/Claim/Link/views/BankFlowManager.view.tsx": 554,
-        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 274,
+        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 281,
         "components/Kyc/HostedVerificationPrepScreen.tsx": 340,
         "components/Kyc/InitiateKycModal.tsx": 237,
         "components/Kyc/KycStatusDrawer.tsx": 274,
@@ -108,7 +108,7 @@
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,
         "features/withdraw/views/ScannedDestinationPayView.tsx": 121,
         "features/withdraw/views/WithdrawAmountView.tsx": 125,
-        "features/withdraw/views/WithdrawBankReviewView.tsx": 263,
+        "features/withdraw/views/WithdrawBankReviewView.tsx": 270,
         "features/withdraw/views/WithdrawMethodView.tsx": 99,
         "features/wrapped/HighlightsScreen.tsx": 72,
         "features/wrapped/PosterScreen.tsx": 70

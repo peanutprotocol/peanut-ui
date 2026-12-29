@@ -18,6 +18,7 @@ import { currencyToAccountType, getOfframpConfigFromAccount } from '@/utils/brid
 import { useTranslations } from 'next-intl'
 import { formatBankAmount } from '@/utils/currency'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
+import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 
 interface ConfirmBankClaimViewProps {
     onConfirm: () => void
@@ -128,6 +129,7 @@ export function ConfirmBankClaimView({
                 </Card>
 
                 <div className="space-y-4">
+                    {paidFee && <UpdatedTermsLine />}
                     {error && onOtherMethod ? (
                         <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
                             {t('guestVerification.otherMethod')}

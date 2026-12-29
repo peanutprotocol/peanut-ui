@@ -2,10 +2,10 @@
  * The speeds a USD bank withdrawal can take (TASK-23054).
  *
  * Standard ACH is the default; same-day ACH is an opt-in on it, with a fee of
- * its own while the backend charges one. The backend sets and charges every fee (GET /bridge/offramp/rail-fees):
- * the wire's, same-day ACH's and the payout fee when switched on (TASK-26216). The app
- * never holds a number of its own. The provider withholds the fee from the
- * payout, so the bank receives the amount less the fee.
+ * its own while the backend charges one. The backend sets and charges every fee
+ * (GET /bridge/offramp/rail-fees): the wire's, same-day ACH's and the payout fee
+ * (TASK-26216). The app never holds a number of its own. The provider withholds
+ * the fee from the payout, so the bank receives the amount less the fee.
  */
 
 export const USD_PAYOUT_SPEEDS = ['ach', 'ach_same_day', 'wire'] as const

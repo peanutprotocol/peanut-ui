@@ -28,6 +28,7 @@ import {
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
+import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
 import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
@@ -341,6 +342,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
+            {Number(usdSpeed?.feeUsd) > 0 && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>

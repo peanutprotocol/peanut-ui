@@ -127,6 +127,36 @@ describe('RateConverterCard with the same-day ACH fee on (TASK-26216)', () => {
     })
 })
 
+it('names all three prices with a percentage and a same-day fee, and takes off the percentage alone', () => {
+    const withdrawPctFee = '0.003'
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: [
+            ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.currency === 'USD' && row.direction === 'withdraw' ? { ...row, withdrawPctFee } : row
+            ),
+            {
+                id: 'usd-ach-same-day-out',
+                currency: 'USD',
+                rails: ['ach_same_day'],
+                direction: 'withdraw',
+                flatFee: '5.00',
+                withdrawPctFee,
+                payer: 'peanut',
+            },
+        ],
+    }
+    render(
+        <Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={feeSchedule} amount="1000" />,
+        {
+            wrapper: IntlWrapper,
+        }
+    )
+    expect(screen.getByText('ACH: 0.3% · Same-day ACH: $5 + 0.3% · Outgoing wire: $20 + 0.3%')).toBeInTheDocument()
+    expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('997')
+    expect(screen.getByText('0.3% ($3)')).toBeInTheDocument()
+})
+
 describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
     const feeSchedule: FxFeeSchedule = {
         ...FALLBACK_FEE_SCHEDULE,

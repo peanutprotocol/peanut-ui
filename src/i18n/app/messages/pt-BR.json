@@ -2844,6 +2844,7 @@
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
             "speedSameDayBelowMinimum": "O mínimo para o mesmo dia é {amount}.",
+            "acceptUpdatedTerms": "Ao confirmar, você aceita nossos <terms>termos atualizados</terms>.",
             "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
             "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
