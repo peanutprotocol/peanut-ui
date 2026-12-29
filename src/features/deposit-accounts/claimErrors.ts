@@ -61,6 +61,11 @@ export function claimErrorOffersSupport(key: ClaimErrorKey): boolean {
     return OFFERS_SUPPORT.has(key)
 }
 
+/** The provider has not said yet whether it opened the account. The same tap settles it a few minutes later. */
+export function claimStillWaiting(code: string | undefined): boolean {
+    return code === API_ERROR_CODES.DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT
+}
+
 /**
  * The rail is paused for everyone, not refused for this user: the claim screen
  * says so with the paused copy and offers no retry, since none can pass until

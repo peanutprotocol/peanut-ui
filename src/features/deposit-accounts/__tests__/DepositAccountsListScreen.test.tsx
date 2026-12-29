@@ -753,8 +753,8 @@ describe('an account the user could open', () => {
         ['confirming', 'Confirming the payment'],
         ['opening', 'Opening the account'],
         ['review', 'Checking the payment'],
-        ['refund_owed', '$10 is on its way back'],
-        ['refunded', '$10 is back in the balance'],
+        ['refund_owed', 'The account didn’t open. Your $10 is on its way back.'],
+        ['refunded', 'The account didn’t open. Your $10 is back in your balance.'],
     ] as const)('says where a payment for an account stands: %s', (status, line) => {
         const onOpen = jest.fn()
         const back = status === 'refund_owed' || status === 'refunded'
@@ -772,6 +772,21 @@ describe('an account the user could open', () => {
         expect(onOpen).toHaveBeenCalledTimes(back ? 0 : 1)
         // an account on its way is not on sale a second time
         if (!back) expect(rowOf(container, 'ACH_US')).toBeNull()
+    })
+
+    it('opens the claim step for an account still being reopened, although it fills the one slot itself', () => {
+        const onOpen = jest.fn()
+        mockPush.mockClear()
+        const { container } = list(false, {
+            accounts: NONE,
+            slotsHeld: 1,
+            accountLimit: 1,
+            claimable: { SPEI_MX: { ...offered('SPEI_MX'), reopens: true } },
+            onOpen,
+        })
+        fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
+        expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     // TASK-24909: Bridge reviewing the customer read as a refusal with a support button

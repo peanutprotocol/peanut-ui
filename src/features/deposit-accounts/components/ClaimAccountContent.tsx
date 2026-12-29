@@ -64,6 +64,7 @@ export function ClaimAccountContent({
     isClaiming,
     error,
     onContactSupport,
+    isWaiting = false,
     isUnavailable = false,
     isPaused = false,
     freeAccounts,
@@ -82,6 +83,8 @@ export function ClaimAccountContent({
     error?: string
     /** set where a retry alone may never clear the error, so the error also offers a person */
     onContactSupport?: () => void
+    /** the provider has not answered yet, so nothing failed */
+    isWaiting?: boolean
     /** the backend refused to open an account for this user at all */
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
@@ -295,8 +298,10 @@ export function ClaimAccountContent({
                     </Callout>
                 ) : error ? (
                     <Callout
-                        priority="error"
-                        title={t('claim.errorTitle')}
+                        priority={isWaiting ? 'attention' : 'error'}
+                        title={t(
+                            !isWaiting ? 'claim.errorTitle' : reopens ? 'claim.notReopenedYet' : 'claim.notOpenedYet'
+                        )}
                         ctas={
                             onContactSupport ? [{ label: t('gate.supportCta'), onClick: onContactSupport }] : undefined
                         }
@@ -356,7 +361,7 @@ export function ClaimAccountContent({
                                 </p>
                             </div>
                         )}
-                        <AccountTermsLine rail={rail} />
+                        <AccountTermsLine rail={rail} action={paused ? 'switchOn' : reopens ? 'reopen' : 'open'} />
                     </>
                 )}
             </PageStack.Footer>

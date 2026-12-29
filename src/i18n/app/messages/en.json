@@ -5447,8 +5447,8 @@
             "copyIban": "Copy IBAN",
             "cta": "See bank details",
             "reopened": "{currency} account is on again",
-            "sameDetails": "The bank details are the same as before.",
-            "newDetails": "The bank details have changed. Send the new ones to anyone who pays you."
+            "sameDetails": "Your bank details are the same.",
+            "newDetails": "Your bank details are new. Send them to anyone who pays you."
         },
         "title": "Bank details",
         "list": {
@@ -5497,8 +5497,8 @@
             "subheadingBusinessPayers": "Bank details for receiving payments. Share them with employers, companies or platforms like Deel.",
             "subheadingOwnAccounts": "Bank details for receiving payments from accounts in your own name.",
             "statePending": "State rules are confirmed when you open the account.",
-            "benefitStable": "Share once, use for every payment",
-            "benefitBalance": "Arrives as USD in the Peanut balance",
+            "benefitStable": "Share once, use every time",
+            "benefitBalance": "Arrives as USD in Peanut",
             "conditionNoReference": "No reference or memo to remember.",
             "conditionReference": "If your details show a reference, every transfer needs it to be matched to you.",
             "cta": "Open {currency} account",
@@ -5507,19 +5507,19 @@
             "whoCanPay": "Who can pay",
             "termsAgreement": "By opening, you agree to the <terms>{currency} account terms</terms>.",
             "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>.",
-            "closedUnused": "This account closed on {day} because no money arrived. A new one comes with new bank details.",
+            "closedUnused": "Your last account closed on {day} because no money arrived. This one has new bank details.",
             "swapTitle": "Switch to {currency}",
-            "swapBody": "Switching closes the {from} account. It is free, and possible only once.",
-            "swapCloses": "Money sent to the old {from} details goes back to the sender.",
+            "swapBody": "Free, and only once.",
+            "swapCloses": "Money sent to it goes back to the sender.",
             "swapClosed": "Your {from} account is closed.",
-            "swapNoticeTitle": "This closes the {from} account for good",
+            "swapNoticeTitle": "Your {from} account closes for good",
             "swapConfirmTitle": "Switch to {currency}?",
-            "swapConfirmBody": "The {from} account closes for good. Money sent to its bank details goes back to the sender. You can switch only once.",
+            "swapConfirmBody": "Your {from} account closes for good. You can switch only once.",
             "swapKeep": "Keep {from} account",
             "swapTopUp": "One-time {currency} transfer",
             "swapTopUpBody": "Add {currency} once. The {from} account stays open.",
             "reopenTitle": "Reopen {currency} account",
-            "closedUnusedReopen": "This account closed on {day} because no money arrived. You can reopen it.",
+            "closedUnusedReopen": "It closed on {day} because no money arrived.",
             "ctaFree": "Open free {currency} account",
             "freeAccounts": "{limit, plural, one {You get one free account.} other {You get # free accounts.}}",
             "moreCost": "More are {price} for {months, plural, one {# month} other {# months}}.",
@@ -5527,7 +5527,10 @@
             "pausesIfIdle": "If no money arrives for 3 months, we may pause it.",
             "pausesIfUnused": "If no money arrives in about five weeks, we pause it.",
             "pausesIfIdleOrUnused": "If no money arrives for 3 months, or five weeks for a new account, we may pause it.",
-            "pauseNotice": "We tell you 30 days before, and you can switch it on again."
+            "pauseNotice": "We tell you 30 days before, and you can switch it on again.",
+            "notReopenedYet": "Not reopened yet",
+            "notOpenedYet": "Not opened yet",
+            "providerTermsReopen": "By reopening, you agree to the <terms>{termsName}</terms>."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5550,17 +5553,12 @@
             "residenceCta": "Update residence",
             "qrPayCta": "Pay a QR code",
             "residenceChangeCta": "Change residence",
-            "closingTitle": "{currency} account closes {day}",
-            "closingBody": "No money has arrived yet. Any payment that arrives before that day keeps it open. Your Peanut balance stays as it is.",
-            "closingKeep": "Keep account",
+            "closingKeep": "Keep it",
             "closingKeepError": "We couldn’t keep the account. Try again.",
-            "closingKeptTitle": "{currency} account kept until {day}",
-            "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good.",
-            "newDetailsTitle": "These bank details are new",
-            "newDetailsBody": "Send them to anyone who pays you.",
             "paidUntil": "Paid until {day}",
             "paidStaysFree": "Paid until {day}, then free",
-            "renewLine": "Renew for {price}"
+            "renewLine": "Renew for {price}",
+            "closingKept": "Kept until {day}"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5605,7 +5603,7 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "SEPA transfers usually arrive the same business day, at most in two.",
-                "arrivalShort": "Usually arrives the same business day (SEPA)",
+                "arrivalShort": "Usually the same business day",
                 "railName": "SEPA"
             },
             "FASTER_PAYMENTS_GB": {
@@ -5789,18 +5787,18 @@
             }
         },
         "errors": {
-            "generic": "We could not open the account. Try again in a moment.",
+            "generic": "Try again in a moment.",
             "notAvailable": "Bank details are not available for your account yet.",
             "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You’ve reached your account limit. You can’t open another bank account right now.",
-            "refused": "We could not open this account right now. Try again in a few minutes. If it still fails, contact support.",
-            "providerRefused": "We could not open this account, and trying again will not change that. Contact support and we will look into it.",
+            "refused": "Try again in a few minutes.",
+            "providerRefused": "Trying again won’t help. Message us and we’ll look into it.",
             "tooManyAttempts": "Too many attempts. Wait a minute, then try again."
         },
         "fees": {
             "noFee": "No Peanut fee.",
-            "converted": "Converted to USD at the exchange rate. A conversion fee applies.",
-            "seeRates": "See exchange rates"
+            "converted": "Converted to USD when it arrives.",
+            "seeRates": "See rates and fees"
         },
         "paused": {
             "title": "{currency} account paused",
@@ -5808,7 +5806,8 @@
             "cta": "Switch it on",
             "small": "The bank details can change. We tell you if they do.",
             "switchingTitle": "Switching on the {currency} account",
-            "switchingBody": "This can take a few minutes."
+            "switchingBody": "This can take a few minutes.",
+            "providerTerms": "By switching it on, you agree to the <terms>{termsName}</terms>."
         },
         "pay": {
             "openTitle": "Add an account in {currency}",
@@ -5816,7 +5815,7 @@
             "renewTitle": "Keep the {currency} account",
             "price": "{price} for {months, plural, one {# month} other {# months}}. No automatic renewal.",
             "priceMore": "{price} for {months, plural, one {# more month} other {# more months}}. No automatic renewal.",
-            "small": "Without a renewal it then pauses. You get the {price} back if the account doesn’t open.",
+            "small": "It pauses after {months, plural, one {# month} other {# months}} unless you renew. You get the {price} back if the account doesn’t open.",
             "smallRenew": "Without a payment it pauses on {day}.",
             "checkingTitle": "Confirming your {amount} payment",
             "checkingBody": "We’re checking it. No need to pay again.",
@@ -5830,8 +5829,6 @@
             "refundedBody": "Your {amount} is back in your balance.",
             "seeAccounts": "See accounts",
             "rowOpening": "Opening the account",
-            "rowRefundOwed": "{amount} is on its way back",
-            "rowRefunded": "{amount} is back in the balance",
             "rowChecking": "Confirming the payment",
             "rowReview": "Checking the payment"
         }

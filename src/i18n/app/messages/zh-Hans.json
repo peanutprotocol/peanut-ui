@@ -5447,8 +5447,8 @@
             "copyIban": "复制 IBAN",
             "cta": "查看银行账户信息",
             "reopened": "{currency} 账户已重新启用",
-            "sameDetails": "银行详情与之前相同。",
-            "newDetails": "银行详情已变更。请把新的详情发给向你付款的人。"
+            "sameDetails": "你的银行账户信息没有变化。",
+            "newDetails": "你有新的银行账户信息，请发给向你付款的人。"
         },
         "title": "银行账户信息",
         "list": {
@@ -5486,7 +5486,7 @@
             "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}",
             "closesOn": "{day}暂停",
             "switchRow": "将替换 {from} 账户",
-            "pickFree": "{limit, plural, one {选择一个免费账户} other {选择 # 个免费账户}}",
+            "pickFree": "{limit, plural, =1 {选择一个免费账户} other {选择 # 个免费账户}}",
             "addAnother": "再开一个",
             "priceFor": "{price}，{months, plural, other {# 个月}}",
             "oneTimeLine": "只收一笔款？<link>用单次转账就行。</link>"
@@ -5507,27 +5507,30 @@
             "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
             "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
-            "closedUnused": "该账户因未收到款项，已于{day}关闭。新账户会有新的银行详情。",
+            "closedUnused": "你之前的账户因未收到款项，已于{day}关闭。新账户的银行账户信息会不同。",
             "swapTitle": "切换到 {currency}",
-            "swapBody": "切换后，{from} 账户会关闭。切换免费，仅限一次。",
-            "swapCloses": "汇入原 {from} 账户的款项会退回给付款人。",
+            "swapBody": "免费，仅限一次。",
+            "swapCloses": "汇入该账户的款项会退回给付款人。",
             "swapClosed": "你的 {from} 账户已关闭。",
-            "swapNoticeTitle": "此操作会永久关闭 {from} 账户",
+            "swapNoticeTitle": "你的 {from} 账户将永久关闭",
             "swapConfirmTitle": "切换到 {currency}？",
-            "swapConfirmBody": "{from} 账户将永久关闭，汇入其银行详情的款项会退回给付款人。仅可切换一次。",
+            "swapConfirmBody": "你的 {from} 账户将永久关闭。仅可切换一次。",
             "swapKeep": "保留 {from} 账户",
             "swapTopUp": "一次性 {currency} 转账",
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
             "reopenTitle": "重新开通 {currency} 账户",
-            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。你可以重新开通。",
+            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。",
             "ctaFree": "免费开通 {currency} 账户",
-            "freeAccounts": "{limit, plural, one {你可以免费开通一个账户。} other {你可以免费开通 # 个账户。}}",
+            "freeAccounts": "{limit, plural, =1 {你可以免费开通一个账户。} other {你可以免费开通 # 个账户。}}",
             "moreCost": "再开一个的价格是 {price}，可用 {months, plural, other {# 个月}}。",
             "keepBoth": "付 {price}，两个都保留",
             "pausesIfIdle": "如果 3 个月没有收款，我们可能会暂停账户。",
             "pausesIfUnused": "如果约五周没有收款，我们会暂停账户。",
             "pausesIfIdleOrUnused": "如果 3 个月没有收款（新账户为五周），我们可能会暂停账户。",
-            "pauseNotice": "我们会提前 30 天通知你，之后也可以重新启用。"
+            "pauseNotice": "我们会提前 30 天通知你，之后也可以重新启用。",
+            "notReopenedYet": "账户尚未重新开通",
+            "notOpenedYet": "账户尚未开通",
+            "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5550,17 +5553,12 @@
             "residenceCta": "更新居住地",
             "qrPayCta": "扫二维码付款",
             "residenceChangeCta": "更改居住地",
-            "closingTitle": "{currency} 账户将于{day}关闭",
-            "closingBody": "该账户尚未收到任何款项。在此日期之前收到任意款项，账户就会保留。你的 Peanut 余额不受影响。",
-            "closingKeep": "保留账户",
+            "closingKeep": "保留",
             "closingKeepError": "无法保留该账户，请重试。",
-            "closingKeptTitle": "{currency} 账户已保留至{day}",
-            "closingKeptBody": "如果届时仍未收到款项，账户会关闭。在此日期之前收到任意款项，账户就会一直保留。",
-            "newDetailsTitle": "银行详情已更新",
-            "newDetailsBody": "请发给向你付款的人。",
             "paidUntil": "已付费至{day}",
             "paidStaysFree": "已付费至{day}，之后免费",
-            "renewLine": "续费 {price}"
+            "renewLine": "续费 {price}",
+            "closingKept": "已保留至{day}"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5605,7 +5603,7 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "SEPA 转账通常在同一工作日到账，最迟两个工作日。",
-                "arrivalShort": "通常同一工作日到账（SEPA）",
+                "arrivalShort": "通常同一工作日到账",
                 "railName": "SEPA"
             },
             "FASTER_PAYMENTS_GB": {
@@ -5789,18 +5787,18 @@
             }
         },
         "errors": {
-            "generic": "无法开通账户。请稍后再试。",
+            "generic": "请稍后再试。",
             "notAvailable": "你的账户目前尚不支持银行账户信息。",
             "residenceRestricted": "你所在地区不支持银行账户信息。如果你已搬家，请联系客服。",
             "accountLimit": "账户数量已达上限，暂时无法增开银行账户。",
-            "refused": "目前无法开通此账户。请几分钟后再试。如果仍然失败，请联系客服。",
-            "providerRefused": "无法开通此账户，重试也无法改变结果。请联系客服，我们会为你查看。",
+            "refused": "请几分钟后再试。",
+            "providerRefused": "重试也无法解决。请联系我们，我们会为你查看。",
             "tooManyAttempts": "尝试次数过多。请等一分钟后再试。"
         },
         "fees": {
             "noFee": "Peanut 不收取手续费。",
-            "converted": "入账时将按汇率兑换为美元，并收取兑换手续费。",
-            "seeRates": "查看汇率"
+            "converted": "到账时兑换为美元。",
+            "seeRates": "查看汇率和费用"
         },
         "paused": {
             "title": "{currency} 账户已暂停",
@@ -5808,7 +5806,8 @@
             "cta": "重新启用",
             "small": "银行详情可能会变。如果变了，我们会告诉你。",
             "switchingTitle": "正在重新启用 {currency} 账户",
-            "switchingBody": "可能需要几分钟。"
+            "switchingBody": "可能需要几分钟。",
+            "providerTerms": "重新启用即表示你同意<terms>{termsName}</terms>。"
         },
         "pay": {
             "openTitle": "再开一个 {currency} 账户",
@@ -5816,7 +5815,7 @@
             "renewTitle": "保留 {currency} 账户",
             "price": "{price}，可用 {months, plural, other {# 个月}}，不会自动续费。",
             "priceMore": "{price}，再用 {months, plural, other {# 个月}}，不会自动续费。",
-            "small": "到期不续费，账户会暂停。如果账户没有开通，{price} 会退还给你。",
+            "small": "{months, plural, other {# 个月}}后如不续费，账户会暂停。如果账户未能开通，{price} 会退还给你。",
             "smallRenew": "如果不付款，账户将于{day}暂停。",
             "checkingTitle": "正在确认你的 {amount} 付款",
             "checkingBody": "我们正在核对，无需再次付款。",
@@ -5830,8 +5829,6 @@
             "refundedBody": "{amount} 已退回余额。",
             "seeAccounts": "查看账户",
             "rowOpening": "正在开通账户",
-            "rowRefundOwed": "{amount} 正在退回余额",
-            "rowRefunded": "{amount} 已退回余额",
             "rowChecking": "正在确认付款",
             "rowReview": "正在核实付款"
         }

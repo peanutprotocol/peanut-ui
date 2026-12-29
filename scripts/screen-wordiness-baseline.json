@@ -69,15 +69,16 @@
         "components/TransactionDetails/TransactionDetailsDrawer.tsx": 842,
         "features/add-money/CurrencyRefusalScreen.tsx": 82,
         "features/add-money/drawer/AddMoneyDrawer.tsx": 111,
-        "features/add-money/drawer/DrawerBankDetailsView.tsx": 223,
+        "features/add-money/drawer/DrawerBankDetailsView.tsx": 163,
         "features/add-money/drawer/DrawerCryptoDepositView.tsx": 316,
         "features/add-money/views/BridgeBankOnrampView.tsx": 515,
         "features/card/components/CardAcquisitionScreen.tsx": 199,
-        "features/deposit-accounts/components/ClaimAccountScreen.tsx": 571,
+        "features/deposit-accounts/components/AccountPaymentScreen.tsx": 184,
+        "features/deposit-accounts/components/ClaimAccountScreen.tsx": 588,
         "features/deposit-accounts/components/ClosedRowDrawer.tsx": 245,
         "features/deposit-accounts/components/CorridorGateDrawer.tsx": 127,
-        "features/deposit-accounts/components/DepositAccountDetailsScreen.tsx": 246,
-        "features/deposit-accounts/components/DepositAccountsListScreen.tsx": 210,
+        "features/deposit-accounts/components/DepositAccountDetailsScreen.tsx": 194,
+        "features/deposit-accounts/components/DepositAccountsListScreen.tsx": 231,
         "features/information-requests/components/RequestItemScreen.tsx": 167,
         "features/limits/components/MantecaLimitIncreaseDrawer.tsx": 414,
         "features/paperwork-verification/components/IdentityDocumentScreen.tsx": 167,
@@ -101,7 +102,8 @@
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 69,
         "features/rewards/v3/RewardsV3Screen.tsx": 100,
         "features/verification/components/AccountDrawer.tsx": 98,
-        "features/verification/components/AccountsDrawer.tsx": 138,
+        "features/verification/components/AccountLimitDrawer.tsx": 67,
+        "features/verification/components/AccountsDrawer.tsx": 145,
         "features/verification/components/CardDrawer.tsx": 76,
         "features/verification/components/QrPaymentsDrawer.tsx": 64,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 231,
@@ -111,6 +113,6 @@
         "features/withdraw/views/WithdrawBankReviewView.tsx": 270,
         "features/withdraw/views/WithdrawMethodView.tsx": 99,
         "features/wrapped/HighlightsScreen.tsx": 72,
-        "features/wrapped/PosterScreen.tsx": 70
+        "features/wrapped/PosterScreen.tsx": 67
     }
 }

@@ -215,6 +215,11 @@ export function AccountsHubList({
         accounts?.accountLimit ??
         (blockedByLimit ? slotsHeld : slotsHeld < DEFAULT_ACCOUNT_LIMIT ? DEFAULT_ACCOUNT_LIMIT : undefined)
     const atLimit = accountLimit !== undefined && slotsHeld >= accountLimit
+    // Our provider has not said yet whether it reopened this one. It fills its own slot, and the next tap settles it.
+    const reopening = (corridor: DepositCorridor) => {
+        const terms = accounts?.claimable?.[corridor]
+        return !!terms?.reopens && !terms.blockedBy
+    }
     /*
      * At the limit nothing opens, whatever else holds a row back (chip,
      * ui#3479): a support or verification block cleared alone would still not
@@ -222,7 +227,7 @@ export function AccountsHubList({
      * flags at the limit, which keeps the claim step's own limit screen.
      */
     const capFirst = (corridor: DepositCorridor) =>
-        atLimit && accounts?.claimable?.[corridor]?.blockedBy !== 'account-limit'
+        atLimit && !reopening(corridor) && accounts?.claimable?.[corridor]?.blockedBy !== 'account-limit'
     // Only the limit holds the row, and the top-up rides the same rail: a residence or an identity that
     // closes the account closes the top-up too, so those rows keep their own reason
     // (`useDepositCountryRouting` makes the same call for a country).
@@ -230,6 +235,7 @@ export function AccountsHubList({
     const limitTopUp = (row: OpenAccountRow) =>
         !opensAtLimit(termsOf(row.corridor)) &&
         !termsOf(row.corridor)?.paused &&
+        !reopening(row.corridor) &&
         (atLimit || accounts?.claimable?.[row.corridor]?.blockedBy === 'account-limit') &&
         !row.identityRefused &&
         !paused(row.corridor) &&

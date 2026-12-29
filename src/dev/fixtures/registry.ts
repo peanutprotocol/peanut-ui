@@ -2402,7 +2402,13 @@ const CLAIMABLE_MXN: ClaimableCorridor = {
     method: 'SPEI_MX',
     matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender },
 }
-const EXTRA_CLAIMABLE: ClaimableCorridor[] = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_MXN].map((offer) => ({
+const CLAIMABLE_GBP: ClaimableCorridor = {
+    ...DEPOSIT_ACCOUNT_GBP,
+    method: 'FASTER_PAYMENTS_GB',
+    matching: { sender: DEPOSIT_ACCOUNT_GBP.matching.sender },
+}
+const BESIDE_EUR = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_GBP, CLAIMABLE_MXN, CLAIMABLE_COP]
+const EXTRA_CLAIMABLE: ClaimableCorridor[] = BESIDE_EUR.map((offer) => ({
     ...offer,
     ...EXTRA,
 }))
@@ -2415,9 +2421,13 @@ const listedPayment = (status: string) => ({
     amountUsd: 10,
     chargeId: PAID_CHARGE,
 })
+const MARIA_EUR = {
+    ...DEPOSIT_ACCOUNT_EUR,
+    instructions: { ...DEPOSIT_ACCOUNT_EUR.instructions, accountHolderName: 'Maria Silva' },
+}
 /** One held EUR account at a limit of one, with everything else on sale. */
 const PAID_ACCOUNTS = {
-    depositAccounts: [DEPOSIT_ACCOUNT_EUR],
+    depositAccounts: [MARIA_EUR],
     accountLimit: 1,
     accountsHeld: 1,
     claimable: EXTRA_CLAIMABLE,
@@ -2442,9 +2452,9 @@ const PAUSED_EUR: ClaimableCorridor = {
     paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
     closedUnusedAt: '2026-08-01T14:05:00.000Z',
 }
-const PAID_EUR = { ...DEPOSIT_ACCOUNT_EUR, paid: { until: '2027-06-30T00:00:00.000Z' } }
+const PAID_EUR = { ...MARIA_EUR, paid: { until: '2027-06-30T00:00:00.000Z' } }
 const RENEWABLE_EUR = {
-    ...DEPOSIT_ACCOUNT_EUR,
+    ...MARIA_EUR,
     paid: { until: '2027-06-30T00:00:00.000Z', renewal: { priceUsd: 10, months: 6 } },
 }
 const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
@@ -2452,7 +2462,7 @@ const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
         ...PAID_ACCOUNTS,
         depositAccounts: [],
         accountsHeld: 0,
-        claimable: [CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW, CLAIMABLE_MXN],
+        claimable: [CLAIMABLE_EUR, ...BESIDE_EUR],
     }),
     'bank-accounts-open-free': paidAccounts(
         'Opening the free account: it is the one, and the small line says what more cost.',
@@ -2564,6 +2574,21 @@ const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
         'Six more months of the same account, on the same payment screen.',
         `${HUB}&step=pay&corridor=SEPA_EU`,
         { ...PAID_ACCOUNTS, depositAccounts: [RENEWABLE_EUR] }
+    ),
+    'bank-account-pauses': paidAccounts(
+        'Nobody paid in for three months: the day it pauses is the last line, with the way to keep it.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        {
+            depositAccounts: [
+                {
+                    ...MARIA_EUR,
+                    closing: { closesAt: '2027-04-28T00:00:00.000Z', canKeep: true, kept: false, reason: 'idle' },
+                },
+            ],
+            accountLimit: 1,
+            accountsHeld: 1,
+        },
+        { fullPage: true }
     ),
     'bank-account-paused': paidAccounts(
         'No money arrived, so the account is paused: what happens to payments, and Switch on.',

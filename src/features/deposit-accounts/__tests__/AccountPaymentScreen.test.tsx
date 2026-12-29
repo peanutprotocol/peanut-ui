@@ -139,7 +139,9 @@ describe('before the tap', () => {
         expect(screen.getByText('Add an account in EUR')).toBeInTheDocument()
         expect(screen.getByText('$10 for 6 months. No automatic renewal.')).toBeInTheDocument()
         expect(
-            screen.getByText('Without a renewal it then pauses. You get the $10 back if the account doesn’t open.')
+            screen.getByText(
+                'It pauses after 6 months unless you renew. You get the $10 back if the account doesn’t open.'
+            )
         ).toBeInTheDocument()
         expect(payButton()).toHaveTextContent('Pay $10 from balance')
         expect(mockOrder).not.toHaveBeenCalled()

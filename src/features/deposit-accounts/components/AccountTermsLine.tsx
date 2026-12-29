@@ -10,11 +10,24 @@ import { useDepositAccountCopy } from '../useDepositAccountCopy'
 /** Section 8A of the terms; DocsLink retargets it at the reader's locale. */
 const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
 
+const PROVIDER_TERMS = {
+    open: 'claim.providerTerms',
+    reopen: 'claim.providerTermsReopen',
+    switchOn: 'paused.providerTerms',
+} as const
+
 /**
  * The terms the tap agrees to: the provider's own, named by their title. It sits under the button that opens the
  * account, so the shell reservation still clears the button.
  */
-export function AccountTermsLine({ rail }: { rail: DepositRail }) {
+export function AccountTermsLine({
+    rail,
+    action = 'open',
+}: {
+    rail: DepositRail
+    /** what the button does */
+    action?: keyof typeof PROVIDER_TERMS
+}) {
     const { t } = useDepositAccountCopy()
     const tProvider = useTranslations('provider')
     const bridgeProviderId = useBridgeProviderId()
@@ -22,7 +35,7 @@ export function AccountTermsLine({ rail }: { rail: DepositRail }) {
     return (
         <p className="text-center text-body-xs text-foreground-secondary">
             {provider?.termsUrl && provider.termsName
-                ? t.rich('claim.providerTerms', {
+                ? t.rich(PROVIDER_TERMS[action], {
                       termsName: tProvider(`termsName.${provider.termsName}`),
                       terms: (chunks) => (
                           <a

@@ -171,10 +171,12 @@ export function AccountPaymentScreen({
                     <p className="text-center text-body-xs text-foreground-secondary">
                         {kind === 'renew'
                             ? t('pay.smallRenew', { day: formatEffectiveDate(account?.paid?.until, locale) ?? '' })
-                            : t('pay.small', { price: amount })}
+                            : t('pay.small', { price: amount, months: cost.months })}
                         {kind === 'switch_on' && ` ${t('paused.small')}`}
                     </p>
-                    {kind !== 'renew' && <AccountTermsLine rail={rail} />}
+                    {kind !== 'renew' && (
+                        <AccountTermsLine rail={rail} action={kind === 'switch_on' ? 'switchOn' : 'open'} />
+                    )}
                 </PageStack.Footer>
             </>
         )

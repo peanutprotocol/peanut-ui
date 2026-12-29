@@ -9,13 +9,12 @@ import type { DepositCorridor, ExtraAccountPayment } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { CorridorFlag } from './CorridorFlag'
 
-const BODY = {
+const GOES_ON = {
     confirming: 'pay.rowChecking',
     opening: 'pay.rowOpening',
     review: 'pay.rowReview',
-    refund_owed: 'pay.rowRefundOwed',
-    refunded: 'pay.rowRefunded',
-} as const satisfies Record<ExtraAccountPayment['status'], string>
+} as const
+const CAME_BACK = { refund_owed: 'pay.refundOwedBody', refunded: 'pay.refundedBody' } as const
 
 /** The accounts whose payment still goes on, or came back lately: one row each, over the accounts the user holds. */
 export function PaymentRows({
@@ -26,6 +25,11 @@ export function PaymentRows({
     onOpen: (corridor: DepositCorridor) => void
 }) {
     const { t } = useDepositAccountCopy()
+    const line = ({ status, amountUsd, depositAccountId }: ExtraAccountPayment) => {
+        if (status !== 'refund_owed' && status !== 'refunded') return t(GOES_ON[status])
+        const amount = formatBankAmount(amountUsd, 'USD')
+        return `${t(depositAccountId ? 'pay.renewRefundTitle' : 'pay.refundTitle')}. ${t(CAME_BACK[status], { amount })}`
+    }
     const rows = payments.flatMap((payment) => {
         const corridor = DEPOSIT_CORRIDORS.find((known) => known === payment.method)
         return corridor ? [{ payment, corridor }] : []
@@ -40,7 +44,7 @@ export function PaymentRows({
                         key={payment.chargeId}
                         leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
                         title={payment.currency}
-                        body={t(BODY[payment.status], { amount: formatBankAmount(payment.amountUsd, 'USD') })}
+                        body={line(payment)}
                         bodyWrap
                         // money that came back is a result: there is nothing behind it
                         chevron={!back}

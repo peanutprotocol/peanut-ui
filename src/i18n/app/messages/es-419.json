@@ -5447,8 +5447,8 @@
             "copyIban": "Copiar IBAN",
             "cta": "Ver datos bancarios",
             "reopened": "La cuenta en {currency} está activa de nuevo",
-            "sameDetails": "Los datos bancarios son los mismos de antes.",
-            "newDetails": "Los datos bancarios cambiaron. Envía los nuevos a quienes te pagan."
+            "sameDetails": "Tus datos bancarios son los mismos.",
+            "newDetails": "Tus datos bancarios son nuevos. Envíalos a quienes te pagan."
         },
         "title": "Datos bancarios",
         "list": {
@@ -5497,7 +5497,7 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compártelos con empleadores, empresas o plataformas como Deel.",
             "subheadingOwnAccounts": "Datos bancarios para recibir pagos desde cuentas a tu nombre.",
             "statePending": "Las reglas de tu estado se confirman cuando abres la cuenta.",
-            "benefitStable": "Se comparten una vez y sirven para cada pago",
+            "benefitStable": "Se comparten una sola vez",
             "benefitBalance": "Llega en USD al saldo de Peanut",
             "conditionNoReference": "Sin referencia ni concepto que recordar.",
             "conditionReference": "Si tus datos muestran una referencia, cada transferencia debe incluirla para que se asigne a tu cuenta.",
@@ -5507,27 +5507,30 @@
             "whoCanPay": "Quién puede pagar",
             "termsAgreement": "Al abrir la cuenta, aceptas los <terms>términos de la cuenta en {currency}</terms>.",
             "providerTerms": "Al abrir la cuenta, aceptas los <terms>{termsName}</terms>.",
-            "closedUnused": "Esta cuenta se cerró el {day} porque no recibió dinero. Una nueva tendrá datos bancarios nuevos.",
+            "closedUnused": "Tu cuenta anterior se cerró el {day} porque no recibió dinero. Esta tendrá datos bancarios nuevos.",
             "swapTitle": "Cambiar a {currency}",
-            "swapBody": "Al cambiar, la cuenta en {from} se cierra. Es gratis y solo se puede una vez.",
-            "swapCloses": "El dinero enviado a los datos anteriores en {from} vuelve a quien lo envió.",
+            "swapBody": "Es gratis y solo una vez.",
+            "swapCloses": "Los pagos a esa cuenta vuelven a quien los envió.",
             "swapClosed": "Tu cuenta en {from} se cerró.",
-            "swapNoticeTitle": "Esto cierra la cuenta en {from} para siempre",
+            "swapNoticeTitle": "Tu cuenta en {from} se cierra para siempre",
             "swapConfirmTitle": "¿Cambiar a {currency}?",
-            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo puedes cambiar una vez.",
+            "swapConfirmBody": "Tu cuenta en {from} se cierra para siempre. Solo puedes cambiar una vez.",
             "swapKeep": "Conservar la cuenta en {from}",
             "swapTopUp": "Transferencia única en {currency}",
             "swapTopUpBody": "Agrega {currency} una sola vez. La cuenta en {from} sigue abierta.",
             "reopenTitle": "Reabrir cuenta en {currency}",
-            "closedUnusedReopen": "Esta cuenta se cerró el {day} porque no recibió dinero. Puedes reabrirla.",
+            "closedUnusedReopen": "Se cerró el {day} porque no recibió dinero.",
             "ctaFree": "Abrir cuenta gratis en {currency}",
             "freeAccounts": "{limit, plural, one {Tienes una cuenta gratis.} other {Tienes # cuentas gratis.}}",
             "moreCost": "Cada cuenta más cuesta {price} por {months, plural, one {# mes} other {# meses}}.",
             "keepBoth": "Conservar las dos por {price}",
-            "pausesIfIdle": "Si no llega dinero en 3 meses, podemos pausarla.",
-            "pausesIfUnused": "Si no llega dinero en unas cinco semanas, la pausamos.",
-            "pausesIfIdleOrUnused": "Si no llega dinero en 3 meses, o en cinco semanas si la cuenta es nueva, podemos pausarla.",
-            "pauseNotice": "Te avisamos 30 días antes y puedes volver a activarla."
+            "pausesIfIdle": "Si no llega dinero en 3 meses, podemos pausar la cuenta.",
+            "pausesIfUnused": "Si no llega dinero en unas cinco semanas, pausamos la cuenta.",
+            "pausesIfIdleOrUnused": "Si no llega dinero en 3 meses, o en cinco semanas si es nueva, podemos pausar la cuenta.",
+            "pauseNotice": "Te avisamos 30 días antes y puedes volver a activarla.",
+            "notReopenedYet": "Todavía no se reabrió",
+            "notOpenedYet": "Todavía no se abrió",
+            "providerTermsReopen": "Al reabrirla, aceptas los <terms>{termsName}</terms>."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5550,17 +5553,12 @@
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagar un código QR",
             "residenceChangeCta": "Cambiar residencia",
-            "closingTitle": "La cuenta en {currency} se cierra el {day}",
-            "closingBody": "Todavía no recibió dinero. Cualquier pago que llegue antes de ese día la mantiene abierta. Tu saldo de Peanut queda igual.",
-            "closingKeep": "Conservar la cuenta",
+            "closingKeep": "Conservarla",
             "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo.",
-            "closingKeptTitle": "Cuenta en {currency} conservada hasta el {day}",
-            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago que llegue antes de ese día la mantiene abierta para siempre.",
-            "newDetailsTitle": "Estos datos bancarios son nuevos",
-            "newDetailsBody": "Envíalos a quienes te pagan.",
             "paidUntil": "Pagada hasta el {day}",
             "paidStaysFree": "Pagada hasta el {day}, después gratis",
-            "renewLine": "Renovar por {price}"
+            "renewLine": "Renovar por {price}",
+            "closingKept": "Se mantiene abierta hasta el {day}"
         },
         "share": {
             "copyCta": "Copiar todos los datos",
@@ -5605,7 +5603,7 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "Las transferencias SEPA suelen llegar el mismo día hábil, como máximo en dos.",
-                "arrivalShort": "Suele llegar el mismo día hábil (SEPA)",
+                "arrivalShort": "Suele llegar el mismo día hábil",
                 "railName": "SEPA"
             },
             "FASTER_PAYMENTS_GB": {
@@ -5789,18 +5787,18 @@
             }
         },
         "errors": {
-            "generic": "No pudimos abrir la cuenta. Inténtalo de nuevo en un momento.",
+            "generic": "Vuelve a intentarlo en un momento.",
             "notAvailable": "Los datos bancarios todavía no están disponibles para tu cuenta.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vives. Si te mudaste, contacta a soporte.",
             "accountLimit": "Llegaste al límite de cuentas. Por ahora no se puede abrir otra cuenta bancaria.",
-            "refused": "No pudimos abrir esta cuenta por ahora. Inténtalo de nuevo en unos minutos. Si sigue fallando, contacta a soporte.",
-            "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contacta a soporte y lo revisamos.",
+            "refused": "Vuelve a intentarlo en unos minutos.",
+            "providerRefused": "Volver a intentarlo no va a servir. Escríbenos y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
         },
         "fees": {
             "noFee": "Sin comisión de Peanut.",
-            "converted": "Se convierte a USD al tipo de cambio. Se aplica una comisión por conversión.",
-            "seeRates": "Ver tipos de cambio"
+            "converted": "Se convierte a USD cuando llega.",
+            "seeRates": "Ver tipos de cambio y comisiones"
         },
         "paused": {
             "title": "Cuenta en {currency} en pausa",
@@ -5808,7 +5806,8 @@
             "cta": "Volver a activarla",
             "small": "Los datos bancarios pueden cambiar. Si cambian, te avisamos.",
             "switchingTitle": "Reactivando la cuenta en {currency}",
-            "switchingBody": "Puede tardar unos minutos."
+            "switchingBody": "Puede tardar unos minutos.",
+            "providerTerms": "Al activarla, aceptas los <terms>{termsName}</terms>."
         },
         "pay": {
             "openTitle": "Agregar una cuenta en {currency}",
@@ -5816,7 +5815,7 @@
             "renewTitle": "Conservar la cuenta en {currency}",
             "price": "{price} por {months, plural, one {# mes} other {# meses}}. No se renueva sola.",
             "priceMore": "{price} por {months, plural, one {# mes más} other {# meses más}}. No se renueva sola.",
-            "small": "Si no la renuevas, después se pausa. Si la cuenta no se abre, te devolvemos los {price}.",
+            "small": "Después de {months, plural, one {# mes} other {# meses}} se pausa, salvo que la renueves. Si la cuenta no se abre, te devolvemos los {price}.",
             "smallRenew": "Sin un pago, se pausa el {day}.",
             "checkingTitle": "Confirmando tu pago de {amount}",
             "checkingBody": "Lo estamos revisando. No hace falta pagar de nuevo.",
@@ -5830,8 +5829,6 @@
             "refundedBody": "Tus {amount} ya están en tu saldo.",
             "seeAccounts": "Ver cuentas",
             "rowOpening": "Abriendo la cuenta",
-            "rowRefundOwed": "Los {amount} están volviendo al saldo",
-            "rowRefunded": "Los {amount} ya volvieron al saldo",
             "rowChecking": "Confirmando el pago",
             "rowReview": "Revisando el pago"
         }

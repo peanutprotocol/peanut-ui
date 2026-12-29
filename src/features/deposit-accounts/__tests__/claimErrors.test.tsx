@@ -140,6 +140,19 @@ describe('the claim error a user reads', () => {
         expect(onContactSupport).toHaveBeenCalledWith('SEPA_EU', 'blocked')
     })
 
+    it.each([
+        ['the provider has not answered', 'DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT', true],
+        ['the refusal has another code', 'SOMETHING_NEW', false],
+        ['the refusal has no code', undefined, false],
+    ])('calls it "not opened yet" only while there is no answer: %s', (_name, code, waits) => {
+        claimFailedWith({ corridor: 'SEPA_EU', message: BACKEND_SENTENCE, code, status: 409, unavailable: false })
+
+        const { errorTitle, notOpenedYet } = messages.depositAccounts.claim
+        expect(screen.getByText(waits ? notOpenedYet : errorTitle)).toBeInTheDocument()
+        expect(screen.queryByText(waits ? errorTitle : notOpenedYet)).toBeNull()
+        expect(screen.getByText(messages.depositAccounts.errors.refused)).toBeInTheDocument()
+    })
+
     it('sends a claim the provider refused to support, not round the retry', () => {
         const onContactSupport = jest.fn()
         claimFailedWith(

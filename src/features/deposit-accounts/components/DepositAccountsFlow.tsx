@@ -9,7 +9,7 @@ import { trackAddressStepApproved, trackAddressStepStarted, trackDetailsViewed, 
 import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
-import { claimErrorKey, claimErrorOffersSupport, claimRailPaused } from '../claimErrors'
+import { claimErrorKey, claimErrorOffersSupport, claimRailPaused, claimStillWaiting } from '../claimErrors'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -564,6 +564,7 @@ export function DepositAccountsFlow({
                         ? () => onContactSupport(corridor, 'blocked')
                         : undefined
                 }
+                isWaiting={claimStillWaiting(failure?.code)}
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
                 freeAccounts={accountLimit}
