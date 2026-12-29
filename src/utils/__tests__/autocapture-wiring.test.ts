@@ -70,20 +70,20 @@ async function loadConfig() {
     await new Promise((resolve) => setTimeout(resolve, 0))
     const config = mockInit.mock.calls[0][1]
 
-    let flagsLoaded: () => void = () => {}
+    const flagListeners: Array<() => void> = []
     const getFeatureFlagResult = jest.fn()
     config.loaded({
         register: jest.fn(),
         unregister: jest.fn(),
         onFeatureFlags: (callback: () => void) => {
-            flagsLoaded = callback
+            flagListeners.push(callback)
             return () => {}
         },
         getFeatureFlagResult,
     })
     const setPayload = (payload: unknown) => {
         getFeatureFlagResult.mockReturnValue(payload === undefined ? undefined : { payload })
-        flagsLoaded()
+        flagListeners.forEach((listener) => listener())
     }
     return { config, beforeSend: config.before_send as BeforeSend, setPayload }
 }
@@ -270,25 +270,25 @@ it('feeds add_money_back_tapped to stuck-detector BEFORE dropping it in before_s
     }
 })
 
-it('deduplicates chatty session view events in before_send while keeping active reporting events (TASK-26079)', async () => {
-    const { beforeSend } = await loadConfig()
+it('sends repeated views once in before_send while keeping reporting events (TASK-26079)', async () => {
+    const { beforeSend, setPayload } = await loadConfig()
+    const ids = { $session_id: 's1', distinct_id: 'person-1' }
 
-    expect(beforeSend({ event: 'home_viewed', properties: { $session_id: 's1', screen_id: 'home' } })).not.toBeNull()
-    expect(beforeSend({ event: 'home_viewed', properties: { $session_id: 's1', screen_id: 'home' } })).toBeNull()
+    expect(beforeSend({ event: 'home_viewed', properties: { ...ids, screen_id: 'home' } })).not.toBeNull()
+    expect(beforeSend({ event: 'home_viewed', properties: { ...ids, screen_id: 'home' } })).toBeNull()
+    expect(beforeSend({ event: 'activation_step_viewed', properties: { ...ids, step: 'verify' } })).not.toBeNull()
+    expect(beforeSend({ event: 'activation_step_viewed', properties: { ...ids, step: 'verify' } })).toBeNull()
+    expect(beforeSend({ event: 'activation_step_viewed', properties: { ...ids, step: 'add_money' } })).not.toBeNull()
 
-    expect(
-        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'verify' } })
-    ).not.toBeNull()
-    expect(
-        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'verify' } })
-    ).toBeNull()
-    expect(
-        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'add_money' } })
-    ).not.toBeNull()
+    // Repeats that charts read always go out
+    expect(beforeSend({ event: 'kyc_sdk_launched', properties: { ...ids } })).not.toBeNull()
+    expect(beforeSend({ event: 'kyc_sdk_launched', properties: { ...ids } })).not.toBeNull()
 
-    // Active reporting events are never dropped
-    expect(beforeSend({ event: 'kyc_paperwork_viewed', properties: { $session_id: 's1' } })).not.toBeNull()
-    expect(beforeSend({ event: 'kyc_sdk_launched', properties: { $session_id: 's1' } })).not.toBeNull()
+    // The wave guard reads its caps from the flag that `loaded` subscribes to
+    const vitals = () => beforeSend({ event: 'api_request_completed', properties: { ...ids } })
+    expect(vitals()).not.toBeNull()
+    setPayload({ api_request_completed: 0 })
+    expect(vitals()).toBeNull()
 })
 
 it('suppresses native root / capture_pageview and burst duplicates while preserving web / (TASK-26079)', async () => {
