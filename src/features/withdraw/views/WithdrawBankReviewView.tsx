@@ -344,6 +344,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
+            {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
+            {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
             {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
@@ -391,8 +393,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     </Button>
                 </WithdrawAddMoneyActions>
             )}
-            {error.showError && (
-                <Callout priority={isFeeChange ? 'info' : 'error'}>
+            {error.showError && !isFeeChange && (
+                <Callout priority="error">
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>
             )}
