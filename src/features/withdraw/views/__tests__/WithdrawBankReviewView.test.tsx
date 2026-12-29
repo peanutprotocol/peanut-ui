@@ -621,6 +621,10 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(screen.getByText('The fee is now $0.50.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+        // read before the next tap: under the button the bottom bar covers it
+        const news = screen.getByText('The fee is now $0.50.')
+        const button = screen.getByRole('button', { name: 'Withdraw' })
+        expect(news.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('reads the wire fee in the tab label from the backend option, never a fixed number', () => {
@@ -631,7 +635,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
     it('defaults to ACH with same day off, and the card says when it arrives and that it is free', () => {
         renderWithIntl(<UsdHarness initial="ach" />)
         expect(sameDay()).toHaveAttribute('aria-checked', 'false')
-        expect(screen.getByText('Usually the same business day, otherwise the next')).toBeInTheDocument()
+        expect(screen.getByText('Same or next business day')).toBeInTheDocument()
         expect(row('Arrives')).toHaveTextContent('1–3 business days')
         expect(row('Fee')).toHaveTextContent('Free')
         expect(row('Bank receives')).toHaveTextContent(/\$50(\.00)?/)
@@ -644,7 +648,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         fireEvent.click(sameDay()!)
         expect(onSelect).toHaveBeenLastCalledWith('ach_same_day')
         expect(sameDay()).toHaveAttribute('aria-checked', 'true')
-        expect(row('Arrives')).toHaveTextContent('Usually the same business day, otherwise the next')
+        expect(row('Arrives')).toHaveTextContent('Same or next business day')
         fireEvent.click(sameDay()!)
         expect(onSelect).toHaveBeenLastCalledWith('ach')
     })

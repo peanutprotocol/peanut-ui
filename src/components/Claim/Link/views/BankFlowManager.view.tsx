@@ -137,6 +137,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const [error, setError] = useState<string | null>(null)
     // No bank account can receive this link's amount: the confirm step offers the other claim methods, not Retry.
     const [isAmountRefused, setIsAmountRefused] = useState(false)
+    // The error on the confirm step is news of a changed fee.
+    const [isFeeChange, setIsFeeChange] = useState(false)
     // The bank refused this account, and refuses it again: the confirm step offers to add one, not Retry.
     const [isAccountRefused, setIsAccountRefused] = useState(false)
     const formRef = useRef<{ handleSubmit: () => void }>(null)
@@ -283,6 +285,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const handleCreateOfframpAndClaim = async (account: BankAccountWithId, { afterTos = false } = {}) => {
         try {
             setError(null)
+            setIsFeeChange(false)
             setIsAmountRefused(false)
             setIsAccountRefused(false)
 
@@ -314,6 +317,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             // The claimer confirmed the screen from before the terms step: a fee read since then needs a new tap.
             const feeNow = usdClaimFee.fee?.feeUsd
             if (afterTos && feeNow && Number(feeNow) !== Number(feeBeforeTos.current ?? 0)) {
+                setIsFeeChange(true)
                 setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(feeNow), 'USD') }))
                 return
             }
@@ -358,6 +362,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             const quotedFee = usdClaimFee.fee ? { quotedFeeUsd: usdClaimFee.fee.feeUsd } : {}
             const showFreshFee = (fee: UsdPayoutFeeQuote) => {
                 usdClaimFee.applyFreshFee(fee)
+                setIsFeeChange(true)
                 setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(fee.feeUsd), 'USD') }))
             }
 
@@ -787,6 +792,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                             isProcessing={isLoading || !usdClaimFee.isReady}
                             fee={usdClaimFee.fee}
                             error={error}
+                            isFeeChange={isFeeChange}
                             bankDetails={localBankDetails}
                             fullName={receiverFullName}
                         />

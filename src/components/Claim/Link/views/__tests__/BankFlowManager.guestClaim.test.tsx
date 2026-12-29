@@ -95,7 +95,11 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
             <button data-testid="confirm-claim" onClick={props.onConfirm}>
                 Confirm
             </button>
-            {props.error && <p data-testid="claim-error">{props.error}</p>}
+            {props.error && (
+                <p data-testid="claim-error" data-fee-change={!!props.isFeeChange}>
+                    {props.error}
+                </p>
+            )}
             {props.fee && <p data-testid="claim-fee">{`${props.fee.feeUsd} ${props.fee.bankReceivesUsd}`}</p>}
             {props.onOtherMethod && <button data-testid="other-method" onClick={props.onOtherMethod} />}
             {props.onAddBankAccountAgain && (
@@ -328,6 +332,7 @@ test('a guest learns the fee from the refusal, and only a second confirm sends i
     expect(mockSpeedArgs.some(({ enabled }) => enabled)).toBe(false)
     expect(mockCreateGuestOfframp.mock.calls[0][0]).not.toHaveProperty('quotedFeeUsd')
     expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.feeChanged')
+    expect(screen.getByTestId('claim-error')).toHaveAttribute('data-fee-change', 'true')
     expect(screen.getByTestId('claim-fee')).toHaveTextContent('1.13 24.37')
     expect(mockClaimLink).not.toHaveBeenCalled()
 
@@ -397,6 +402,7 @@ test.each([
     if (claims) return
 
     expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.feeChanged')
+    expect(screen.getByTestId('claim-error')).toHaveAttribute('data-fee-change', 'true')
     await press('confirm-claim')
     expect((createOfframp as jest.Mock).mock.calls[0][0]).toMatchObject({ quotedFeeUsd: now })
 })
