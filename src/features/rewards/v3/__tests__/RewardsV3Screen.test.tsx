@@ -214,8 +214,8 @@ describe('the balance card', () => {
         expect(within(navRight()).queryByRole('button', { name: 'How invites work' })).not.toBeInTheDocument()
         fireEvent.click(headerInfo('How rewards work'))
         const sheet = screen.getByTestId('rewards-how-it-works')
-        // the season's dates live here only: the last invite day and the friend's spend cutoff, from GET /rewards
-        expect(sheet).toHaveTextContent('Invite by 7 Jan.')
+        // the season's dates: the last day a friend can sign up and the friend's spend cutoff, from GET /rewards
+        expect(sheet).toHaveTextContent('Friends must sign up by 7 Jan.')
         expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
         expect(sheet).toHaveTextContent(WAIT_TEXT)
         expect(sheet).toHaveTextContent(LIFE_TEXT)
@@ -229,7 +229,7 @@ describe('the balance card', () => {
         })
         fireEvent.click(headerInfo('How rewards work'))
         const sheet = screen.getByTestId('rewards-how-it-works')
-        expect(sheet).toHaveTextContent('Invite by 20 Jan.')
+        expect(sheet).toHaveTextContent('Friends must sign up by 20 Jan.')
         expect(sheet).toHaveTextContent('Their spend counts until 1 Mar.')
         expect(sheet).not.toHaveTextContent(/7 Jan|6 Feb/)
     })
@@ -550,11 +550,10 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
 })
 
 describe('the season', () => {
-    it('is a row with no date under the balance card that opens the season sheet', async () => {
+    it('is a row with the last sign-up day under the balance card that opens the season sheet', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const row = screen.getByTestId('rewards-season')
-        // the dates moved to How rewards work
-        expect(row).toHaveTextContent(/^Navidad season$/)
+        expect(row).toHaveTextContent(/^Navidad seasonFriends must sign up by 7 Jan$/)
         fireEvent.click(row)
         const sheet = screen.getByTestId('rewards-season-sheet')
         expect(sheet).toHaveTextContent('Your friend’s total spend')
@@ -1235,9 +1234,9 @@ describe('empty', () => {
         expect(card).not.toHaveTextContent(/Better with friends|\$\d+\.\d\d/)
         expect(screen.queryByText('Rewards available')).not.toBeInTheDocument()
         expect(screen.queryByText(/^People invited/)).not.toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad seasonFriends must sign up by 7 Jan$/)
         fireEvent.click(headerInfo('How rewards work'))
-        expect(screen.getByTestId('rewards-how-it-works')).toHaveTextContent('Invite by 7 Jan.')
+        expect(screen.getByTestId('rewards-how-it-works')).toHaveTextContent('Friends must sign up by 7 Jan.')
     })
 
     it('does not promise a joint offer when the season uses a different first target', async () => {
