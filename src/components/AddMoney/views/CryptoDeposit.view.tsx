@@ -13,6 +13,7 @@ import ChainChip from '../components/ChainChip'
 import { DepositAddressCard } from '../components/DepositAddressCard'
 import HowToDepositDrawer from '../components/HowToDepositDrawer'
 import SupportedNetworksDrawer from '../components/SupportedNetworksDrawer'
+import UsdcDepositHelp from '../components/UsdcDepositHelp'
 import { useCryptoDepositPolling } from '../hooks/useCryptoDepositPolling'
 import {
     CHAIN_LOGOS,
@@ -268,6 +269,8 @@ const CryptoDepositView = ({
                                 {isEvm ? t('bridgingVarianceNoteEvm') : t('bridgingVarianceNote')}
                             </p>
                         </div>
+
+                        {isEvm && !isError && depositAddressData.depositAddress && <UsdcDepositHelp />}
 
                         {/* how to deposit button */}
                         <Button
