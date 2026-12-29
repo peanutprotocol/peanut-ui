@@ -189,7 +189,7 @@ export function BalanceSection({
                                         : 'active:border-border-button active:bg-action-primary',
                                     // last, so its press colour wins over the ghost press above
                                     isPinkAdd &&
-                                        'border-border-button bg-action-primary shadow-4 transition-[translate,box-shadow,background-color] active:translate-x-1 active:translate-y-1 active:bg-action-primary-press active:shadow-none'
+                                        'border-border-button bg-action-primary shadow-4 transition-[translate,box-shadow,background-color] active:bg-action-primary-press active:shadow-none motion-safe:active:translate-x-1 motion-safe:active:translate-y-1'
                                 )}
                             >
                                 <Icon name={action.icon} size={24} className="text-foreground-primary" />

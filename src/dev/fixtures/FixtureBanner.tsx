@@ -54,6 +54,7 @@ export function FixtureBanner() {
             ctas={[{ label: 'Exit fixture', onClick: exit }]}
         >
             API responses on this page are simulated.
+            {process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' && <MotionPicker />}
         </Callout>
     )
 }

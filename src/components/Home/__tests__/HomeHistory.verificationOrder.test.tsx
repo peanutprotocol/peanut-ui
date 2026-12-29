@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import type { ActivityStatusRow } from '@/features/home/homeVerification'
+import { HomeMotion } from '@/components/Global/AppShell/motion'
 import HomeHistory from '../HomeHistory'
 
 let mockHistory: { data: { entries: HistoryEntry[] }; isLoading: false; isError: false; error: null }
@@ -39,14 +40,18 @@ jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
     }),
 }))
 jest.mock('@/components/TransactionDetails/transactionTransformer', () => ({
-    mapTransactionDataForDrawer: (entry: { uuid: string }) => ({
-        transactionDetails: { id: entry.uuid, userName: entry.uuid, amount: 1 },
+    mapTransactionDataForDrawer: (entry: HistoryEntry) => ({
+        transactionDetails: { id: entry.uuid, userName: entry.uuid, amount: 1, status: entry.status?.toLowerCase() },
         transactionCardType: 'send',
     }),
 }))
 jest.mock('@/components/TransactionDetails/TransactionCard', () => ({
     __esModule: true,
-    default: ({ transaction }: { transaction: { id: string } }) => <div data-testid="activity">{transaction.id}</div>,
+    default: ({ transaction, arriving }: { transaction: { id: string }; arriving?: boolean }) => (
+        <div data-testid="activity" data-arriving={arriving}>
+            {transaction.id}
+        </div>
+    ),
 }))
 jest.mock('@/features/home/components/VerificationActivityRow', () => ({
     VerificationActivityRow: ({ row }: { row: ActivityStatusRow }) => (
@@ -102,4 +107,28 @@ describe('a verification row in Home Activity', () => {
         const order = await activityOrder([payment('payment', '2026-11-30T12:00:00.000Z')], [BRL_REFUSED, CARD_REFUSED])
         expect(order).toEqual(['payment', 'BRL', 'card'])
     })
+})
+
+it('highlights only a newly settled payment even when a more recent one is first', async () => {
+    const newer = payment('newer', '2026-11-30T13:00:00.000Z')
+    const older = payment('older', '2026-11-30T12:00:00.000Z')
+    const client = new QueryClient()
+    const memory = {}
+    mockRows = []
+    const feed = (entry: HistoryEntry) => {
+        mockHistory = { data: { entries: [newer, entry] }, isLoading: false, isError: false, error: null }
+        return (
+            <QueryClientProvider client={client}>
+                <HomeMotion.Provider value={memory}>
+                    <HomeHistory />
+                </HomeMotion.Provider>
+            </QueryClientProvider>
+        )
+    }
+    const home = render(feed({ ...older, status: 'PENDING' }))
+    await waitFor(() => expect(screen.getAllByTestId('activity')).toHaveLength(2))
+    expect(screen.getByText('older')).toHaveAttribute('data-arriving', 'false')
+    home.rerender(feed(older))
+    await waitFor(() => expect(screen.getByText('older')).toHaveAttribute('data-arriving', 'true'))
+    expect(screen.getByText('newer')).toHaveAttribute('data-arriving', 'false')
 })

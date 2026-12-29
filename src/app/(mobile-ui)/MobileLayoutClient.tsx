@@ -264,7 +264,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     }
     if (upgrade.status !== 'safe') return <LegacyValidatorUpgradeModal {...upgrade} />
 
-    return (
+    const app = (
         <AttentionProvider>
             <NavHeaderPresenceProvider>
                 <AppShell
@@ -344,15 +344,12 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                         </>
                     }
                 >
-                    <HomeMotion.Provider value={homeMemory}>
-                        <BankWithdrawKycDraftProvider userId={user?.user.userId}>
-                            {children}
-                        </BankWithdrawKycDraftProvider>
-                    </HomeMotion.Provider>
+                    <BankWithdrawKycDraftProvider userId={user?.user.userId}>{children}</BankWithdrawKycDraftProvider>
                 </AppShell>
             </NavHeaderPresenceProvider>
         </AttentionProvider>
     )
+    return <HomeMotion.Provider value={homeMemory}>{app}</HomeMotion.Provider>
 }
 
 export default Layout

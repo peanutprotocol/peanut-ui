@@ -386,6 +386,9 @@ describe('useBridgeOfframpFlow — submit path (Chip review round 4)', () => {
             onBroadcast: expect.any(Function),
         })
         expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xtx')
+        await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(view.result.current.payoutCompleted).toBe(false)
+        expect(mockApiFetch).not.toHaveBeenCalled()
     })
 
     it('a future-dated verification request never holds the withdrawal: the deadline is exposed for the notice and the offramp runs', async () => {
@@ -1062,15 +1065,24 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
                 mockFlowError = next
             })
             const searchParams = { ...typed, step: 'review' }
+            let offeredAmount: string | null = null
             const view = renderHook(() => useBridgeOfframpFlow(), {
                 // the review's URL keeps the offered amount across renders
                 wrapper: ({ children }: { children: React.ReactNode }) => (
-                    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+                    <NuqsTestingAdapter
+                        searchParams={searchParams}
+                        hasMemory
+                        onUrlUpdate={({ searchParams }) => {
+                            offeredAmount = searchParams.get('amount')
+                        }}
+                    >
                         {children}
                     </NuqsTestingAdapter>
                 ),
             })
             await act(async () => view.result.current.setAmountUsd('64.10'))
+            // The refusal belongs to the amount committed to the URL.
+            await waitFor(() => expect(offeredAmount).toBe('64.10'))
             await act(async () => view.result.current.handleCreateAndInitiateOfframp())
             view.rerender()
 
@@ -1756,6 +1768,7 @@ describe('useBridgeOfframpFlow — a lost answer is read back, never sent again'
         expect(mockApiFetch).toHaveBeenCalledWith('/history/offramp-intent-1?kind=OFFRAMP')
         expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xfound')
         await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(view.result.current.payoutCompleted).toBe(false)
         expect(view.result.current.executedAmountUsd).toBe('50')
         expect(mockSetError).not.toHaveBeenCalledWith(expect.objectContaining({ showError: true }))
         expect(posthog.capture).not.toHaveBeenCalledWith('withdraw_failed', expect.anything())
@@ -1778,8 +1791,42 @@ describe('useBridgeOfframpFlow — a lost answer is read back, never sent again'
         expect(mockConfirmOfframp).toHaveBeenCalledTimes(2)
         expect(mockConfirmOfframp).toHaveBeenLastCalledWith('tr-1', '0xtx')
         await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(view.result.current.payoutCompleted).toBe(false)
         expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
         expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('recovers a completed OFFRAMP after reload without another deposit or a URL-derived amount', async () => {
+        window.localStorage.setItem(
+            MARKER_KEY,
+            JSON.stringify({
+                chargeId: 'tr-1',
+                intentId: 'offramp-intent-1',
+                startedAt: Date.now(),
+                userOps: [],
+                backendBroadcast: false,
+                txHash: '0xtx',
+            })
+        )
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            json: async () => ({ extraData: { intentStatus: 'COMPLETED' } }),
+        })
+        const view = renderHook(() => useBridgeOfframpFlow(), {
+            wrapper: ({ children }: { children: React.ReactNode }) => (
+                <NuqsTestingAdapter searchParams="?amount=50&step=review" hasMemory>
+                    {children}
+                </NuqsTestingAdapter>
+            ),
+        })
+
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith('/history/offramp-intent-1?kind=OFFRAMP'))
+        await waitFor(() => expect(view.result.current.payoutCompleted).toBe(true))
+        await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(view.result.current.isPaymentStatusUnknown).toBe(false)
+        expect(view.result.current.executedAmountUsd).toBeNull()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(mockConfirmOfframp).not.toHaveBeenCalled()
     })
 
     // dev showed "Transfer processing … within 30 minutes, please contact support" here; the view keys it on sentTxHash

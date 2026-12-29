@@ -289,3 +289,19 @@ describe('a Rewards payback in the perk’s shape', () => {
         expect(eventProps('reward_claim_dismissed')).toEqual([{ source: 'perk' }])
     })
 })
+
+test('reduced motion reveals the reward without moving stars', () => {
+    const media = window.matchMedia
+    try {
+        Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: true }) })
+        render(<Harness qrPayment={eligibleQrPayment} />)
+        act(() => latest!.startHold())
+        act(() => {
+            jest.advanceTimersByTime(PERK_HOLD_DURATION_MS + 100)
+        })
+        expect(latest?.perkClaimed).toBe(true)
+        expect(shootDoubleStarConfetti).not.toHaveBeenCalled()
+    } finally {
+        Object.defineProperty(window, 'matchMedia', { value: media })
+    }
+})

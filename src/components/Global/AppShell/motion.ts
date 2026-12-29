@@ -55,14 +55,33 @@ export function timing(duration: string, ease: string) {
 }
 
 type Screen = { path: string; step: string | null }
-const menu = (path: string) => /^\/(profile|settings)(\/|$)/.test(path)
+
+// Most links follow the URL tree. Some menu items live under a different root.
+function opensMenu(from: string, to: string) {
+    if (from === '/home') return to === '/settings' || to === '/profile' || to === '/rewards'
+    if (from === '/settings' || from === '/profile') {
+        return (
+            (to.startsWith('/profile/') && to !== '/profile/view') ||
+            to.startsWith('/settings/') ||
+            to === '/badges' ||
+            to === '/rewards' ||
+            to === '/home/wrapped'
+        )
+    }
+    if (from === '/profile/about') return to === '/profile/partners'
+    if (from === '/settings/verification' && to === '/profile/accounts/additional') return true
+    return /^\/(settings|profile|rewards)(\/|$)/.test(from) && to.startsWith(from + '/')
+}
 
 export function entrance(previous: Screen, next: Screen) {
     if (previous.path === next.path) {
-        return previous.step !== next.step ? 'fade' : null
+        if (previous.step === next.step) return null
+        if (next.path === '/profile/exchange-rate') {
+            return next.step === 'all' || next.step === 'compare' ? 'forward' : 'back'
+        }
+        return 'fade'
     }
-    if (next.path === '/settings' || next.path === '/profile') return previous.path === '/home' ? 'forward' : 'back'
-    if (menu(next.path)) return previous.path.startsWith(next.path + '/') ? 'back' : 'forward'
-    if (menu(previous.path)) return next.path === '/home' ? 'back' : 'fade'
+    if (opensMenu(previous.path, next.path)) return 'forward'
+    if (opensMenu(next.path, previous.path)) return 'back'
     return null
 }

@@ -1,16 +1,11 @@
 'use client'
 
-import { useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useContext, useLayoutEffect, useRef } from 'react'
+import { useHomeVisible } from '../useHomeVisible'
 import { canAnimate, currentMotion, HomeMotion, timing } from '@/components/Global/AppShell/motion'
 
-function subscribeVisibility(refresh: () => void) {
-    document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
-}
-const visible = () => document.visibilityState !== 'hidden'
-
 export function BalanceAmount({ value, hidden, stale }: { value: string; hidden: boolean; stale: boolean }) {
-    const isVisible = useSyncExternalStore(subscribeVisibility, visible, () => false)
+    const isVisible = useHomeVisible()
     const memory = useContext(HomeMotion)
     const incoming = useRef<HTMLSpanElement>(null)
     const outgoing = useRef<HTMLSpanElement>(null)

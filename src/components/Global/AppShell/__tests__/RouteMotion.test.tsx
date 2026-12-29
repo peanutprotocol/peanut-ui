@@ -1,7 +1,7 @@
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { render } from '@testing-library/react'
 import { TabSlide } from '../TabSlide'
-import { entrance, selectMotion, timing } from '../motion'
+import { HomeMotion, entrance, selectMotion, timing } from '../motion'
 
 let mockPath = '/home'
 jest.mock('next/navigation', () => ({
@@ -22,24 +22,30 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
         }),
     })
     try {
+        const memory = {}
+        const app = (page: string) => (
+            <HomeMotion.Provider value={memory}>
+                <TabSlide>{page}</TabSlide>
+            </HomeMotion.Provider>
+        )
         mockPath = '/home/'
-        const view = render(<TabSlide>Home</TabSlide>, { wrapper: withNuqsTestingAdapter() })
+        const view = render(app('Home'), { wrapper: withNuqsTestingAdapter() })
         mockPath = '/settings/'
-        view.rerender(<TabSlide>Menu</TabSlide>)
+        view.rerender(app('Menu'))
         mockPath = '/settings/language/'
-        view.rerender(<TabSlide>Language</TabSlide>)
+        view.rerender(app('Language'))
         mockPath = '/settings/'
-        view.rerender(<TabSlide>Menu</TabSlide>)
+        view.rerender(app('Menu'))
         expect(animate).toHaveBeenLastCalledWith(
             expect.objectContaining({ transform: ['translateX(-12px)', 'none'] }),
             expect.anything()
         )
         mockPath = '/home/'
-        view.rerender(<TabSlide>Home</TabSlide>)
+        view.rerender(app('Home'))
         expect(view.container.textContent).toBe('Home')
         expect(cancel).toHaveBeenCalledTimes(3)
         mockPath = '/card'
-        view.rerender(<TabSlide>Card</TabSlide>)
+        view.rerender(app('Card'))
         expect(view.container.textContent).toBe('Card')
         expect(cancel).toHaveBeenCalledTimes(4)
         expect(animate).toHaveBeenCalledTimes(4)
@@ -47,6 +53,32 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
         Object.defineProperty(HTMLElement.prototype, 'animate', { value: original, configurable: true })
         Object.defineProperty(window, 'matchMedia', { value: media })
     }
+})
+
+it.each([
+    ['/settings', '/badges'],
+    ['/settings', '/home/wrapped'],
+    ['/settings', '/profile/exchange-rate'],
+    ['/settings', '/rewards'],
+    ['/rewards', '/rewards/friends'],
+    ['/rewards/friends', '/rewards/friends/circle'],
+    ['/settings/verification', '/settings/verification/request'],
+    ['/settings/verification', '/profile/accounts/additional'],
+    ['/profile/about', '/profile/partners'],
+])('opens %s → %s and reverses the movement on Back', (parent, child) => {
+    const from = { path: parent, step: null }
+    const to = { path: child, step: null }
+    expect(entrance(from, to)).toBe('forward')
+    expect(entrance(to, from)).toBe('back')
+})
+
+it('distinguishes exchange rate subpages from tabs and public profiles', () => {
+    const rates = { path: '/profile/exchange-rate', step: null }
+    const compare = { ...rates, step: 'compare' }
+    expect(entrance(rates, compare)).toBe('forward')
+    expect(entrance(compare, rates)).toBe('back')
+    expect(entrance({ path: '/settings', step: null }, { path: '/profile/view', step: null })).toBeNull()
+    expect(entrance({ path: '/home', step: null }, { path: '/home/wrapped', step: null })).toBeNull()
 })
 
 it('lets only a change of step fade the flow', () => {

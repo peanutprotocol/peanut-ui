@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { HomeMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
+import { useOverlayVisibility } from '@/utils/overlay-visibility'
 import { BalanceAmount } from '../BalanceAmount'
 
 const amount = (memory: HomeMemory, value: string, hidden = false, stale = false) => (
@@ -67,6 +68,24 @@ describe('Home balance', () => {
         } finally {
             visibility.mockRestore()
         }
+    })
+
+    it('waits for a drawer to close before showing the latest change', () => {
+        function Drawer() {
+            useOverlayVisibility(true)
+            return null
+        }
+        const memory: HomeMemory = {}
+        const home = render(amount(memory, '100'))
+        const cover = render(<Drawer />)
+        home.rerender(amount(memory, '80'))
+        home.rerender(amount(memory, '70'))
+        expect(memory.balance).toBe('100')
+        expect(animate).not.toHaveBeenCalled()
+        cover.unmount()
+        expect(memory.balance).toBe('70')
+        expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.queryByText('80')).toBeNull()
     })
 
     it('clears the previous value on hide and never reveals it to another account', () => {
