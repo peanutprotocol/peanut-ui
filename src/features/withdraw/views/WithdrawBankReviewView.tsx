@@ -88,6 +88,8 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string | null
         receivedUsd: string | null
         isFeeLoading: boolean
+        /** the fee the updated terms introduce is charged, not the wire's own fee alone */
+        hasPayoutFee: boolean
         monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
@@ -342,7 +344,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
-            {Number(usdSpeed?.feeUsd) > 0 && <UpdatedTermsLine />}
+            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>

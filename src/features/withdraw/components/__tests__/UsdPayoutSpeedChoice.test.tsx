@@ -6,9 +6,9 @@ import type { UsdPayoutSpeed, UsdPayoutSpeedOption } from '../../usd-payout-spee
 
 // after a lost answer the flow keeps the fee it sent for that speed, and the other speeds show the new read
 const OPTIONS: UsdPayoutSpeedOption[] = [
-    { speed: 'ach', feeUsd: '0.25', minimumUsd: '1.00', block: null },
-    { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-    { speed: 'wire', feeUsd: '20.25', minimumUsd: '21.00', block: null },
+    { speed: 'ach', feeUsd: '0.25', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+    { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+    { speed: 'wire', feeUsd: '20.25', minimumUsd: '21.00', hasPayoutFee: true, block: null },
 ]
 
 const Harness = ({
@@ -43,9 +43,9 @@ describe('UsdPayoutSpeedChoice — the ACH tab shows the fee of the ACH speed in
 
     describe('while same-day ACH has a fee', () => {
         const priced = (block: UsdPayoutSpeedOption['block'] = null): UsdPayoutSpeedOption[] => [
-            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-            { speed: 'ach_same_day', feeUsd: '5.00', minimumUsd: '6.00', block },
-            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', block: null },
+            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+            { speed: 'ach_same_day', feeUsd: '5.00', minimumUsd: '6.00', hasPayoutFee: true, block },
+            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: true, block: null },
         ]
 
         it('shows the price next to the toggle before it is switched on, and in the tab after', () => {
