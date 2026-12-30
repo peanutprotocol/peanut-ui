@@ -209,11 +209,36 @@ it.each([
 })
 
 it.each([
-    ['the fee quote is loading', () => void (mockQuote.isLoading = true)],
-    ['the fee quote failed', () => void (mockQuote.isError = true)],
-    ['the exchange rate is loading', () => void (mockRate.isLoading = true)],
-    ['the exchange rate failed', () => void (mockRate.isError = true)],
-    ['limits block the amount', () => void (mockLimits.isBlocking = true)],
+    [
+        'the fee quote is loading',
+        (): void => {
+            mockQuote.isLoading = true
+        },
+    ],
+    [
+        'the fee quote failed',
+        (): void => {
+            mockQuote.isError = true
+        },
+    ],
+    [
+        'the exchange rate is loading',
+        (): void => {
+            mockRate.isLoading = true
+        },
+    ],
+    [
+        'the exchange rate failed',
+        (): void => {
+            mockRate.isError = true
+        },
+    ],
+    [
+        'limits block the amount',
+        (): void => {
+            mockLimits.isBlocking = true
+        },
+    ],
 ] as const)('does not create after terms when %s', async (_, refresh) => {
     await acceptTerms(() => {
         mockRails = [usd, eurReady]
