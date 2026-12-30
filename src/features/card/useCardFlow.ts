@@ -22,7 +22,7 @@ import { useGrantSessionKey } from '@/hooks/wallet/useGrantSessionKey'
 import { fundingAccessQueryKey, useCardFundingAccess } from '@/hooks/useCardFundingAccess'
 import { fundingSetupPath, isCollateralReady, sameIdentity, type RainFundingConsent } from '@/utils/rain-funding.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { refusalOf } from '@/features/kyc-features/report'
+import { CARD_CLOSED_REASON, refusalOf } from '@/features/kyc-features/report'
 import { useHostedVerification } from '@/hooks/useHostedVerification'
 import { rainHostedRemediationKind } from '@/utils/bridge-tasks.utils'
 import { approvedResidenceCountry } from '@/utils/residence-profile'
@@ -210,7 +210,10 @@ export function useCardFlow() {
     const [appliedRefusal, setAppliedRefusal] = useState<string | null>(null)
     const [refusalDismissed, setRefusalDismissed] = useState(false)
     const cardRefusal = refusalOf(capabilities.features?.card)
-    const reportedRefusal = cardRefusal && reasonCodeKey(cardRefusal) ? cardRefusal : null
+    // The card is closed for the person's document. Not a plan refusal: Back leaves the page, so nothing dismisses it.
+    const [appliedClosed, setAppliedClosed] = useState(false)
+    const cardClosed = cardRefusal === CARD_CLOSED_REASON || appliedClosed
+    const reportedRefusal = cardRefusal && !cardClosed && reasonCodeKey(cardRefusal) ? cardRefusal : null
     const planRefusal = refusalDismissed ? null : (reportedRefusal ?? appliedRefusal)
     const setPlanRefusal = useCallback((reason: string | null) => {
         setAppliedRefusal(reason)
@@ -537,6 +540,13 @@ export function useCardFlow() {
             if (res.status === 'terms-required' && 'isUsResident' in res) {
                 setPendingCountryConfirmation(null)
                 setPendingTerms({ isUsResident: res.isUsResident })
+                return true
+            }
+            if ('reason' in res && res.reason === CARD_CLOSED_REASON) {
+                setPendingTerms(null)
+                setPendingCountryConfirmation(null)
+                setAppliedClosed(true)
+                void fetchUser()
                 return true
             }
             // Terminal regulatory block from the BE gate. This can fire
@@ -1266,6 +1276,7 @@ export function useCardFlow() {
         pendingCountryConfirmation,
         setPendingCountryConfirmation,
         isIssuing,
+        cardClosed,
         geoBlocked,
         planRefusal,
         setPlanRefusal,

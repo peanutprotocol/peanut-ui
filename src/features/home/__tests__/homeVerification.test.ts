@@ -255,6 +255,10 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
         })
         expect(rows).toEqual([])
     })
+    test('a card closed for the document has no row: nothing was refused (TASK-26372)', () => {
+        const card = { state: 'refused' as const, reason: 'document_country_closed', offered: true }
+        expect(activityStatusRows({ report: report({ card }), identityVerified: true })).toEqual([])
+    })
     test("an open request for more information is a row, at the request's time (TASK-25645)", () => {
         const opened = '2026-12-01T09:00:00.000Z'
         const request = {

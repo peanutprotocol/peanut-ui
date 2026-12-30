@@ -511,6 +511,8 @@ export type ApplyForCardResponse =
           // Residence country is on Rain's prohibited-issuance list —
           // terminal. Render the geo-blocked screen; no retry, no support CTA.
           status: 'geo-blocked'
+          /** Set when the cause is not the residence: `document_country_closed`, the passport. */
+          reason?: string
           message: string
       }
     | {
@@ -1028,7 +1030,7 @@ export const rainApi = {
         } catch (e) {
             // A residence denial is an HTTP 403, so normalize its stable code into the success union.
             if (e instanceof ApiError && e.code === 'geo-blocked') {
-                return { status: e.code, message: e.message }
+                return { status: e.code, ...(e.reason ? { reason: e.reason } : {}), message: e.message }
             }
             if (e instanceof ApiError && e.code === 'verified-name-missing') {
                 return { status: 'requires-support', reason: 'verified-name-missing', message: e.message }

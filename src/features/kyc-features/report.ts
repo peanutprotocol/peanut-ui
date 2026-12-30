@@ -34,6 +34,9 @@ export const MANTECA_ACCOUNT_REJECTED_REASON = 'manteca_account_rejected'
  */
 export const LOCAL_SERVED_ELSEWHERE_REASON = 'local_served_elsewhere'
 
+/** The card is closed for the approved document. Nobody refused the person, and support cannot change it. */
+export const CARD_CLOSED_REASON = 'document_country_closed'
+
 /**
  * A local refusal that is the residence's answer, not a closed account: no account for this
  * residence (`local_residence_unsupported`), or another entry serves it.
@@ -257,6 +260,7 @@ function entryWord(entry: FeatureReportEntry | undefined): StatusWord | null {
         case 'action_required':
             return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
         case 'refused':
+            if (entry.reason === CARD_CLOSED_REASON) return 'not_available'
             return isBankPostalCodeStep(entry) ? 'action_needed' : 'not_approved'
         case 'ready':
             return 'not_set_up'

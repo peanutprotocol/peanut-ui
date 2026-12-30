@@ -22,6 +22,7 @@ import { initiateSelfHealResubmission } from '@/app/actions/sumsub'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { CardResidenceAddressScreen } from './components/CardResidenceAddressScreen'
 import { CardHoldScreen } from './components/CardHoldScreen'
+import { CardClosedScreen } from './components/CardClosedScreen'
 import { useCardFlow } from './useCardFlow'
 import { resolveCardViewState, type CardViewState } from './cardViewState'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
@@ -73,6 +74,7 @@ export const CardPage: FC = () => {
         pendingCountryConfirmation,
         setPendingCountryConfirmation,
         isIssuing,
+        cardClosed,
         geoBlocked,
         planRefusal,
         setPlanRefusal,
@@ -150,6 +152,7 @@ export const CardPage: FC = () => {
         ),
         isIssuing,
         pendingApplication,
+        cardClosed,
         geoBlocked,
         terminalKycError: kycFlow.isTerminalError && kycFlow.error ? kycFlow.error : null,
         hasPendingQuestions: !!pendingQuestions,
@@ -251,6 +254,14 @@ export const CardPage: FC = () => {
                 )
             case 'identity-rejected':
                 return <IdentityRejectedScreen onHome={() => router.replace('/home')} />
+            case 'card-closed':
+                return (
+                    <CardClosedScreen
+                        onBack={onBack}
+                        onUseAnotherId={() => void kycFlow.handleRestartIdentity()}
+                        error={kycFlow.error}
+                    />
+                )
             case 'residence-address':
                 return (
                     <CardResidenceAddressScreen

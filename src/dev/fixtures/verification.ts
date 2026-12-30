@@ -26,6 +26,10 @@ const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const DUPLICATE: Entry = { state: 'refused', reason: 'duplicate_account' }
 const BLOCKED: Entry = { state: 'refused', reason: 'verification_blocked' }
 const ID_COUNTRY: Entry = { state: 'refused', reason: 'document_country_unsupported' }
+const CARD_CLOSED: State = {
+    residence: 'DE',
+    card: { state: 'refused', reason: 'document_country_closed', offered: true },
+}
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -844,5 +848,27 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
             },
         },
         capture: { expectSelector: '[data-testid="document-request"]' },
+    },
+    'verification-card-document-country-closed': {
+        ...screen(
+            'The card is closed for the approved passport: one screen says so, no ID check pushed, and the region screen stays behind it (TASK-26372).',
+            CARD_CLOSED
+        ),
+        route: '/card',
+        responses: {
+            ...responses(CARD_CLOSED),
+            'GET /users/kyc/details': {
+                ...(responses(CARD_CLOSED)['GET /users/kyc/details'] as Record<string, unknown>),
+                document: { type: 'PASSPORT', country: 'CHN' },
+            },
+            // what the API answers for this passport: the card reads as closed here too
+            'GET /card': { isEligible: false, geoProhibited: true },
+            'GET /rain/cards': {
+                status: { hasApplication: false, railStatus: null, applicationStatus: null },
+                cards: [],
+                balance: null,
+            },
+        },
+        capture: { expectSelector: '[data-testid="card-closed"]' },
     },
 }

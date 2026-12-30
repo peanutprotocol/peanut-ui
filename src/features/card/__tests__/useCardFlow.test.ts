@@ -243,6 +243,29 @@ describe('useCardFlow', () => {
         }
     )
 
+    // TASK-26372: Back leaves the page, so there is nothing to dismiss and no region screen behind it
+    it('reads a card closed for the passport as its own state, not as a plan refusal', () => {
+        mockCardPlanReason = 'document_country_closed'
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.cardClosed).toBe(true)
+        expect(result.current.planRefusal).toBeNull()
+        expect(mockApplyForCard).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [{ status: 'geo-blocked', reason: 'document_country_closed', message: 'no' }, true, false],
+        [{ status: 'provider-not-in-plan', reason: 'document_country_closed', message: 'no' }, true, false],
+        [{ status: 'geo-blocked', message: 'no' }, false, true],
+    ])('the application answers %j: closed for the passport %s, region %s', async (answer, cardClosed, geoBlocked) => {
+        mockApplyForCard.mockResolvedValue(answer)
+        const { result } = renderHook(() => useCardFlow())
+        await act(async () => {
+            await result.current.handleApply()
+        })
+        expect(result.current).toMatchObject({ cardClosed, geoBlocked, planRefusal: null, applyError: null })
+    })
+
     // the API refuses a legacy applicant to a Smart Paperwork Verification user
     it('an application the API sends to /verify goes there, never to an error or the legacy check', async () => {
         const { ApiError } = jest.requireActual('@/services/api-error')

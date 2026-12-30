@@ -28,6 +28,7 @@ function baseInput(overrides: Partial<CardViewInput> = {}): CardViewInput {
         hasActivationOverlay: false,
         isIssuing: false,
         pendingApplication: null,
+        cardClosed: false,
         geoBlocked: false,
         terminalKycError: null,
         hasPendingQuestions: false,
@@ -57,6 +58,7 @@ const cardViewInputArb: fc.Arbitrary<CardViewInput> = fc.record({
     pendingApplication: fc.option(fc.constantFrom<'pending-identity' | 'pending'>('pending-identity', 'pending'), {
         nil: null,
     }),
+    cardClosed: fc.boolean(),
     geoBlocked: fc.boolean(),
     terminalKycError: fc.option(fc.constant('Support needed'), { nil: null }),
     hasPendingQuestions: fc.boolean(),
@@ -128,6 +130,29 @@ describe('resolveCardViewState (exhaustive priority & safety invariants)', () =>
         expect(
             resolveCardViewState(baseInput({ state: 'active', hasActiveCard: false, showIssuedCelebration: true }))
         ).toEqual({ kind: 'issued-celebration' })
+    })
+
+    // TASK-26372: for this passport the API also reports the card as closed here and can still list older steps
+    it.each<[string, Partial<CardViewInput>]>([
+        ['the region screen of GET /card', { state: 'geo-blocked' }],
+        ['the region answer of the application', { geoBlocked: true }],
+        ['a plan refusal', { planRefusal: 'document_country_unsupported' }],
+        ['a rejected state', { state: 'rejected' }],
+        ['the address step', { hasResidenceAddressStep: true }],
+        ['the activation overlay', { hasActivationOverlay: true }],
+        ['the card questions', { hasPendingQuestions: true }],
+        ['the $10 step', { fundingRequired: true }],
+    ])('shows the passport screen before %s', (_case, overrides) => {
+        expect(resolveCardViewState(baseInput({ cardClosed: true, ...overrides }))).toEqual({ kind: 'card-closed' })
+    })
+
+    it('the passport screen never covers a held card or an application Rain already has', () => {
+        expect(resolveCardViewState(baseInput({ cardClosed: true, state: 'active', hasActiveCard: true }))).toEqual({
+            kind: 'active',
+        })
+        expect(resolveCardViewState(baseInput({ cardClosed: true, state: 'pending', hasApplication: true }))).toEqual({
+            kind: 'pending',
+        })
     })
 
     it('keeps computed geo-blocked ahead of cached residence-address step', () => {
