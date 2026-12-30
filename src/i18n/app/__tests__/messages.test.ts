@@ -58,6 +58,8 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
         'visible title vs. its spoken form: es shows "¡Bienvenid@ a Peanut!", screen readers get "¡Te damos la bienvenida a Peanut!" (the @ is read as "arroba")',
     'Settings → Passwords → Search "Peanut"': 'iOS and Android name the settings app differently',
     Username: 'signup handles and recipient/profile labels need different regional wording',
+    'Any amount':
+        'pay what you like on a request (Cualquier monto) vs. no cap on who pays into an account (Sin límite), short enough for its row at 375 px',
     'Mexican peso bank transfers': 'sentence fragment vs. standalone label casing',
     'US dollar bank transfers': 'sentence fragment vs. standalone label casing',
     'Euro bank transfers': 'sentence fragment vs. standalone label casing',
