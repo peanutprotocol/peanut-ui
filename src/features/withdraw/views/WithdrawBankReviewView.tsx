@@ -403,7 +403,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Button>
             ) : (
                 <WithdrawAddMoneyActions
-                    short={!!balanceErrorMessage}
+                    // over the limit, more money does not help: the line above says what can go
+                    short={!!balanceErrorMessage && !limitAmount}
                     addMoney={addMoney}
                     balanceUsd={spendBalanceUsd}
                     bankGets={spendBalanceBankGets}
@@ -431,7 +432,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Callout>
             )}
             {/* a bank transfer on its way replaces the low-balance error with its note */}
-            {balanceErrorMessage && !addMoney.bankSent && <Callout priority="error">{balanceErrorMessage}</Callout>}
+            {balanceErrorMessage && !limitAmount && !addMoney.bankSent && (
+                <Callout priority="error">{balanceErrorMessage}</Callout>
+            )}
         </div>
     )
 }

@@ -1530,6 +1530,18 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         }
     })
 
+    test('the offer prices the cents that the field fills: $8.20, never $8.19', () => {
+        mockUseWallet.mockReturnValue({
+            spendableBalance: parseUnits('8.2', 6),
+            formattedSpendableBalance: '8.20',
+            hasSufficientSpendableBalance: () => false,
+        })
+        renderWithdraw({ step: 'amount' })
+        type('10')
+        expect(mockPricedSums).toContainEqual({ amountUsd: '8.20' })
+        expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $7.90')
+    })
+
     test('a balance that is not priced is not offered', () => {
         mockAchFeeUsd = null
         renderWithdraw({ step: 'amount' })

@@ -217,6 +217,19 @@ describe('a dollar account with a fee (TASK-26382)', () => {
     })
 })
 
+it('over the limit and short: says what can go, and asks for no money', () => {
+    mockFlow = flow({
+        amountToWithdraw: '120',
+        isSubmitReady: false,
+        limitsValidation: { isBlocking: true, isWarning: false, remainingLimit: 110, limitCurrency: 'USD' },
+    })
+    renderView()
+    expect(screen.getByText('You can withdraw up to $110.')).toBeInTheDocument()
+    expect(screen.queryByTestId('withdraw-bank-add-money')).toBeNull()
+    expect(screen.queryByText(en.errors.notEnoughBalanceAddFunds)).toBeNull()
+    expect(withdrawButton()).toBeDisabled()
+})
+
 it('Send → Bank names the secondary "Send $<balance>"', () => {
     mockFlow = flow({ fromSendFlow: true })
     renderView()

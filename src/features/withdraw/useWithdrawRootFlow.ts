@@ -11,6 +11,7 @@ import {
     bankPayoutMinimum,
     meetsBankPayoutMinimum,
     usdAmountInCents,
+    spendableBalanceOffer,
 } from './amount-validation'
 import { formatBankAmount } from '@/utils/currency'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
@@ -641,10 +642,11 @@ export function useWithdrawRootFlow() {
     // "Withdraw $<balance>" only when that amount can go: at or above the USD floor and the bank's own
     // payout minimum (Chip on ui#4340). The field fills it in the currency it shows, so a bank field
     // toggled to USD offers nothing.
-    const flooredBalanceUsd = Math.floor(maxDecimalAmount * 100) / 100
+    // the cents the field fills: a plain floor makes 8.19 of $8.20
+    const flooredBalanceUsd = spendableBalanceOffer(maxDecimalAmount, minUsdAmount) ?? 0
     const balanceOfferUsd =
         !isBankFieldInUsd &&
-        flooredBalanceUsd >= minUsdAmount &&
+        flooredBalanceUsd > 0 &&
         (!bankCurrency ||
             (!!bankRate.quote?.rate &&
                 meetsBankPayoutMinimum(flooredBalanceUsd * Number(bankRate.quote.rate), bankCurrency)))
