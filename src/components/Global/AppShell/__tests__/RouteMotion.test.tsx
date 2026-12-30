@@ -57,6 +57,7 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
 
 it.each([
     ['/home', '/history'],
+    ['/home', '/home/wrapped'],
     ['/history', '/profile/statements'],
     ['/home', '/profile/backup'],
     ['/home', '/settings/verification'],
@@ -87,7 +88,6 @@ it('distinguishes exchange rate subpages from tabs and public profiles', () => {
     expect(entrance(rates, compare)).toBe('forward')
     expect(entrance(compare, rates)).toBe('back')
     expect(entrance({ path: '/settings', step: null }, { path: '/profile/view', step: null })).toBeNull()
-    expect(entrance({ path: '/home', step: null }, { path: '/home/wrapped', step: null })).toBeNull()
 })
 
 it('lets only a change of step fade the flow', () => {

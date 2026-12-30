@@ -1,22 +1,12 @@
-/* The gift between Home and Wrapped. It lives outside React, because no component outlasts the change of page. */
-/* It covers the screen from the first frame, so no tap reaches the page that is about to go. */
-.flight {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    overflow: hidden;
-}
-.sky {
-    position: absolute;
-    inset: 0;
-    background: var(--color-background-marketing-sky);
-}
-.gift {
-    position: absolute;
-    top: 0;
-    left: 0;
-    max-width: none;
-    user-select: none;
-    /* the same correction the story gives this sticker, wrapped.module.css */
-    filter: brightness(1.12) saturate(1.1);
+/* The invitation owns the wrapper. Keep the link and its focus ring still. */
+@media (prefers-reduced-motion: no-preference) {
+    .link img {
+        transition:
+            transform var(--app-duration) var(--app-ease),
+            opacity var(--app-duration) var(--app-ease);
+    }
+    .link:active img {
+        transform: scale(var(--app-mark));
+        opacity: 0.86;
+    }
 }

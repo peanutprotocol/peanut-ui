@@ -8,7 +8,7 @@ import { avatarSrc, letterAvatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { claimWrappedBadge } from '@/services/wrapped-badge'
 import { updateUserPreferences } from '@/utils/general.utils'
-import { jumpBackHome } from './giftJump'
+import { useGiftNavigation } from './giftJump'
 import { badgeCode, badgeTitle } from './story'
 import { useWrappedFacts } from './useWrappedFacts'
 import { Decal } from './Artwork'
@@ -20,7 +20,7 @@ export function Wrapped() {
     const { user, fetchUser } = useAuth()
     const { facts, error, tooLong, retry, ineligible } = useWrappedFacts()
     const back = useSafeBack('/home')
-    const exit = useCallback(() => void jumpBackHome(back), [back])
+    const exit = useGiftNavigation(back)
     const userId = user?.user.userId
     const opened = useCallback(() => updateUserPreferences(userId, { wrappedOpened: true }), [userId])
     const code = facts && badgeCode(facts)

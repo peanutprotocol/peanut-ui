@@ -2,44 +2,47 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
-import { jumpIntoWrapped, waitForGift } from './giftJump'
 import { useHomeCovered } from './useHomeCovered'
 
-/** Home settles this long before the gift jumps, so the member sees where it comes from. */
-const SETTLE = 250
-
 /**
- * `/home?wrapped=open`, the email and notification link: Home opens Wrapped by itself, through the gift beside Activity.
- * It points at Home and not at `/home/wrapped`, because an installed app that lacks a page reloads its link in a loop.
+ * Email and notification links point to `/home?wrapped=open`. An installed app without the Wrapped page
+ * would reload a direct link in a loop.
  */
 export function useWrappedArrival(ready: boolean) {
-    const { push, prefetch } = useRouter()
+    const { push } = useRouter()
     const covered = useHomeCovered()
     const [arrival, setArrival] = useQueryState('wrapped', parseAsStringLiteral(['open']))
-    // from here on Home may not open a prompt: it would land on top of Wrapped
     const [leaving, setLeaving] = useState(false)
     useOverlayVisibility(leaving)
+
     useEffect(() => {
-        // a prompt that is chosen by now comes first; a later one waits for the next visit to Home
         if (!ready || !arrival || covered) return
-        let left = false
-        prefetch('/home/wrapped')
-        void (async () => {
-            await waitForGift(2500, 'home')
-            await new Promise((done) => setTimeout(done, SETTLE))
-            if (left) return
-            setLeaving(true)
-            // cleared first, so Back from Wrapped lands on a plain Home
-            await setArrival(null)
-            const open = () => push('/home/wrapped')
-            // only now: Activity draws a new gift when its history loads
-            const gift = await waitForGift(0, 'home')
-            if (!gift) return open()
-            const stayed = await jumpIntoWrapped(gift, open)
-            if (stayed) setLeaving(false)
-        })()
+        // Let the prompt manager publish its first decision in the same commit.
+        let current = true
+        queueMicrotask(() => {
+            if (current) setLeaving(true)
+        })
         return () => {
-            left = true
+            current = false
         }
-    }, [ready, arrival, covered, setArrival, push, prefetch])
+    }, [ready, arrival, covered])
+
+    // Our own hold covers Home and clearing the URL changes arrival. Neither cancels this navigation.
+    useEffect(() => {
+        if (!leaving) return
+        let current = true
+        const cancel = () => {
+            current = false
+            setLeaving(false)
+        }
+        window.addEventListener('popstate', cancel)
+        // Back should land on Home with the original campaign tags, without opening Wrapped again.
+        void setArrival(null).then(() => {
+            if (current) push('/home/wrapped')
+        })
+        return () => {
+            current = false
+            window.removeEventListener('popstate', cancel)
+        }
+    }, [leaving, push, setArrival])
 }

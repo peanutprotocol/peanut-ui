@@ -64,6 +64,7 @@ function opensMenu(from: string, to: string) {
             '/profile',
             '/rewards',
             '/history',
+            '/home/wrapped',
             '/profile/backup',
             '/profile/accounts/additional',
             '/settings/verification',
