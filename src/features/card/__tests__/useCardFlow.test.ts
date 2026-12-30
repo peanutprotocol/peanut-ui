@@ -149,8 +149,12 @@ jest.mock('@/hooks/useSumsubReloadResume', () => ({
 }))
 const mockStartAction = jest.fn()
 const mockBlockIfFinal = jest.fn(() => false)
+let mockKycOptions: { onKycSuccess?: () => void } = {}
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }),
+    useMultiPhaseKycFlow: (options: { onKycSuccess?: () => void }) => {
+        mockKycOptions = options
+        return { handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }
+    },
 }))
 
 const mockApplyForCard = rainApi.applyForCard as jest.Mock
@@ -264,6 +268,17 @@ describe('useCardFlow', () => {
             await result.current.handleApply()
         })
         expect(result.current).toMatchObject({ cardClosed, geoBlocked, planRefusal: null, applyError: null })
+    })
+
+    it('an ID check that passes on the page ends the closed screen of the application answer', async () => {
+        mockApplyForCard.mockResolvedValue({ status: 'geo-blocked', reason: 'document_country_closed', message: 'no' })
+        const { result } = renderHook(() => useCardFlow())
+        await act(async () => {
+            await result.current.handleApply()
+        })
+        expect(result.current.cardClosed).toBe(true)
+        act(() => mockKycOptions.onKycSuccess?.())
+        expect(result.current.cardClosed).toBe(false)
     })
 
     // the API refuses a legacy applicant to a Smart Paperwork Verification user

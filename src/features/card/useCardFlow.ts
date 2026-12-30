@@ -304,6 +304,7 @@ export function useCardFlow() {
         },
         onKycSuccess: () => {
             setPlanRefusal(null)
+            setAppliedClosed(false)
             invalidateOverview()
         },
         // The card's own Sumsub resumes from `kyc`; replaying it here started a legacy identity check.
