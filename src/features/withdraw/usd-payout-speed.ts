@@ -62,8 +62,9 @@ function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undef
 
 /**
  * The least a rail can send. A percentage fee grows with the amount, so the fee
- * quoted for a smaller amount is too low for the minimum: price each cent up
- * from there until the bank gets the provider's minimum.
+ * quoted for a smaller amount is too low for the minimum: add what is short
+ * until the bank gets the provider's minimum. The fee never falls as the amount
+ * grows, so this never passes the least amount.
  */
 function minimumCents(
     feeUsd: string,
@@ -77,7 +78,11 @@ function minimumCents(
     const start = railCents + cents(minimumAfterFeeUsd)
     let amount = Math.max(start, fromCents)
     // the bound only stops a broken schedule: a real one settles within a few steps
-    while (amount - payoutFeeCents(amount, schedule) < start && amount < start + fromCents + 100_000) amount++
+    for (let step = 0; step < 100; step++) {
+        const shortCents = start - (amount - payoutFeeCents(amount, schedule))
+        if (shortCents <= 0) break
+        amount += shortCents
+    }
     return amount
 }
 
@@ -157,6 +162,27 @@ export function usdPayoutSpeedOptions({
 export function effectiveUsdPayoutSpeed(options: UsdPayoutSpeedOption[], asked: UsdPayoutSpeed): UsdPayoutSpeed {
     const option = options.find((candidate) => candidate.speed === asked)
     return option && !option.block ? asked : DEFAULT_USD_PAYOUT_SPEED
+}
+
+/**
+ * The amount to withdraw so that the bank gets `receivedUsd` by this speed, from the fee table read
+ * for `amountUsd`; null when the table does not list the speed. Only what to ask the API for: the
+ * review shows and sends the API's own quote for it.
+ */
+export function usdAmountToReceive({
+    fees,
+    speed,
+    amountUsd,
+    receivedUsd,
+}: {
+    fees: UsdRailFees | null | undefined
+    speed: UsdPayoutSpeed
+    amountUsd: number
+    receivedUsd: number
+}): string | null {
+    const listed = fees?.rails.find(({ rail }) => rail === speed)
+    if (!listed || !(receivedUsd > 0)) return null
+    return String(minimumCents(listed.feeUsd, amountUsd, receivedUsd, fees?.schedule) / 100)
 }
 
 /** What reaches the bank: the amount sent less the fee, in cents. */

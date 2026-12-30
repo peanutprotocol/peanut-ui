@@ -1,12 +1,17 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '@/app/actions/offramp'
 import { parseUsdAmount } from './amount-validation'
-import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdPayoutSpeedOption } from './usd-payout-speed'
+import {
+    usdAmountToReceive,
+    usdPayoutSpeedOptions,
+    type UsdPayoutSpeed,
+    type UsdPayoutSpeedOption,
+} from './usd-payout-speed'
 
 const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 
@@ -44,6 +49,8 @@ export function useUsdPayoutSpeeds({
     applyFreshFee: (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => void
     /** Set while the payout fee is on and part of each month is free of it. */
     monthlyAllowance: UsdMonthlyAllowance | null
+    /** The amount to withdraw so that the bank gets this sum by this speed; null when the table does not list it. */
+    amountToReceive: (speed: UsdPayoutSpeed, receivedUsd: number) => string | null
     /** Read the fees again now, for the review still on screen. */
     refreshFees: () => void
 } {
@@ -55,9 +62,11 @@ export function useUsdPayoutSpeeds({
         queryFn: async () => {
             const { data, error } = await getUsdPayoutRailFees(amount ?? undefined)
             if (!data) throw new Error(error ?? 'No payout fees')
-            return data
+            return { ...data, pricedUsd: amountUsd }
         },
         enabled,
+        // a new amount keeps the choice on screen while its fees load; `isReady` waits for them
+        placeholderData: keepPreviousData,
         // a fee that changes meanwhile is caught by the backend (409)
         staleTime: 5 * 60 * 1000,
         // each withdrawal uses up part of the free month, so no fee outlives its review
@@ -76,16 +85,18 @@ export function useUsdPayoutSpeeds({
         retry: 1,
     })
 
+    // the amount the table on hand is for: the one before, while a new one loads
+    const pricedUsd = fees.data?.pricedUsd ?? amountUsd
     const options = useMemo(
         () =>
             enabled
                 ? usdPayoutSpeedOptions({
                       fees: fees.data,
-                      amountUsd,
+                      amountUsd: pricedUsd,
                       supportedRails: accountRails.data?.supported,
                   })
                 : [],
-        [enabled, fees.data, amountUsd, accountRails.data]
+        [enabled, fees.data, pricedUsd, accountRails.data]
     )
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
@@ -101,6 +112,11 @@ export function useUsdPayoutSpeeds({
             void queryClient.invalidateQueries({ queryKey })
         },
         [queryClient, amount]
+    )
+    const amountToReceive = useCallback(
+        (speed: UsdPayoutSpeed, receivedUsd: number) =>
+            usdAmountToReceive({ fees: fees.data, speed, amountUsd: pricedUsd, receivedUsd }),
+        [fees.data, pricedUsd]
     )
     const refreshFees = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: [USD_PAYOUT_RAIL_FEES_QUERY] }),
@@ -118,8 +134,9 @@ export function useUsdPayoutSpeeds({
     return {
         applyFreshFee,
         refreshFees,
+        amountToReceive,
         monthlyAllowance,
         options,
-        isReady: !enabled || (!fees.isLoading && !accountRails.isLoading),
+        isReady: !enabled || (!fees.isLoading && !fees.isPlaceholderData && !accountRails.isLoading),
     }
 }

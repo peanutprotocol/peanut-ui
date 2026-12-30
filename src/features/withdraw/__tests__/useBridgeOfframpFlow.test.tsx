@@ -126,6 +126,7 @@ const mockRefreshFees = jest.fn()
 jest.mock('../useUsdPayoutSpeeds', () => ({
     useUsdPayoutSpeeds: ({ enabled }: { enabled: boolean }) => ({
         options: enabled ? mockSpeedOptions : [],
+        amountToReceive: () => null,
         isReady: !enabled || mockSpeedsReady,
         applyFreshFee: mockApplyFreshFee,
         refreshFees: mockRefreshFees,

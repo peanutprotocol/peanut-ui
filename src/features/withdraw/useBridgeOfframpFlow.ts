@@ -55,7 +55,7 @@ import { AccountType, type Account } from '@/interfaces/interfaces'
 import { parseAsString, parseAsStringEnum, useQueryState } from 'nuqs'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useWithdrawFlow } from './WithdrawFlowContext'
-import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
+import { useWithdrawAmount, useWithdrawDestinationAmount, useWithdrawReceiveAmount } from './useWithdrawAmount'
 import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from './useSavedAccountParam'
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
@@ -148,6 +148,7 @@ export function useBridgeOfframpFlow() {
         speed: UsdPayoutSpeed | null
     } | null>(null)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
+    const [receiveParam, setReceiveParam] = useWithdrawReceiveAmount()
     const [destinationAmountParam, setDestinationAmountParam] = useWithdrawDestinationAmount()
     // the URL is editable: "90." or ".5" is read the way the quote API accepts
     // it, and anything else counts as no amount
@@ -213,6 +214,7 @@ export function useBridgeOfframpFlow() {
         applyFreshFee,
         monthlyAllowance,
         refreshFees,
+        amountToReceive,
     } = useUsdPayoutSpeeds({
         enabled: isUsdPayout,
         customerId: user?.user.bridgeCustomerId,
@@ -253,6 +255,11 @@ export function useBridgeOfframpFlow() {
     const speed = isUsdPayout ? effectiveUsdPayoutSpeed(speedOptions, keptSpeed ?? askedSpeed) : null
     const speedOption = speedOptions.find((option) => option.speed === speed)
     const speedFeeUsd = speedOption?.feeUsd ?? null
+    // The sum the bank must get, once the user asked for exactly what they typed (TASK-26216)
+    const receiveUsd = isUsdPayout && usdAmountInCents(receiveParam) ? receiveParam : null
+    const isAmountRaised = receiveUsd !== null && Number(receiveUsd) !== Number(urlAmount)
+    // After a failed fee read, a sum raised for a wire would go out by ACH at a fee nobody stated
+    const isRaiseUnpriced = isAmountRaised && speedOption?.bankReceivesUsd === undefined
     // the rail the transfer is created on: the chosen speed for USD, else the account's own
     const payoutRail = speed ?? accountRail?.paymentRail
 
@@ -570,7 +577,7 @@ export function useBridgeOfframpFlow() {
         // the submit is disabled while the reference breaks the rail's limits
         if (referenceProblem) return
         // and while the USD speeds are still loading
-        if (!isSpeedReady) return
+        if (!isSpeedReady || isRaiseUnpriced) return
         // The user confirmed the review from before the terms step: a fee read since then needs a new tap.
         const tapped = afterTos ? tapBeforeTos.current : null
         if (tapped && (tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))) {
@@ -867,6 +874,38 @@ export function useBridgeOfframpFlow() {
         )
     }, [amountToWithdraw, balance, hasPendingTransactions, isLoading, tErrors])
 
+    // One tap for "the bank gets exactly what I typed", and one back. Not while a create is unanswered or
+    // a deposit may land: the amount is part of what was sent.
+    const wantedUsd = receiveUsd ?? usdAmount
+    const changeAmount = (total: string, receive: string | null) => {
+        setSubmitted(null)
+        setRefusedAmount(null)
+        setIsFeeChange(false)
+        setError({ showError: false, errorMessage: '' })
+        if (speed) void setAskedSpeed(speed)
+        void setUrlAmount(total)
+        void setReceiveParam(receive)
+    }
+    const exactAmount = (() => {
+        if (!speed || unansweredCreate || pendingSend.isPending || showBridgeTos || isBankAccountNotUsable) return null
+        const quotedUsd = speedOption?.bankReceivesUsd
+        // while a new amount loads, the quote on hand is for the one before
+        const isShort = !isSpeedReady ? !isAmountRaised : Number(quotedUsd) !== Number(wantedUsd)
+        const total =
+            quotedUsd !== undefined && Number(speedFeeUsd) > 0 && isShort
+                ? amountToReceive(speed, Number(wantedUsd))
+                : null
+        if (total && Number(total) !== Number(urlAmount))
+            return {
+                usd: wantedUsd,
+                isUndo: false,
+                onTap: () => {
+                    if (isSpeedReady) changeAmount(total, wantedUsd)
+                },
+            }
+        return isAmountRaised ? { usd: wantedUsd, isUndo: true, onTap: () => changeAmount(wantedUsd, null) } : null
+    })()
+
     return {
         step,
         stepper,
@@ -882,6 +921,7 @@ export function useBridgeOfframpFlow() {
             isMinReady &&
             (!isPayoutQuoted || isQuoteCurrent) &&
             isSpeedReady &&
+            !isRaiseUnpriced &&
             !pendingSend.isPending,
         // the amount the completed offramp moved — success screens render this,
         // never the still-editable ?amount= (Chip round 8)
@@ -893,6 +933,7 @@ export function useBridgeOfframpFlow() {
         // "Withdraw $<balance>" on a short balance (TASK-25467): a USD amount in place of the one asked
         setAmountUsd: (usd: string) => {
             void setUrlAmount(usd)
+            void setReceiveParam(null)
             void setDestinationAmountParam(null)
         },
         payout,
@@ -934,7 +975,11 @@ export function useBridgeOfframpFlow() {
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
                       setSubmitted(null)
                       void setAskedSpeed(next)
+                      // the bank keeps getting the sum asked for, so the total follows the speed
+                      const total = receiveUsd && amountToReceive(next, Number(receiveUsd))
+                      if (total) void setUrlAmount(total)
                   },
+                  exact: exactAmount,
                   feeUsd: speedFeeUsd,
                   isFeeLoading: !isSpeedReady,
                   hasPayoutFee: !!speedOption?.hasPayoutFee,

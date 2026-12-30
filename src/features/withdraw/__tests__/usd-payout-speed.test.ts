@@ -2,7 +2,9 @@ import {
     DEFAULT_USD_PAYOUT_SPEED,
     effectiveUsdPayoutSpeed,
     usdAmountReceived,
+    usdAmountToReceive,
     usdPayoutSpeedOptions,
+    type UsdRailFees,
 } from '../usd-payout-speed'
 
 const FEES = {
@@ -202,5 +204,60 @@ describe('usdAmountReceived', () => {
 
     it('never goes below zero', () => {
         expect(usdAmountReceived(10, '20.00')).toBe('0.00')
+    })
+})
+
+describe('usdAmountToReceive', () => {
+    const BPS = 30
+    // the API's rounding: the percentage to the nearest cent, half a cent up
+    const feeCents = (amountCents: number, railCents: number) => railCents + Math.round((amountCents * BPS) / 10_000)
+    const tableFor = (amountCents: number): UsdRailFees => ({
+        minimumAfterFeeUsd: '1.00',
+        rails: [
+            { rail: 'ach', feeUsd: (feeCents(amountCents, 0) / 100).toFixed(2) },
+            { rail: 'ach_same_day', feeUsd: (feeCents(amountCents, 500) / 100).toFixed(2) },
+            { rail: 'wire', feeUsd: (feeCents(amountCents, 2000) / 100).toFixed(2) },
+        ],
+        schedule: { active: true, bps: BPS, flatUsd: '0.00', freeRemainingUsd: '0.00' },
+    })
+
+    it.each([
+        ['ach', '100.3'],
+        ['ach_same_day', '105.32'],
+        ['wire', '120.36'],
+    ] as const)('%s: $100 at the bank takes $%s', (speed, total) => {
+        expect(usdAmountToReceive({ fees: tableFor(10_000), speed, amountUsd: 100, receivedUsd: 100 })).toBe(total)
+    })
+
+    it.each([
+        ['ach', 0],
+        ['ach_same_day', 500],
+        ['wire', 2000],
+    ] as const)('%s: reaches every sum to the cent, with the least total', (speed, railCents) => {
+        const targets = Array.from({ length: 6000 }, (_, i) => 100 + i * 7).concat([9_999_999, 40_000_001])
+        const wrong = targets.filter((target) => {
+            const amountUsd = target / 100
+            const total = usdAmountToReceive({ fees: tableFor(target), speed, amountUsd, receivedUsd: amountUsd })
+            const totalCents = Math.round(Number(total) * 100)
+            const receivedFor = (cents: number) => cents - feeCents(cents, railCents)
+            return receivedFor(totalCents) !== target || receivedFor(totalCents - 1) >= target
+        })
+        expect(wrong).toEqual([])
+    })
+
+    it('counts the free part of the month and a fixed part', () => {
+        const fees: UsdRailFees = {
+            minimumAfterFeeUsd: '1.00',
+            rails: [{ rail: 'ach', feeUsd: '1.30' }],
+            schedule: { active: true, bps: 50, flatUsd: '1.00', freeRemainingUsd: '40.00' },
+        }
+        const total = Number(usdAmountToReceive({ fees, speed: 'ach', amountUsd: 100, receivedUsd: 100 }))
+        expect(Math.round(total * 100) - 100 - Math.round((total * 100 - 4000) * 0.005)).toBe(10_000)
+        // inside the free part nothing is charged
+        expect(usdAmountToReceive({ fees, speed: 'ach', amountUsd: 100, receivedUsd: 30 })).toBe('30')
+    })
+
+    it('has no answer for a speed the table does not list', () => {
+        expect(usdAmountToReceive({ fees: null, speed: 'ach', amountUsd: 100, receivedUsd: 100 })).toBeNull()
     })
 })

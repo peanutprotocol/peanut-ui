@@ -7,6 +7,7 @@ import { AttentionSlot } from '@/features/attention/AttentionSlot'
 import { ALL_COUNTRIES_ALPHA3_TO_ALPHA2 } from '@/components/AddMoney/consts'
 import Card from '@/components/Global/Card'
 import PeanutActionDetailsCard from '@/components/Global/PeanutActionDetailsCard'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { DataRowGroup } from '@/components/0_Bruddle/DataRowGroup'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
@@ -92,6 +93,8 @@ interface WithdrawBankReviewViewProps {
         /** the fee the updated terms introduce is charged, not the wire's own fee alone */
         hasPayoutFee: boolean
         monthlyAllowance: UsdMonthlyAllowance | null
+        /** One tap that makes the bank get exactly `usd`, or takes that back; null when there is nothing to offer. */
+        exact?: { usd: string; isUndo: boolean; onTap: () => void } | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
     addMoney: ReturnType<typeof useAddMoneyAction>
@@ -304,6 +307,20 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                         </div>
                     ) : (
                         <DataRow label={t('bank.fee')} value="$0" />
+                    )}
+                    {usdSpeed?.exact && (
+                        // the line stays while the withdrawal is sent, so the button does not move under the tap
+                        <div className="-mt-2 flex h-7 justify-end pb-3">
+                            {!isLoading && (
+                                <LinkButton onClick={usdSpeed.exact.onTap} data-testid="withdraw-exact-amount">
+                                    {usdSpeed.exact.isUndo
+                                        ? t('bank.exactUndo')
+                                        : t('bank.exactAmount', {
+                                              amount: formatBankAmount(Number(usdSpeed.exact.usd), 'USD'),
+                                          })}
+                                </LinkButton>
+                            )}
+                        </div>
                     )}
                     <ProviderRow providerId={providerId}>
                         {senderNoteKey && (

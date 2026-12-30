@@ -2855,6 +2855,8 @@
             "speedAccountCannotTake": "此账户无法接收电汇",
             "arrives": "到账时间",
             "bankReceives": "银行到账",
+            "exactAmount": "改为到账 {amount}",
+            "exactUndo": "撤销",
             "reference": "附言（选填）",
             "referenceTooShort": "至少使用 {min} 个字符，或留空。",
             "referenceTooLong": "最多使用 {max} 个字符。",

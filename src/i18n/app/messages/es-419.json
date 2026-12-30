@@ -2855,6 +2855,8 @@
             "speedAccountCannotTake": "Esta cuenta no puede recibir wire",
             "arrives": "Llega",
             "bankReceives": "El banco recibe",
+            "exactAmount": "Que reciba {amount}",
+            "exactUndo": "Deshacer",
             "reference": "Referencia (opcional)",
             "referenceTooShort": "Mínimo {min} caracteres, o déjala vacía.",
             "referenceTooLong": "Máximo {max} caracteres.",

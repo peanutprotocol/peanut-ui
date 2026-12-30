@@ -20,3 +20,11 @@ export function useWithdrawAmount() {
 export function useWithdrawDestinationAmount() {
     return useQueryState('destinationAmount', parseAsString.withDefault(''))
 }
+
+/**
+ * The sum the bank must get (`?receive=100`, TASK-26216), after the user asked for exactly the amount
+ * they typed. `amount` is then what leaves the balance: that sum and the fee.
+ */
+export function useWithdrawReceiveAmount() {
+    return useQueryState('receive', parseAsString.withDefault(''))
+}
