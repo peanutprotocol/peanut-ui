@@ -58,7 +58,8 @@ export function BalanceAmount({
         const { balance, roll } = currentMotion()
         const options = timing('slow', 'settle')
         const debit = roll && units !== undefined && previous.units !== undefined && units < previous.units
-        const distance = debit ? -balance : balance
+        const up = 'translateY(-' + balance + ')'
+        const down = 'translateY(' + balance + ')'
         const suffix = roll ? movingSuffix(old, previous.text, value) : undefined
         if (suffix) {
             old.style.opacity = '1'
@@ -68,13 +69,10 @@ export function BalanceAmount({
         }
         moving.current = true
         const exit = (suffix?.from ?? old).animate(
-            { opacity: [1, 0], transform: ['none', 'translateY(' + -distance + 'px)'] },
-            options
+            { opacity: [1, 0], transform: ['none', debit ? down : up] },
+            { ...options, fill: 'forwards' }
         )
-        const enter = (suffix?.to ?? next).animate(
-            { opacity: [0, 1], transform: ['translateY(' + distance + 'px)', 'none'] },
-            options
-        )
+        const enter = (suffix?.to ?? next).animate({ opacity: [0, 1], transform: [debit ? up : down, 'none'] }, options)
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
         const clear = () => {
             old.textContent = ''

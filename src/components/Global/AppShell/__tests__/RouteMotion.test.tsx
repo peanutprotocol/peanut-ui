@@ -122,7 +122,7 @@ it('keeps Glide navigation for Pulse and persists only the chosen style in the t
         const { menu, duration, ease, mark } = motionStyles.glide
         expect(motionStyles.pulse).toMatchObject({ menu, duration, ease, mark })
         expect(motionStyles.pulse.row).toBeLessThan(0)
-        expect(motionStyles.pulse.balance).toBeGreaterThan(motionStyles.glide.balance)
+        expect(motionStyles.pulse.balance).toBe('100%')
     } finally {
         selectMotion('glide')
     }

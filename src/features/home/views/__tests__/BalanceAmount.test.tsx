@@ -59,9 +59,9 @@ describe('Home balance', () => {
     })
 
     it.each([
-        ['186.75', '168.25', 18675n, 16825n, -24],
-        ['168,25', '168,30', 16825n, 16830n, 24],
-        ['999.99', '1,000.00', 99999n, 100000n, 24],
+        ['186.75', '168.25', 18675n, 16825n, '-100%'],
+        ['168,25', '168,30', 16825n, 16830n, '100%'],
+        ['999.99', '1,000.00', 99999n, 100000n, '100%'],
     ] as const)(
         'rolls %s to %s in the direction of the real change in Pulse',
         (from, to, oldUnits, newUnits, direction) => {
@@ -79,7 +79,7 @@ describe('Home balance', () => {
                 expect(live).toHaveTextContent(to)
                 expect(animate).toHaveBeenCalledTimes(2)
                 expect(animate).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ transform: ['translateY(' + direction + 'px)', 'none'] }),
+                    expect.objectContaining({ transform: ['translateY(' + direction + ')', 'none'] }),
                     expect.anything()
                 )
                 if (from[0] === to[0]) {

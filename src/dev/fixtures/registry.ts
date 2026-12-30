@@ -3991,6 +3991,8 @@ const QUIET_HOME_RESPONSES = {
     },
 }
 
+export const LIVE_ACTIVITY = { deposit: DEPOSIT_COMPLETED_ENTRY, charge: CARD_SPEND_ENTRY }
+
 export const MOTION_EVENTS = {
     'motion-deposit': {
         balance: '211.07',
@@ -4154,6 +4156,12 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/qr-pay?type=PIX&qrCode=0002010014br.gov.bcb.pix53039865802BR-DEMO',
         about: 'Press Pay on a simulated Pix payment. Cancel the repeat-payment question.',
         views: undefined,
+    },
+    'motion-live': {
+        route: '/home',
+        about: 'Add a simulated deposit or a coffee shop charge to Home, as often as you like.',
+        balance: '186.75',
+        responses: QUIET_HOME_RESPONSES,
     },
     'motion-tour': {
         route: '/home',

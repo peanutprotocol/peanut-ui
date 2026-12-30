@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { MotionLiveControls } from './MotionLiveControls'
 import { MotionPicker } from '@/components/Global/AppShell/MotionPicker'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
@@ -35,11 +36,16 @@ export function FixtureBanner() {
             <div
                 data-fixture-banner=""
                 data-testid="fixture-banner"
-                className="mx-auto flex items-center gap-2 rounded-full bg-background-badge-attention px-2"
+                className={
+                    name === 'motion-live'
+                        ? 'mx-auto flex flex-wrap items-center justify-center gap-x-2 rounded-sm bg-background-badge-attention px-2 pt-1'
+                        : 'mx-auto flex items-center gap-2 rounded-full bg-background-badge-attention px-2'
+                }
             >
                 <span className="text-label-l">Simulated</span>
                 <MotionPicker />
                 <LinkButton onClick={exit}>Exit demo</LinkButton>
+                {name === 'motion-live' && <MotionLiveControls />}
             </div>
         )
     }

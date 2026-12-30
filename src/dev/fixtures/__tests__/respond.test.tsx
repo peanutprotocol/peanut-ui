@@ -6,7 +6,7 @@ import { useBankRows } from '@/hooks/useBankRows'
 import { clearFixture } from '@/dev/fixtures/active'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { featureReport } from '@/dev/fixtures/featureReport'
-import { fixtureRespond, settleMotion } from '@/dev/fixtures/respond'
+import { addLiveActivity, fixtureRespond, settleMotion } from '@/dev/fixtures/respond'
 import { getDemoBalanceUnits } from '@/utils/demo-balance'
 import type { Fixture } from '@/dev/fixtures/types'
 import type { IdentityVerification, UserCapabilities } from '@/types/capabilities'
@@ -420,6 +420,31 @@ describe('motion fixtures', () => {
         expect(FIXTURES['motion-confirm'].route).toMatch(/-DEMO$/)
         const locked = await fixtureRespond('/manteca/qr-payment/init', { method: 'POST' })
         expect((await locked.json()).unsettledPayeePayment).toMatchObject({ currency: 'BRL', amount: '21.00' })
+    })
+
+    it('keeps interactive deposits and card charges in this demo, with distinct rows and receipts', async () => {
+        activateFixture('motion-tour')
+        expect(addLiveActivity('deposit')).toBe(false)
+        activateFixture('motion-live')
+        const history = async () => (await (await fixtureRespond('/users/history?limit=5')).json()).entries
+        await history()
+        expect(getDemoBalanceUnits()).toBe(186750000n)
+        expect(addLiveActivity('deposit')).toBe(true)
+        const [credit] = await history()
+        expect(getDemoBalanceUnits()).toBe(211070000n)
+        expect(credit).toMatchObject({ status: 'PAYMENT_PROCESSED', amount: '24.32' })
+        expect(addLiveActivity('charge')).toBe(true)
+        expect(addLiveActivity('charge')).toBe(true)
+        const [second, first, deposit] = await history()
+        expect(getDemoBalanceUnits()).toBe(202070000n)
+        expect(deposit).toEqual(credit)
+        expect(first.uuid).not.toEqual(second.uuid)
+        expect(first.extraData.merchantName).toBe('Corner Coffee')
+        expect(await (await fixtureRespond('/history/' + second.uuid)).json()).toEqual(second)
+        activateFixture('motion-tour')
+        mockDemoRespond.mockResolvedValue(new TestResponse({ entries: [], hasMore: false }))
+        expect(await history()).toEqual([])
+        expect(getDemoBalanceUnits()).toBe(186750000n)
     })
 
     it.each([

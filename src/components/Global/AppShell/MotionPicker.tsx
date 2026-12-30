@@ -20,7 +20,7 @@ export function MotionPicker() {
         >
             {names.map((name) => (
                 <option value={name} key={name}>
-                    {name}
+                    {name[0].toUpperCase() + name.slice(1)}
                 </option>
             ))}
         </select>

@@ -2621,10 +2621,12 @@ html[data-crisp-launcher='hidden'] .crisp-client {
     }
     [data-motion='pulse'] .app-arrival {
         position: relative;
+        isolation: isolate;
         animation-duration: var(--transition-duration-slow);
     }
     [data-motion='pulse'] .app-arrival::after {
         content: '';
+        z-index: -1;
         position: absolute;
         inset: 0;
         border-radius: inherit;
