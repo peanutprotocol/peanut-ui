@@ -94,6 +94,7 @@ export function HomePage() {
                         activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
+                        settledBalance={isBalanceSettled && !isSpendableBalanceStale ? totalBalance : undefined}
                         hideEmptyState={!isOnboardingComplete}
                     />
                 </div>

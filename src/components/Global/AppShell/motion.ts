@@ -1,7 +1,10 @@
 import { createContext } from 'react'
 
 // Keep only what Home actually showed, scoped to the signed-in layout. A reload starts empty.
-export type HomeMemory = { balance?: { text: string; units: bigint | undefined }; activity?: Set<string> }
+export type HomeMemory = {
+    balance?: { text: string; units: bigint | undefined }
+    activity?: Map<string, 'pending' | 'settled'>
+}
 export const HomeMotion = createContext<HomeMemory | null>(null)
 
 const glide = { menu: 12, duration: 'fast', ease: 'settle', balance: '6px', row: 4, mark: 0.96, roll: false } as const

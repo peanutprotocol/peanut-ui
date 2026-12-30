@@ -13,12 +13,14 @@ import { HomeMotion } from '@/components/Global/AppShell/motion'
 import HomeHistory from '../HomeHistory'
 
 let mockHistory: {
+    refetch?: typeof mockRefetch
     dataUpdatedAt?: number
     data: { entries: HistoryEntry[] }
     isLoading: false
     isError: boolean
     error: Error | null
 }
+const mockRefetch = jest.fn()
 let mockRows: ActivityStatusRow[] = []
 let mockLiveEntries: HistoryEntry[] = []
 let mockOnHistoryEntry: (entry: HistoryEntry) => void
@@ -134,19 +136,69 @@ function activityFeed(client = new QueryClient()) {
             error = null,
             onHome = true,
             read,
-        }: { read?: number; rows?: ActivityStatusRow[]; error?: Error | null; onHome?: boolean } = {}
+            balance,
+        }: { balance?: bigint; read?: number; rows?: ActivityStatusRow[]; error?: Error | null; onHome?: boolean } = {}
     ) {
-        mockHistory = { dataUpdatedAt: read, data: { entries }, isLoading: false, isError: !!error, error }
+        mockHistory = {
+            refetch: mockRefetch,
+            dataUpdatedAt: read,
+            data: { entries },
+            isLoading: false,
+            isError: !!error,
+            error,
+        }
         mockRows = rows
         return (
             <QueryClientProvider client={client}>
                 <HomeMotion.Provider value={memory}>
-                    <HomeHistory username="me" onHome={onHome} />
+                    <HomeHistory username="me" onHome={onHome} settledBalance={balance} />
                 </HomeMotion.Provider>
             </QueryClientProvider>
         )
     }
 }
+
+it('checks Activity once if the regular wallet read finds a change without a recent Activity update', async () => {
+    const feed = activityFeed()
+    const read = Date.now() - 30_000
+    const old = payment('earlier', '2026-11-30T12:00:00.000Z')
+    mockRefetch.mockClear()
+    const view = render(feed([old], { read, balance: 100n }))
+    await screen.findByText('earlier')
+    view.rerender(feed([old], { read }))
+    view.rerender(feed([old], { read, balance: 100n }))
+    expect(mockRefetch).not.toHaveBeenCalled()
+    view.rerender(feed([old], { read, balance: 120n }))
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+    view.rerender(feed([old], { read, balance: 120n }))
+    view.rerender(feed([old], { read: Date.now(), balance: 121n }))
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+})
+
+it('does not call an older row a new arrival when another row leaves the list', async () => {
+    const feed = activityFeed()
+    const gone = payment('gone', '2026-11-30T14:00:00.000Z')
+    const stays = payment('stays', '2026-11-30T13:00:00.000Z')
+    const tail = payment('old', '2026-11-30T12:00:00.000Z')
+    const view = render(feed([gone, stays]))
+    await screen.findByText('stays')
+    view.rerender(feed([stays, tail]))
+    expect(await screen.findByText('old')).toHaveAttribute('data-arriving', 'false')
+})
+
+it('emphasizes just the latest settled row even for consecutive arrivals on an empty Home', async () => {
+    const feed = activityFeed()
+    const first = payment('deposit', '2026-11-30T12:00:00.000Z')
+    const second = payment('charge', '2026-11-30T13:00:00.000Z')
+    const third = payment('newer', '2026-11-30T14:00:00.000Z')
+    const view = render(feed([]))
+    view.rerender(feed([first]))
+    expect(await screen.findByText('deposit')).toHaveAttribute('data-arriving', 'true')
+    view.rerender(feed([third, second, first]))
+    expect(await screen.findByText('newer')).toHaveAttribute('data-arriving', 'true')
+    expect(screen.getByText('charge')).toHaveAttribute('data-arriving', 'false')
+    expect(screen.getByText('deposit')).toHaveAttribute('data-arriving', 'false')
+})
 
 it('shows a cached payment on the first frame back without replaying its arrival', () => {
     const feed = activityFeed()

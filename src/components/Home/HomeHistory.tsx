@@ -43,12 +43,14 @@ const HomeHistory = ({
     username,
     onHome = false,
     hideTxnAmount = false,
+    settledBalance,
     hideEmptyState = false,
     activityAction,
 }: {
     username?: string
     onHome?: boolean
     hideTxnAmount?: boolean
+    settledBalance?: bigint
     /** when true, hides the "No activity yet" empty state (pre-activation users) but still shows history if exists */
     hideEmptyState?: boolean
     activityAction?: React.ReactNode
@@ -81,6 +83,18 @@ const HomeHistory = ({
         () => (isLoggedIn && !username) || (isLoggedIn && username === user?.user.username),
         [isLoggedIn, username, user?.user.username]
     )
+    // The regular wallet check can discover a deposit even when a push was
+    // lost. Skip the extra read if Activity just caught up with the same event.
+    const lastBalance = useRef<bigint | undefined>(undefined)
+    useEffect(() => {
+        if (!onHome || !isViewingOwnHistory || settledBalance === undefined) return
+        const previous = lastBalance.current
+        lastBalance.current = settledBalance
+        if (previous !== undefined && previous !== settledBalance && Date.now() - dataUpdatedAt > 2000) {
+            void refetch({ cancelRefetch: false })
+        }
+    }, [settledBalance, onHome, isViewingOwnHistory, dataUpdatedAt, refetch])
+
     // Pull /card response to derive the synthetic "card unlocked" history
     // entry. Mirrors how kyc derives from user state. Only meaningful when
     // viewing your own history.

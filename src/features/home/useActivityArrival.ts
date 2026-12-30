@@ -19,26 +19,33 @@ export function useActivityArrival(
             setArrival(undefined)
             return
         }
-        // Use the status on the receipt. A settled bank deposit can say PAYMENT_PROCESSED.
-        const seen = new Set<string>()
-        for (const { uuid } of entries.slice(0, ACTIVITY_PAGE_SIZE)) {
-            const row = rows.get(uuid)
-            if (row?.transactionDetails.status === 'completed' && row.transactionCardType !== 'refund') seen.add(uuid)
-        }
-        const displayed = entries
-            .slice(0, visibleLimit)
-            .map((row) => row.uuid)
-            .filter((id) => seen.has(id))
         const previous = memory.activity
-        const first = previous && displayed.find((id) => !previous.has(id))
+        const seen: NonNullable<HomeMemory['activity']> = new Map()
+        let first: string | undefined
+        let leading = true
+        let keepCurrent = false
+        for (const [index, { uuid }] of entries.slice(0, ACTIVITY_PAGE_SIZE).entries()) {
+            const row = rows.get(uuid)
+            if (!row) continue
+            // A settled bank deposit can say PAYMENT_PROCESSED. Use its receipt status.
+            const settled = row.transactionDetails.status === 'completed' && row.transactionCardType !== 'refund'
+            const prior = previous?.get(uuid)
+            if (prior) leading = false
+            seen.set(uuid, settled ? 'settled' : (prior ?? 'pending'))
+            if (!settled || index >= visibleLimit) continue
+            if (uuid === arrival) keepCurrent = true
+            // A new leading row or a known pending row that just settled can arrive.
+            // Older rows exposed at the bottom when another row leaves cannot.
+            if (previous && !first && (leading || prior === 'pending')) first = uuid
+        }
         // A refresh can drop a settled row and bring it back. Remember at most two pages.
-        for (const id of previous ?? []) {
+        for (const [id, status] of previous ?? []) {
             if (seen.size >= 2 * ACTIVITY_PAGE_SIZE) break
-            seen.add(id)
+            if (!seen.has(id)) seen.set(id, status)
         }
         memory.activity = seen
-        setArrival((current) => first ?? (current && displayed.includes(current) ? current : undefined))
-    }, [memory, entries, rows, visible, visibleLimit])
+        setArrival(first ?? (keepCurrent ? arrival : undefined))
+    }, [memory, entries, rows, visible, visibleLimit, arrival])
 
     useLayoutEffect(() => {
         if (!arrival) return

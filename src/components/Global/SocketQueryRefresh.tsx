@@ -42,7 +42,8 @@ export function SocketQueryRefresh() {
     const userRef = useRef(user)
     userRef.current = user
     const hasConnectedRef = useRef(false)
-    const { changed, catchUp } = useLiveBalanceRefresh(userId)
+    const username = user?.user?.username ?? undefined
+    const refreshBalance = useLiveBalanceRefresh(userId, username)
 
     // Default cancelRefetch (true) on purpose: a fetch already in flight when
     // the ping arrives started before the change and may lack the new row, so
@@ -56,7 +57,7 @@ export function SocketQueryRefresh() {
     const handleHistoryEntry = useCallback(
         (entry: HistoryEntry) => {
             refetchRequestFulfillment()
-            void queryClient.invalidateQueries(
+            const history = queryClient.invalidateQueries(
                 {
                     queryKey: [TRANSACTIONS],
                     predicate: (query) => query.queryKey[1] !== 'infinite' || !query.isActive(),
@@ -71,10 +72,10 @@ export function SocketQueryRefresh() {
                 status === 'RETURNED' ||
                 (entry.extraData?.kind === 'ONRAMP' && status === 'PAYMENT_PROCESSED')
             ) {
-                changed()
+                refreshBalance('payment', history)
             }
         },
-        [queryClient, refetchRequestFulfillment, changed]
+        [queryClient, refetchRequestFulfillment, refreshBalance]
     )
 
     // [TRANSACTIONS] covers the history list and every history entry read (useHistoryEntry). A Pix QR
@@ -82,48 +83,49 @@ export function SocketQueryRefresh() {
     // reads its result now, not at its next poll. A final one is not read again: the ping can be for
     // any entry, and a paid read gets its own single re-read for the reward.
     const refetchHistoryAndBalance = useCallback(() => {
-        queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+        const history = queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
         queryClient.invalidateQueries({
             queryKey: [PIX_PAY],
             predicate: (query) => isPixPaymentOpen(query.state.data as PixPayment | undefined),
         })
-        changed()
+        refreshBalance('payment', history)
         refetchRequestFulfillment()
-    }, [queryClient, refetchRequestFulfillment, changed])
-
-    const refetchRainOverview = useCallback(() => {
-        queryClient.invalidateQueries({ queryKey: [RAIN_CARD_OVERVIEW_QUERY_KEY, userId] })
-    }, [queryClient, userId])
+    }, [queryClient, refetchRequestFulfillment, refreshBalance])
 
     // The Home card and Profile tasks come from `/users/me`, so a rail or ToS
     // change must refetch the user. Screens that show KYC state refetch it on
     // a KYC status push, but a Bridge endorsement change moves only a rail and
     // sends no status push.
-    const userRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const userRefresh = useRef<{ timer: ReturnType<typeof setTimeout>; card: boolean } | null>(null)
 
-    const scheduleUserRefresh = useCallback(() => {
-        if (userRefreshTimerRef.current) return
-        const cardKey = [RAIN_CARD_OVERVIEW_QUERY_KEY, userId]
-        const cardVersion = queryClient.getQueryState(cardKey)?.dataUpdateCount
-        userRefreshTimerRef.current = setTimeout(() => {
-            userRefreshTimerRef.current = null
-            // Default cancelRefetch, as above: a read already in flight is
-            // restarted. While the app lock disables the user query, this only
-            // marks it stale, and it refetches on unlock.
-            queryClient.invalidateQueries({ queryKey: [USER] })
-            queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
-            // A reconnect can already have refreshed the card in this window.
-            if (queryClient.getQueryState(cardKey)?.dataUpdateCount === cardVersion) refetchRainOverview()
-        }, USER_REFRESH_WINDOW_MS)
-    }, [queryClient, refetchRainOverview, userId])
+    const scheduleUserRefresh = useCallback(
+        (card = true) => {
+            if (userRefresh.current) {
+                userRefresh.current.card ||= card
+                return
+            }
+            const timer = setTimeout(() => {
+                const pending = userRefresh.current
+                userRefresh.current = null
+                // A rail or ToS push can supersede an in-flight read. While the app
+                // lock disables the user query this only marks it stale until unlock.
+                void queryClient.invalidateQueries({ queryKey: [USER] })
+                void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+                if (pending?.card)
+                    void queryClient.invalidateQueries({ queryKey: [RAIN_CARD_OVERVIEW_QUERY_KEY, userId] })
+            }, USER_REFRESH_WINDOW_MS)
+            userRefresh.current = { timer, card }
+        },
+        [queryClient, userId]
+    )
 
     // A window opened for one session must not refetch after logout or an
     // account switch.
     useEffect(() => {
         hasConnectedRef.current = false
         return () => {
-            if (userRefreshTimerRef.current) clearTimeout(userRefreshTimerRef.current)
-            userRefreshTimerRef.current = null
+            if (userRefresh.current) clearTimeout(userRefresh.current.timer)
+            userRefresh.current = null
         }
     }, [userId])
 
@@ -135,19 +137,15 @@ export function SocketQueryRefresh() {
         const isReconnect = hasConnectedRef.current
         hasConnectedRef.current = true
         if (isReconnect) {
-            catchUp()
+            refreshBalance('reconnect')
             void queryClient.invalidateQueries({ queryKey: [MANTECA_LIMIT_INCREASE] })
             void queryClient.invalidateQueries({ queryKey: [LIMITS] })
         }
         if (isReconnect || hasPreparingCapability(userRef.current) || isInSubmissionWindow()) {
-            scheduleUserRefresh()
+            // Reconnecting has already started a card read.
+            scheduleUserRefresh(!isReconnect)
         }
-    }, [queryClient, refetchRequestFulfillment, scheduleUserRefresh, catchUp])
-
-    const handleRainCardBalanceChanged = useCallback(() => {
-        changed(true)
-        void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] }, { cancelRefetch: false })
-    }, [changed, queryClient])
+    }, [queryClient, refetchRequestFulfillment, scheduleUserRefresh, refreshBalance])
 
     const handleMantecaKycStatusUpdate = useCallback(
         (status: string) => {
@@ -161,15 +159,15 @@ export function SocketQueryRefresh() {
     )
 
     useWebSocket({
-        username: user?.user?.username ?? undefined,
+        username,
         autoConnect: !!userId,
         onRefetchRequested: refetchHistoryAndBalance,
         onHistoryEntry: handleHistoryEntry,
         onConnect: handleConnect,
-        onRailStatusUpdate: scheduleUserRefresh,
-        onTosUpdate: scheduleUserRefresh,
+        onRailStatusUpdate: () => scheduleUserRefresh(),
+        onTosUpdate: () => scheduleUserRefresh(),
         onMantecaKycStatusUpdate: handleMantecaKycStatusUpdate,
-        onRainCardBalanceChanged: handleRainCardBalanceChanged,
+        onRainCardBalanceChanged: () => refreshBalance('card'),
     })
 
     return null

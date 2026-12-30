@@ -21,6 +21,7 @@ const fakeWs = {
         handlers[event] = (handlers[event] ?? []).filter((h) => h !== cb)
     },
     connect: jest.fn(),
+    resume: jest.fn(),
     disconnect: jest.fn(),
 }
 jest.mock('@/services/websocket', () => ({
@@ -556,6 +557,78 @@ describe('live Home totals', () => {
             expect(wallet).toHaveBeenCalledTimes(1)
         }
     )
+    it.each(['foreground', 'socket'])('checks again when old reads cross a %s return', async (trigger) => {
+        const { client, wallet, history } = watch()
+        emit('connect', undefined)
+        let finishWallet!: (value: bigint) => void
+        let finishHistory!: (value: string[]) => void
+        wallet
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishWallet = resolve
+                    })
+            )
+            .mockResolvedValue(115n)
+        history.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishHistory = resolve
+                })
+        )
+        void client.refetchQueries({ queryKey: walletKey })
+        void client.refetchQueries({ queryKey: homeKey })
+        if (trigger === 'foreground') {
+            act(() => focusManager.setFocused(false))
+            act(() => focusManager.setFocused(true))
+        } else {
+            emit('connect', undefined)
+        }
+        await advance(2100)
+        finishWallet(100n)
+        finishHistory(['old'])
+        await advance(500)
+        expect(client.getQueryData(walletKey)).toBe(115n)
+        expect(client.getQueryData(homeKey)).toEqual(['latest'])
+    })
+    it('catches up a slow Activity read without delaying the wallet correction', async () => {
+        const { client, wallet, history } = watch()
+        let finish!: (entries: string[]) => void
+        history.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve
+                })
+        )
+        void client.refetchQueries({ queryKey: homeKey })
+        emit('rain_card_balance_changed', { reason: 'transaction_completed' })
+        wallet.mockResolvedValue(87n)
+        await advance(2500)
+        expect(client.getQueryData(walletKey)).toBe(87n)
+        finish(['old'])
+        await advance(100)
+        expect(client.getQueryData(homeKey)).toEqual(['latest'])
+    })
+    it('does not restart a slow card read on reconnect, but a later rail push still updates the card', async () => {
+        const { client, card } = watch()
+        let finish!: (result: Awaited<ReturnType<typeof card>>) => void
+        card.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve
+                })
+        )
+        emit('connect', undefined)
+        emit('connect', undefined)
+        await advance(600)
+        expect(card).toHaveBeenCalledTimes(1)
+        emit('user_rail_status_changed', { railId: 'r1', status: 'ENABLED', provider: 'BRIDGE' })
+        finish({ status: { hasApplication: true }, balance: { spendingPower: 180 } })
+        await advance(600)
+        expect(card).toHaveBeenCalledTimes(2)
+        expect(client.getQueryData(cardKey)).toMatchObject({ balance: { spendingPower: 300 } })
+    })
+
     it('ignores an older session when its settlement check falls due after a switch', async () => {
         const { wallet, rerender } = watch()
         emit('history_entry', credit)
@@ -582,6 +655,18 @@ describe('live Home totals', () => {
         expect(client.getQueryData(walletKey)).toBe(80n)
         expect(wallet).toHaveBeenCalledTimes(2)
         expect(card).toHaveBeenCalledTimes(2)
+    })
+    it('asks the shared connection to resume only once on a foreground return', async () => {
+        watch()
+        fakeWs.resume.mockClear()
+        act(() => focusManager.setFocused(false))
+        act(() => onlineManager.setOnline(false))
+        act(() => focusManager.setFocused(true))
+        await advance(100)
+        expect(fakeWs.resume).not.toHaveBeenCalled()
+        act(() => onlineManager.setOnline(true))
+        await advance(100)
+        expect(fakeWs.resume).toHaveBeenCalledTimes(1)
     })
     it('skips card reads for non-cardholders and ignores background connectivity until a return', async () => {
         const { client, card, wallet } = watch()
