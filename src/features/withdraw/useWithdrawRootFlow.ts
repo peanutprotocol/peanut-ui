@@ -204,9 +204,9 @@ export function useWithdrawRootFlow() {
     // balance and limit checks below run on what will actually leave.
     const bankCurrency = selectedMethod?.type === 'bridge' ? bankAmountCurrency(selectedBankAccount) : null
     const bankRate = useBridgeOfframpQuote({ currency: bankCurrency, enabled: stepper.step === 'amount' })
-    // The field can toggle to USD. A USD amount the user typed is handed on as
-    // USD, exact, and the review leads with it; only a bank amount is re-quoted.
-    // The URL keeps the toggle and the USD, so back and refresh restore both.
+    // The URL holds a converted withdrawal as one of two sums, as the review reads it: `amount`, a total in
+    // dollars that the fee comes out of (dollars typed, the whole balance), or `destinationAmount`, what the
+    // bank gets. `amountCurrency` is only the currency the field shows: a toggle never changes the sum.
     const [amountCurrencyParam, setAmountCurrencyParam] = useQueryState('amountCurrency', parseAsString)
     const isBankFieldInUsd = !!bankCurrency && amountCurrencyParam === 'usd'
 
@@ -215,8 +215,6 @@ export function useWithdrawRootFlow() {
     // standard ACH's, which the review opens on; the backend counts it.
     const isUsdBank = selectedMethod?.type === 'bridge' && isUsdBankAccount(selectedBankAccount)
     const isUsdTotal = isUsdBank && isMaxWithdrawal
-    /** The balance the last fill took, in dollars: a balance that moves later is not what the user asked for. */
-    const [filledBalanceUsd, setFilledBalanceUsd] = useState<string | null>(null)
     const usdCents = isUsdBank ? usdAmountInCents(rawTokenAmount) : null
     const pricedCents = useDebounce(usdCents, 300)
     const usdPrice = useUsdPayoutSpeeds({
@@ -228,27 +226,25 @@ export function useWithdrawRootFlow() {
     const usdOption = usdPrice.options.find(({ speed }) => speed === DEFAULT_USD_PAYOUT_SPEED)
     const usdQuote = (pricedCents === usdCents && usdOption?.quote) || null
     // A small payout in another currency pays a flat fee on top of its price: the quote for the amount has it.
-    // Dollars typed, and the whole balance, are a total: the fee comes out of them, as on the review.
-    const convertedTotal = !bankCurrency
-        ? null
-        : isBankFieldInUsd
-          ? usdAmountInCents(rawTokenAmount)
-          : isMaxWithdrawal
-            ? filledBalanceUsd
-            : null
+    const convertedTotal = bankCurrency ? usdAmountInCents(urlAmount) : null
+    const isConvertedTotal = convertedTotal !== null
     const convertedSum = !bankCurrency
         ? null
-        : isBankFieldInUsd || convertedTotal
-          ? { sourceAmount: convertedTotal ?? undefined }
+        : isConvertedTotal
+          ? { sourceAmount: convertedTotal }
           : { destinationAmount: destinationAmount || undefined }
     const convertedKey = JSON.stringify(convertedSum)
     const pricedKey = useDebounce(convertedKey, 300)
     const isConvertedPriced = pricedKey === convertedKey && !!Object.values(convertedSum ?? {})[0]
-    const { quote: convertedQuote } = useBridgeOfframpQuote({
+    const { quote: convertedQuote, isError: isConvertedQuoteFailed } = useBridgeOfframpQuote({
         currency: isConvertedPriced ? bankCurrency : null,
         ...convertedSum,
         enabled: stepper.step === 'amount',
     })
+    // What the bank gets out of a total is known only from its quote, so Continue waits for it. A quote that
+    // fails does not hold Continue: the review prices it again and holds Confirm.
+    const isPricePending =
+        isConvertedTotal && !(isConvertedPriced && (convertedQuote?.destinationAmount || isConvertedQuoteFailed))
     /** What the typed amount costs; null until priced, and the review checks it again. */
     const bankCost: BankCost | null = usdQuote
         ? {
@@ -282,8 +278,7 @@ export function useWithdrawRootFlow() {
     // currency: exactly 50 MXN passes (TASK-23054). The USD floor above still
     // applies to what it converts to. Shared with the submit-side re-check in
     // useBridgeOfframpFlow.
-    // Out of a total the bank gets what the quote says, less than the rate alone gives.
-    const bankPayout = (convertedTotal && isConvertedPriced && convertedQuote?.destinationAmount) || destinationAmount
+    const bankPayout = isConvertedTotal ? isConvertedPriced && convertedQuote?.destinationAmount : destinationAmount
     const belowBankMinimum = !!bankCurrency && !!bankPayout && !meetsBankPayoutMinimum(Number(bankPayout), bankCurrency)
 
     // validate against user's limits for bank withdrawals
@@ -363,7 +358,8 @@ export function useWithdrawRootFlow() {
 
     // The exact string the balance tap last filled. Any other value reaching
     // handleAmountChange is the user typing, which retires the max intent.
-    const filledFromBalanceRef = useRef<string | null>(null)
+    // Back from the review mounts this again with the amount and the intent kept.
+    const filledFromBalanceRef = useRef<string | null>(isMaxWithdrawal ? urlAmount : null)
 
     // A URL write that lands after Continue's push discards that navigation in
     // Next.js, so Continue waits for a write from the field still in flight.
@@ -391,10 +387,9 @@ export function useWithdrawRootFlow() {
     const handleBalanceFilled = useCallback(
         (value: string) => {
             filledFromBalanceRef.current = value
-            setFilledBalanceUsd(usdAmountInCents(String(maxDecimalAmount)))
             setIsMaxWithdrawal(true)
         },
-        [setIsMaxWithdrawal, maxDecimalAmount]
+        [setIsMaxWithdrawal]
     )
 
     const handleAmountChange = useCallback(
@@ -406,8 +401,7 @@ export function useWithdrawRootFlow() {
             }
             setRawTokenAmount(newValue)
 
-            // a field in the bank's currency is filled in it: handleDestinationAmountChange compares that
-            if (!bankCurrency && newValue !== filledFromBalanceRef.current) {
+            if (newValue !== filledFromBalanceRef.current) {
                 filledFromBalanceRef.current = null
                 setIsMaxWithdrawal(false)
             }
@@ -425,45 +419,30 @@ export function useWithdrawRootFlow() {
 
             // the URL is the durable copy of the typed amount (survives refresh,
             // shareable mid-flow) — nuqs throttles the actual history writes.
-            // For a bank-currency amount the USD is only derived; the bank amount is stored.
+            // A bank-currency field stores its sum in handleBankAmountEntered.
             if (!bankCurrency) trackUrlWrite(setUrlAmount(newValue === '' ? null : newValue))
-            // the field re-reports an unchanged USD when the rate refreshes; an
-            // unchanged URL write can discard Continue's navigation (see below)
-            else if (isBankFieldInUsd && newValue !== urlAmount)
-                trackUrlWrite(setUrlAmount(newValue === '' ? null : newValue))
 
             // clear any existing errors when user starts typing
             if (error.showError) {
                 setError({ showError: false, errorMessage: '' })
             }
         },
-        [
-            setUrlAmount,
-            error.showError,
-            setError,
-            setIsMaxWithdrawal,
-            bankCurrency,
-            isBankFieldInUsd,
-            urlAmount,
-            trackUrlWrite,
-        ]
+        [setUrlAmount, error.showError, setError, setIsMaxWithdrawal, bankCurrency, trackUrlWrite]
     )
 
-    const handleDestinationAmountChange = useCallback(
-        (value: string) => {
-            if (value !== filledFromBalanceRef.current) {
-                filledFromBalanceRef.current = null
-                setIsMaxWithdrawal(false)
-            }
+    /** Keeps the sum as it was entered: dollars, the whole balance included, are the total; the rest is for the bank. */
+    const handleBankAmountEntered = useCallback(
+        (value: string, denomination: string) => {
+            const isTotal = denomination === 'USD'
+            const total = isTotal && usdAmountInCents(value) ? value : ''
             // "90." or ".5" mid-typing is stored the way the quote API accepts it
-            const next = normalizeBankAmount(value) ?? ''
-            // The field re-reports an unchanged amount when the quote rate refreshes.
-            // Writing it anyway replaces the URL, and in Next.js that discards a
-            // navigation in flight, such as Continue's push to the review.
-            if (next === destinationAmount) return
-            trackUrlWrite(setDestinationAmount(next || null))
+            const bankSum = isTotal ? '' : (normalizeBankAmount(value) ?? '')
+            // Writing an unchanged amount replaces the URL, and in Next.js that discards
+            // a navigation in flight, such as Continue's push to the review.
+            if (total ? total === urlAmount : !urlAmount && bankSum === destinationAmount) return
+            trackUrlWrite(Promise.all([setUrlAmount(total || null), setDestinationAmount(bankSum || null)]))
         },
-        [setDestinationAmount, destinationAmount, trackUrlWrite, setIsMaxWithdrawal]
+        [setUrlAmount, setDestinationAmount, urlAmount, destinationAmount, trackUrlWrite]
     )
 
     // only validate when rawTokenAmount changes and we're on the amount step
@@ -486,11 +465,10 @@ export function useWithdrawRootFlow() {
             const params = new URLSearchParams()
             for (const [key, value] of Object.entries(extra ?? {})) params.set(key, value)
             if (isFromSendFlow && methodParam && !params.has('method')) params.set('method', methodParam)
-            // a bank-currency amount is handed on as typed, and the review quotes its USDC; the whole
-            // balance is handed on as the total
-            if (convertedTotal && !isBankFieldInUsd) {
-                params.set('amount', convertedTotal)
-            } else if (bankCurrency && !isBankFieldInUsd) {
+            // a bank-currency withdrawal is handed on as it was entered: the total, or the sum for the bank
+            if (isConvertedTotal) {
+                params.set('amount', urlAmount)
+            } else if (bankCurrency) {
                 if (destinationAmount) params.set('destinationAmount', destinationAmount)
             } else if (isUsdBank && !isUsdTotal) {
                 if (usdCents) params.set('destinationAmount', usdCents)
@@ -506,8 +484,8 @@ export function useWithdrawRootFlow() {
             rawTokenAmount,
             bankCurrency,
             destinationAmount,
-            convertedTotal,
-            isBankFieldInUsd,
+            isConvertedTotal,
+            urlAmount,
             isUsdBank,
             isUsdTotal,
             usdCents,
@@ -634,7 +612,7 @@ export function useWithdrawRootFlow() {
     // check if continue button should be disabled
     const continueDisabled = useMemo(() => {
         if (!rawTokenAmount) return true
-        if (bankCurrency && !destinationAmount) return true
+        if (bankCurrency && !isConvertedTotal && !destinationAmount) return true
 
         const numericAmount = parseFloat(rawTokenAmount)
         if (!Number.isFinite(numericAmount) || numericAmount <= 0) return true
@@ -650,6 +628,7 @@ export function useWithdrawRootFlow() {
     }, [
         rawTokenAmount,
         bankCurrency,
+        isConvertedTotal,
         destinationAmount,
         balance,
         maxDecimalAmount,
@@ -680,14 +659,14 @@ export function useWithdrawRootFlow() {
             : undefined
     const addMoney = useAddMoneyAction({
         place: 'withdraw',
-        targetUsd: bankCurrency && !isBankFieldInUsd ? amountUsd * 1.01 : amountUsd,
+        targetUsd: bankCurrency && !isConvertedTotal ? amountUsd * 1.01 : amountUsd,
         spendableUsd: liveSpendableUsd,
         balanceSettled: isSpendableBalanceSettled,
         step: `amount:${selectedMethod?.type ?? ''}:${rawTokenAmount}`,
         urlState: {
             step: 'amount',
             // a bank amount in its currency rides in destinationAmount
-            amount: bankCurrency && !isBankFieldInUsd ? undefined : rawTokenAmount,
+            amount: bankCurrency && !isConvertedTotal ? undefined : rawTokenAmount,
             destinationAmount: destinationAmount || undefined,
             [ADD_MONEY_RETURN_PARAM]: '1',
         },
@@ -738,6 +717,7 @@ export function useWithdrawRootFlow() {
         isCryptoWithdraw,
         limitsValidation,
         continueDisabled,
+        isPricePending,
         isFromSendFlow,
         isCryptoFromSend,
         isBankFromSend,
@@ -753,8 +733,11 @@ export function useWithdrawRootFlow() {
                   rate: bankRate.quote?.rate ?? null,
                   rateFailed: bankRate.isError,
                   refetchRate: bankRate.refetch,
-                  destinationAmount,
-                  onDestinationAmountChange: handleDestinationAmountChange,
+                  /** The sum as it was entered: the total in dollars, or what the bank gets in its currency. */
+                  entered: isConvertedTotal
+                      ? { amount: urlAmount, denomination: 'USD' }
+                      : { amount: destinationAmount, denomination: bankCurrency.toUpperCase() },
+                  onAmountEntered: handleBankAmountEntered,
                   isInUsd: isBankFieldInUsd,
                   onDenominationChange: (symbol: string) => {
                       const next = symbol.toUpperCase() === 'USD' ? 'usd' : null
