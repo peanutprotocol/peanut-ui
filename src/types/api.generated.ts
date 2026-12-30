@@ -18562,6 +18562,7 @@ export interface paths {
                             accountsHeld: number;
                             claimable: {
                                 blockedBy?: "account-limit" | "endorsement-pending" | "endorsement-required";
+                                closedAccountLast4?: string;
                                 /** Format: date-time */
                                 closedUnusedAt?: string;
                                 /** @enum {boolean} */

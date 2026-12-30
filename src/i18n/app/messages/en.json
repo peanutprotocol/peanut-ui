@@ -5436,6 +5436,7 @@
             "copyIban": "Copy IBAN",
             "cta": "See bank details",
             "reopened": "{currency} account reopened",
+            "reopenedWithDigits": "{currency} account {digits} reopened",
             "sameDetails": "Your bank details are the same.",
             "newDetails": "Your bank details are new. Send them to anyone who pays you."
         },
@@ -5505,6 +5506,7 @@
             "swapTopUpBody": "Add {currency} once. The {from} account stays open.",
             "closesIfUnusedBody": "We email you 30 days before.",
             "reopenTitle": "Reopen {currency} account",
+            "reopenTitleWithDigits": "Reopen {currency} account {digits}",
             "closedUnusedReopen": "It closed on {day} because you weren’t using it.",
             "notReopenedYet": "Not reopened yet",
             "notOpenedYet": "Not opened yet",

@@ -8728,7 +8728,14 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/deposit-accounts': [
                 {
                     depositAccounts: [],
-                    claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z', reopens: true }],
+                    claimable: [
+                        {
+                            ...CLAIMABLE_EUR,
+                            closedUnusedAt: '2027-01-28T14:05:00.000Z',
+                            reopens: true,
+                            closedAccountLast4: '3000',
+                        },
+                    ],
                 },
                 { depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' }], claimable: [] },
             ],
