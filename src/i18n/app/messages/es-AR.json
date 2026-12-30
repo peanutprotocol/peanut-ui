@@ -2674,6 +2674,9 @@
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "Volvé a intentarlo en unos minutos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
+        },
+        "payers": {
+            "onlyYouAndBusinessesFrom": "Solo vos y empresas, desde {min}"
         }
     },
     "provider": {

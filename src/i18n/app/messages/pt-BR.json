@@ -5697,7 +5697,7 @@
             },
             "ownOrBusinessAny": {
                 "label": "Você e empresas",
-                "value": "Qualquer valor",
+                "value": "Sem limite",
                 "why": "Transferências da sua própria conta bancária e pagamentos de uma empresa não têm limite de valor, então salário e faturas passam sem mudança. Fale com o suporte antes de enviar mais de US$ 100.000."
             },
             "ownAccount": {
@@ -5717,7 +5717,7 @@
             },
             "businessAny": {
                 "label": "Uma empresa",
-                "value": "Qualquer valor",
+                "value": "Sem limite",
                 "why": "Um pagamento de uma empresa não tem limite. Salário e faturas passam sem mudança."
             },
             "businessNotYet": {
@@ -5732,7 +5732,7 @@
             },
             "individualAny": {
                 "label": "Outros",
-                "value": "Qualquer valor",
+                "value": "Sem limite",
                 "why": "Pagamentos de outras pessoas são aceitos nesta moeda, então você pode passar estes dados a quem for te pagar."
             },
             "individualCap": {
@@ -5741,8 +5741,8 @@
                 "why": "Um pagamento único de outra pessoa tem limite de {cap}. Uma empresa pode pagar qualquer valor. Para receber mais de {cap} de uma pessoa em um único pagamento, fale com o suporte."
             },
             "individualCapFamily": {
-                "label": "Família",
-                "value": "Qualquer valor",
+                "label": "Família, mesmo sobrenome",
+                "value": "Sem limite",
                 "why": "Familiares com o mesmo sobrenome que você podem pagar qualquer valor. Os demais têm o limite por transferência."
             },
             "individualVolume": {
@@ -5812,7 +5812,9 @@
         },
         "payers": {
             "onlyYou": "Só você pode pagar",
-            "onlyYouAndBusinesses": "Só você e empresas podem pagar"
+            "onlyYouAndBusinesses": "Só você e empresas podem pagar",
+            "onlyYouAndBusinessesFrom": "Só você e empresas, mínimo {min}",
+            "from": "Mínimo: {min}"
         }
     },
     "provider": {

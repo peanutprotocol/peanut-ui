@@ -1,5 +1,5 @@
 import { DEPOSIT_RAIL_POLICY } from '../__fixtures__/railPolicy'
-import { depositRuleLines, onlyPayersKey, senderLimitKey } from '../ruleLines'
+import { closedLimitsKey, depositRuleLines, senderLimitKey } from '../ruleLines'
 import type { DepositMatching, DepositRules } from '../types'
 
 const money = (amount: string, currency: string) => `${currency} ${amount}`
@@ -152,25 +152,26 @@ it('states business support with separate per-payment and monthly limits', () =>
     ])
 })
 
-describe('onlyPayersKey', () => {
-    const only = (sender: DepositMatching['sender'], rules?: DepositRules) =>
-        onlyPayersKey(depositRuleLines(matching({ sender }), rules, money))
+describe('closedLimitsKey', () => {
+    const line = (sender: DepositMatching['sender'], rules?: DepositRules) =>
+        closedLimitsKey(depositRuleLines(matching({ sender }), rules, money))
 
-    it('names who alone may pay in, where other people cannot', () => {
-        for (const corridor of ['SEPA_EU', 'FASTER_PAYMENTS_GB', 'BANK_TRANSFER_CO'] as const) {
-            const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
-            expect(only(sender, rules)).toBe('onlyYouAndBusinesses')
-        }
-        expect(only('own-name-only')).toBe('onlyYou')
-        expect(only('business-only')).toBe('onlyYouAndBusinesses')
+    it.each([
+        ['ACH_US', undefined, undefined],
+        ['SEPA_EU', 'onlyYouAndBusinessesFrom', 'onlyYouAndBusinesses'],
+        ['FASTER_PAYMENTS_GB', 'onlyYouAndBusinessesFrom', 'onlyYouAndBusinesses'],
+        ['SPEI_MX', 'from', undefined],
+        ['BANK_TRANSFER_CO', 'onlyYouAndBusinessesFrom', 'onlyYouAndBusinesses'],
+        ['PIX_BR', 'onlyYou', 'onlyYou'],
+        ['BANK_TRANSFER_AR', 'onlyYou', 'onlyYou'],
+    ] as const)('%s: %s, and without its minimum %s', (corridor, withMinimum, without) => {
+        const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
+        expect(line(sender, rules)).toBe(withMinimum)
+        expect(line(sender, rules && { ...rules, min: undefined })).toBe(without)
     })
 
-    it('says nothing where other people may pay in, or where nobody confirmed it', () => {
-        for (const corridor of ['ACH_US', 'SPEI_MX'] as const) {
-            const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
-            expect(only(sender, rules)).toBeUndefined()
-        }
-        expect(only('unknown')).toBeUndefined()
+    it('says nothing where nobody confirmed who may pay in', () => {
+        expect(line('unknown')).toBeUndefined()
     })
 })
 

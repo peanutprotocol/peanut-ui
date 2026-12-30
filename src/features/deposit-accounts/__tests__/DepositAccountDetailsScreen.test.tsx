@@ -223,9 +223,9 @@ describe('the details screen, collapsed and open', () => {
 
         expect(screen.getByText('DE89 3704 0044 0532 0130 00')).toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.rows.iban)).toBeInTheDocument()
-        // the closed row says that a friend cannot pay in, right above Share (TASK-25982)
+        // the closed row says that a friend cannot pay in, and the least that arrives, right above Share (TASK-25982)
         const limits = screen.getByRole('button', { name: /^Limits and fees/ })
-        expect(limits).toHaveTextContent(messages.depositAccounts.payers.onlyYouAndBusinesses)
+        expect(limits).toHaveTextContent('Only you and businesses, from €1')
         expect(limits).toHaveAttribute('aria-expanded', 'false')
         expect(screen.getByRole('button', { name: messages.depositAccounts.details.shareCta })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: messages.depositAccounts.share.copyCta })).toBeInTheDocument()
@@ -321,6 +321,26 @@ describe('the details screen, collapsed and open', () => {
 
         expect(screen.getByText('Under €4,000 per transfer')).toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.rules.individualCapFamily.label)).toBeInTheDocument()
+    })
+
+    it.each([
+        ['SEPA_EU', 'Only you and businesses, from €1', 'Only you and businesses can pay in'],
+        ['FASTER_PAYMENTS_GB', 'Only you and businesses, from £2', 'Only you and businesses can pay in'],
+        ['SPEI_MX', 'Minimum: MX$50', ''],
+        ['ACH_US', '', ''],
+    ] as const)('%s: the closed row says "%s", and without a minimum "%s"', (corridor, withMinimum, without) => {
+        const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
+        const rail = DEPOSIT_RAILS[corridor]
+        const shown = (shownRules: typeof rules) => {
+            const matching = { nameOnAccount: 'user', sender } as const
+            const account = { ...eur, currency: rail.currency, matching, rules: shownRules }
+            const { unmount } = details(account, undefined, true, undefined, rail)
+            const text = screen.getByRole('button', { name: /^Limits and fees/ }).textContent
+            unmount()
+            return text
+        }
+        expect(shown(rules)).toBe(`Limits and fees${withMinimum}`)
+        expect(shown({ ...rules!, min: undefined })).toBe(`Limits and fees${without}`)
     })
 
     it('says on the closed row that only the holder can pay in', () => {
