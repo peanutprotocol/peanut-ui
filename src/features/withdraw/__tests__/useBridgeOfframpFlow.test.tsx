@@ -818,6 +818,50 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
             })
         })
 
+        it.each(['5.00', '0.00'])(
+            'a fee of $%s that is unknown now needs a new tap, and is not called $0',
+            async (shown) => {
+                const view = await tapAt(shown)
+                mockGateKind = 'ready'
+                mockSpeedOptions = [{ ...sameDay(shown)[0], feeUsd: null }]
+                view.rerender()
+                await resume(view)
+                expect(mockCreateOfframp).not.toHaveBeenCalled()
+                expect(mockSetError).toHaveBeenLastCalledWith({
+                    showError: true,
+                    errorMessage: 'withdraw.reviewUpdatedQuote',
+                })
+            }
+        )
+
+        it.each([
+            ['2234.39', false],
+            ['2233.39', true],
+        ])('€2,000 confirmed at $2,233.39 and at $%s after it: goes out without a new tap is %s', async (now, goes) => {
+            armHappyOfframp()
+            mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+            mockBalance = 3000n * 10n ** 6n
+            mockQuote = { rate: '0.8955', sourceAmount: '2233.39' }
+            mockGateKind = 'accept-tos'
+            const view = renderFlow({ destinationAmount: '2000', step: 'review' })
+            await confirm(view)
+            mockGateKind = 'ready'
+            mockQuote = { rate: '0.8951', sourceAmount: now }
+            view.rerender()
+            await resume(view)
+            expect(mockSendMoney).toHaveBeenCalledTimes(goes ? 1 : 0)
+            if (goes) return
+
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+            expect(view.result.current.isFeeChange).toBe(true)
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.reviewUpdatedQuote',
+            })
+            await confirm(view)
+            expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ amount: now })
+        })
+
         it('compares with the last tap, not with one whose terms step was dismissed', async () => {
             const view = await tapAt('5.00')
             read(view, 'accept-tos', '0.00')
