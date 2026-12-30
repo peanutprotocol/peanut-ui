@@ -212,6 +212,16 @@ describe('one tap', () => {
         expect(payButton()).toBeNull()
     })
 
+    // the unlock checkout stayed on "Confirming" for good here
+    it('gives the button back once it is proven that nothing left the wallet', async () => {
+        mockSendMoney.mockRejectedValue(Object.assign(new Error('timeout'), { spendMayHaveBroadcast: true }))
+        show()
+        await tap()
+        expect(await screen.findByText(enMessages.payment.errors.paymentNotSent)).toBeInTheDocument()
+        await waitFor(() => expect(payButton()).toBeEnabled())
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
     it('offers another try when nothing was sent', async () => {
         mockSendMoney.mockRejectedValue(new Error('user rejected'))
         show()
