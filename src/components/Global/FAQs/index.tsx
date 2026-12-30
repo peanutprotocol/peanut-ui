@@ -56,10 +56,11 @@ export function FAQsPanel({ heading, questions, learnMoreLabel, inline = false }
         // drift fix: was near-miss hex — snapped to the page-background token
         <section
             className={
-                // inline: no top padding, so the prose block above sets the gap
-                // (its own bottom margin: 16 under an h2, 24 under a paragraph)
+                // inline: the prose block above sets the gap (its own bottom margin:
+                // 16 under an h2, 24 under a paragraph). pt-3 only keeps overflow-hidden
+                // from cutting Chinese glyphs, which rise above the heading's line box.
                 inline
-                    ? 'relative overflow-hidden pb-12 text-foreground-primary'
+                    ? 'relative overflow-hidden pt-3 pb-12 text-foreground-primary'
                     : `relative overflow-hidden bg-background-page text-foreground-primary ${MARKETING_BAND_PADDING}`
             }
         >
