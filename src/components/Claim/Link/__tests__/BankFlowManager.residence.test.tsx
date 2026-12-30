@@ -76,7 +76,7 @@ jest.mock('@/hooks/useSavedAccounts', () => ({
 jest.mock('../../useClaimLink', () => ({ __esModule: true, default: () => ({ claimLink: jest.fn() }) }))
 jest.mock('@/hooks/useFriendlyError', () => ({ useFriendlyError: () => (e: unknown) => String(e) }))
 jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
+    useTosGuard: () => ({ openTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
 }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 // the SDK host renders a headless-ui Transition that needs a `show` prop it

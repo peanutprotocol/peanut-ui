@@ -245,7 +245,7 @@ jest.mock('@/app/actions/offramp', () => ({
 // mutable gate + balance: the stale-closure regression flips these mid-test.
 // gateFor is a fresh function each render, so the hook's gate memo recomputes.
 let mockGateKind: string = 'ready'
-// another bank account of the user, which the unscoped deposit gate reads
+// another bank account of the user, which an unscoped deposit gate would read
 let mockDepositGateKind: string = 'ready'
 // react-query tells its readers of a new profile in a later task, and they render at once
 let mockProfileVersion = 0

@@ -118,9 +118,9 @@ jest.mock('@/hooks/useWaitingOnProviderModal', () => ({
     }),
 }))
 
-const mockGuardWithTos = jest.fn()
+const mockOpenTos = jest.fn()
 jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: mockGuardWithTos, showBridgeTos: false, hideTos: jest.fn() }),
+    useTosGuard: () => ({ openTos: mockOpenTos, showBridgeTos: false, hideTos: jest.fn() }),
 }))
 
 jest.mock('@/hooks/useCurrency', () => ({
@@ -278,13 +278,13 @@ describe('useBridgeBankFlow', () => {
         expect(result.current.showKycModal).toBe(false)
     })
 
-    it('Continue on an accept-tos gate routes through the ToS guard', () => {
+    it('Continue on an accept-tos gate opens the terms step', () => {
         mockGate = { kind: 'accept-tos' }
         const { result } = renderFlow('?step=inputAmount&amount=100')
 
         act(() => result.current.handleAmountContinue())
 
-        expect(mockGuardWithTos).toHaveBeenCalled()
+        expect(mockOpenTos).toHaveBeenCalled()
         expect(result.current.showKycModal).toBe(false)
     })
 

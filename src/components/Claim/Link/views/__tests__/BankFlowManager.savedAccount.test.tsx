@@ -96,7 +96,7 @@ jest.mock('@/utils/capability-gate', () => ({
     getGateReasonCode: () => undefined,
 }))
 jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
+    useTosGuard: () => ({ openTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
 }))
 jest.mock('@/components/Kyc/InitiateKycModal', () => ({
     InitiateKycModal: (props: any) =>
