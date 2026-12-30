@@ -973,6 +973,8 @@ export function useBridgeOfframpFlow() {
         amountToWithdraw,
         // the balance the gate and the submit check read (displayed total); the balance offer reads it too
         spendableBalance: balance,
+        // the sum typed for a dollar account fits the balance; the total with the fee does not
+        isOnlyFeeShort: !!balanceErrorMessage && !!usdBankSum && isAmountWithinBalance(usdBankSum, balance),
         // "Withdraw $<balance>" on a short balance (TASK-25467): a USD total in place of the amount asked
         setAmountUsd: (usd: string) => {
             void setUrlAmount(usd)
