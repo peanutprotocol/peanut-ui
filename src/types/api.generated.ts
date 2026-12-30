@@ -8046,6 +8046,8 @@ export interface paths {
                             preparationId: string;
                             preparedCoordinatorAddress?: string;
                             recipientAddress: string;
+                            /** Format: uuid */
+                            unlockHoldId?: string;
                         };
                     };
                 };
@@ -8251,6 +8253,8 @@ export interface paths {
                             preparationId: string;
                             preparedCoordinatorAddress?: string;
                             recipientAddress: string;
+                            /** Format: uuid */
+                            unlockHoldId?: string;
                         };
                     };
                 };
@@ -11473,6 +11477,8 @@ export interface paths {
                                 preparationId: string;
                                 preparedCoordinatorAddress?: string;
                                 recipientAddress: string;
+                                /** Format: uuid */
+                                unlockHoldId?: string;
                             };
                         };
                         pixKey: string;
@@ -13723,6 +13729,8 @@ export interface paths {
                         fundsIntentId?: string;
                         recipientAddress: string;
                         totalAmountCents?: string;
+                        /** Format: uuid */
+                        unlockHoldId?: string;
                     };
                 };
             };
@@ -14221,6 +14229,8 @@ export interface paths {
                         preparationId: string;
                         preparedCoordinatorAddress?: string;
                         recipientAddress: string;
+                        /** Format: uuid */
+                        unlockHoldId?: string;
                     };
                 };
             };
@@ -14551,6 +14561,8 @@ export interface paths {
                             preparationId: string;
                             preparedCoordinatorAddress?: string;
                             recipientAddress: string;
+                            /** Format: uuid */
+                            unlockHoldId?: string;
                         };
                     };
                 };
@@ -14922,6 +14934,8 @@ export interface paths {
                             preparationId: string;
                             preparedCoordinatorAddress?: string;
                             recipientAddress: string;
+                            /** Format: uuid */
+                            unlockHoldId?: string;
                         };
                     };
                 };
@@ -16967,7 +16981,10 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** Format: uuid */
                         chargeId: string;
+                        /** Format: uuid */
+                        holdId?: string;
                         senderPeanutWalletAddress?: string;
                         type: "EVM" | "SOL" | "TRON";
                     };
@@ -16979,7 +16996,66 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            amountUsd?: string;
+                            chainType?: "EVM" | "SOL" | "TRON";
+                            depositAddress: string;
+                            /** Format: uuid */
+                            holdId?: string;
+                            maxDepositLimitUsd?: number;
+                            minDepositLimitUsd?: number;
+                            supportedChains?: string[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
                 };
             };
         };
@@ -18562,6 +18638,7 @@ export interface paths {
                             accountsHeld: number;
                             claimable: {
                                 blockedBy?: "account-limit" | "endorsement-pending" | "endorsement-required";
+                                closedAccountLast4?: string;
                                 /** Format: date-time */
                                 closedUnusedAt?: string;
                                 /** @enum {boolean} */
@@ -19947,6 +20024,196 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/kyc-gate/unlock-payment/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        chargeId: string;
+                        /** Format: uuid */
+                        holdId: string;
+                        /** @enum {number} */
+                        version: 2;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "amountUsd": "10"
+                         *     }
+                         */
+                        "application/json": {
+                            amountUsd: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            error: string;
+                            userMessage: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            error: string;
+                            userMessage: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/kyc-gate/unlock-payment/hold/{holdId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    holdId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            error: string;
+                            userMessage: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/kyc-gate/unlock-payment/hold/{holdId}/operation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    holdId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        chargeId: string;
+                        userOpHash: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "code": "unlock_payment_held",
+                         *       "error": "Another payment is on its way, or this charge is closed",
+                         *       "userMessage": "A payment is already on its way. Please wait a moment."
+                         *     }
+                         */
+                        "application/json": {
+                            code: string;
+                            error: string;
+                            userMessage: string;
+                        };
+                    };
                 };
             };
         };

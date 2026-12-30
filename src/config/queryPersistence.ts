@@ -121,7 +121,8 @@ const profileForDevice = (profile: IUserProfile) => ({
 type HistoryEntry = HistoryResponse['entries'][number]
 
 // The Activity row names a bank withdrawal or deposit by its method ("Bank Account", "Pix"), so the
-// account numbers are kept out. A Pix send to another person shows that person's key: it stays.
+// account numbers are kept out. A Pix send that the API marks as another person's (`pixPayout`)
+// shows that person's key: it stays.
 // A withdrawal's flag reads the country off the account (an IBAN's first two letters, or its type),
 // so the saved account keeps that country in its own field, which only the Activity row reads. The
 // identifier stays empty: the receipt and "Withdraw again" read an empty account as no account.
@@ -131,6 +132,12 @@ const withoutAccountNumber = (entry: HistoryEntry): HistoryEntry['recipientAccou
         identifier && type ? getBankAccountCountryCode(entry.recipientAccount, entry.currency?.code) : null
     return { ...entry.recipientAccount, identifier: '', ...(countryCode ? { countryCode } : {}) }
 }
+
+// A Pix key the payer looked up is the only QR payment party with an owner's name: the payee of the
+// payment, the payer of its refund. Nothing on the row says whether the key is the user's own, so it
+// is kept out for every looked-up key. The owner's name stays and names the row.
+const withoutLookedUpKey = <T extends { identifier: string; fullName?: string }>(party: T): T =>
+    party.fullName ? { ...party, identifier: '' } : party
 
 const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     const extraData = entry.extraData && {
@@ -144,13 +151,18 @@ const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
                 ? { ...entry.extraData.pixPayout, pixKey: null }
                 : entry.extraData.pixPayout,
     }
-    const kind = entry.extraData?.kind
-    return {
-        ...entry,
-        extraData,
-        recipientAccount: kind === 'OFFRAMP' ? withoutAccountNumber(entry) : entry.recipientAccount,
-        senderAccount:
-            kind === 'ONRAMP' && entry.senderAccount ? { ...entry.senderAccount, identifier: '' } : entry.senderAccount,
+    const saved = { ...entry, extraData }
+    switch (entry.extraData?.kind) {
+        case 'OFFRAMP':
+            return { ...saved, recipientAccount: withoutAccountNumber(entry) }
+        case 'ONRAMP':
+            return { ...saved, senderAccount: entry.senderAccount && { ...entry.senderAccount, identifier: '' } }
+        case 'QR_PAY':
+            return { ...saved, recipientAccount: entry.recipientAccount && withoutLookedUpKey(entry.recipientAccount) }
+        case 'REFUND':
+            return { ...saved, senderAccount: entry.senderAccount && withoutLookedUpKey(entry.senderAccount) }
+        default:
+            return saved
     }
 }
 

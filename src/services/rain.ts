@@ -197,6 +197,7 @@ export type RainCollateralKind =
     | 'OTHER'
 
 export interface PrepareRainWithdrawalInput {
+    unlockHoldId?: string
     /** Rain cents (2dp), as a decimal string. e.g. `"500"` for $5.00.
      *  Convert from USDC wei via `usdcUnitsToRainCents` at the boundary. */
     amount: string
@@ -243,6 +244,7 @@ export interface PrepareRainWithdrawalResponse {
 }
 
 export interface SubmitRainWithdrawalInput {
+    unlockHoldId?: string
     /** Coordinator the prep was built against. A classification HINT only: the
      *  server always takes its target, domain and cache from its own record /
      *  Rain, never from this value. It lets an otherwise-rejected older

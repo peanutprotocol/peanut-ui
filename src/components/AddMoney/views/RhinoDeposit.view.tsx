@@ -52,6 +52,8 @@ interface RhinoDepositViewProps {
     person?: Person | null
     /** the deposit bridged and the flow is waiting for the API to book it: stay on the processing state */
     isConfirming?: boolean
+    /** keep the back button while confirming: the wait can be long and goes on without this screen */
+    canLeaveWhileConfirming?: boolean
     /**
      * A deposit arrived short of the charge: what the charge booked and what it
      * asked, in dollars (TASK-23856). The card states it in place of the user
@@ -97,6 +99,7 @@ const RhinoDepositView = ({
     amountNote,
     person,
     isConfirming = false,
+    canLeaveWhileConfirming = false,
     shortDeposit,
     onDone,
     chargeId,
@@ -192,7 +195,7 @@ const RhinoDepositView = ({
             <PageStack>
                 {/* no way back while the payment is being booked: the flow would
                     land on the amount screen with its buttons still busy */}
-                <NavHeader title={headerTitle} onPrev={onBack} hideBackBtn={isConfirming} />
+                <NavHeader title={headerTitle} onPrev={onBack} hideBackBtn={isConfirming && !canLeaveWhileConfirming} />
                 <DepositProcessingScreen title={processingTitle} description={processingDescription} />
             </PageStack>
         )

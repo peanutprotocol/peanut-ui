@@ -7,7 +7,8 @@ import { buildRainWithdrawTypedData } from '@/utils/rainWithdraw.utils'
 import type { PrepareRainWithdrawalResponse } from '@/services/rain'
 import { createEphemeralSpendSession, type EphemeralCall } from '@/utils/ephemeralSpendKey'
 import { rescueUserOpReceipt } from '@/utils/userop-rescue.utils'
-import { describeSignedUserOp, type BroadcastUserOp } from './spendBroadcast'
+import { formatUserOperationRequest, type UserOperation } from 'viem/account-abstraction'
+import { describeSignedUserOp, type BroadcastAttempt } from './spendBroadcast'
 
 /*
  * One-tap mixed spend: the single
@@ -39,7 +40,7 @@ export interface MixedEphemeralSpendArgs {
     /** Fired immediately before the UserOp broadcast — the caller's
      *  "failures after this are execution-ambiguous" boundary (TASK-21815).
      *  Carries the signed op, so a caller can find it on chain later. */
-    onBroadcastAttempt?: (userOp: BroadcastUserOp | null) => void
+    onBroadcastAttempt?: BroadcastAttempt
 }
 
 export type MixedEphemeralSpendResult =
@@ -139,7 +140,9 @@ export async function tryMixedEphemeralSpend(args: MixedEphemeralSpendArgs): Pro
         const signature = await session.account.signUserOperation(
             preparedOp as Parameters<typeof session.account.signUserOperation>[0]
         )
-        args.onBroadcastAttempt?.(describeSignedUserOp(session.account, chain.id, preparedOp, signature))
+        await args.onBroadcastAttempt?.(describeSignedUserOp(session.account, chain.id, preparedOp, signature), () =>
+            formatUserOperationRequest({ ...preparedOp, sender: session.account.address, signature } as UserOperation)
+        )
         const userOpHash = await session.client.sendUserOperation({
             ...preparedOp,
             account: session.account,

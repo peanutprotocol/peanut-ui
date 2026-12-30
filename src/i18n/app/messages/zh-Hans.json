@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} 账户已就绪 · 复制账户信息",
             "addMoneyOpenAccounts": "账户已就绪 · 复制账户信息",
-            "verifyIdentityUnlockFirst": "请先付款或充值"
+            "verifyIdentityUnlockFirst": "请先付款或充值",
+            "verifyIdentityPaymentConfirming": "付款正在途中"
         },
         "fundingSetup": {
             "updateTitle": "卡支付更新",
@@ -1578,12 +1579,13 @@
                 "cta": "向 Peanut 付款"
             },
             "unlocked": {
-                "title": "账户已解锁",
+                "title": "已收到款项",
                 "depositBody": "{amount} 已计入余额，这笔钱仍归你所有。",
                 "paymentBody": "已向 Peanut 支付 {amount}。",
                 "next": "下一步：完成一次身份验证。"
             },
             "checkout": {
+                "showAddress": "显示充值地址",
                 "title": "向 Peanut 支付 {amount}（美元）",
                 "payee": "Peanut",
                 "fromBalance": "用余额支付 {amount}",
@@ -1599,13 +1601,13 @@
             "notNow": "稍后再说",
             "choice": {
                 "title": "选择开始方式",
-                "sub": "之后是 3 分钟的身份验证。",
+                "sub": "使用加密货币，之后是 3 分钟的身份验证。",
                 "pay": "支付 {amount}",
                 "payMore": "再支付 {amount}",
-                "payBody": "仅付一次。如果我们无法提供你注册时申请的功能，会退还给你。",
+                "payBody": "一次性费用。如果我们无法提供你注册时申请的功能，可申请退款。",
                 "deposit": "充值 {amount}",
                 "depositMore": "再充值 {amount}",
-                "depositBody": "仍归你所有，随时可用。",
+                "depositBody": "仍归你所有。",
                 "reviewTitle": "付款正在审核",
                 "reviewBody": "联系客服",
                 "arrived": "已到账 {amount}。",
@@ -3533,6 +3535,7 @@
         "retryVerification": "重试验证",
         "rejectLabelsFallbackDescription": "确认你的身份证件还需要一些补充信息。请提供所需详情以继续。",
         "terminalDescription": "你的账户需要经过审核后才能再次验证。你的资金仍保留在账户中。",
+        "unlockRefund": "你已向 Peanut 支付 {amount}。可联系客服申请退款。",
         "failedTitleTerminal": "你的账户需要审核",
         "failedTitleRetry": "再试一次",
         "failedDescriptionRetry": "我们无法确认你的身份证件。你可以再试一次。",
@@ -5436,6 +5439,7 @@
             "copyIban": "复制 IBAN",
             "cta": "查看银行账户信息",
             "reopened": "{currency} 账户已重新开通",
+            "reopenedWithDigits": "{currency} 账户 {digits} 已重新开通",
             "sameDetails": "你的银行账户信息没有变化。",
             "newDetails": "你有新的银行账户信息，请发给向你付款的人。"
         },
@@ -5505,6 +5509,7 @@
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
             "closesIfUnusedBody": "我们会提前 30 天发邮件通知你。",
             "reopenTitle": "重新开通 {currency} 账户",
+            "reopenTitleWithDigits": "重新开通 {currency} 账户 {digits}",
             "closedUnusedReopen": "因为你一直没有使用，该账户已于{day}关闭。",
             "notReopenedYet": "账户尚未重新开通",
             "notOpenedYet": "账户尚未开通",
