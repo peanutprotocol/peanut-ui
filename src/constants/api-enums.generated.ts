@@ -75,6 +75,7 @@ export const ApiErrorCode = {
     DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT: 'DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT',
     DEPOSIT_IN_FLIGHT: 'DEPOSIT_IN_FLIGHT',
     RAIL_PAUSED: 'RAIL_PAUSED',
+    FEE_QUOTE_STALE: 'FEE_QUOTE_STALE',
     CHAIN_INFRA_UNAVAILABLE: 'CHAIN_INFRA_UNAVAILABLE',
     BELOW_MIN_BRIDGE_AMOUNT: 'BELOW_MIN_BRIDGE_AMOUNT',
     VERIFIED_ADDRESS_RATE_LIMITED: 'VERIFIED_ADDRESS_RATE_LIMITED',
@@ -93,7 +94,6 @@ export const ApiErrorCode = {
     PIX_QUOTE_EXPIRED: 'PIX_QUOTE_EXPIRED',
     PIX_QR_AMOUNT_FIXED: 'PIX_QR_AMOUNT_FIXED',
     PIX_PAYMENT_EXISTS: 'PIX_PAYMENT_EXISTS',
-    FEE_QUOTE_STALE: 'FEE_QUOTE_STALE',
 } as const
 export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode]
 
@@ -105,6 +105,24 @@ export const BridgeKycStatus = {
     rejected: 'rejected',
 } as const
 export type BridgeKycStatus = (typeof BridgeKycStatus)[keyof typeof BridgeKycStatus]
+
+export const FriendEligibility = {
+    ELIGIBLE: 'ELIGIBLE',
+    ALL_STEPS_DONE: 'ALL_STEPS_DONE',
+    PRE_SEASON_PASSED: 'PRE_SEASON_PASSED',
+    UNSUPPORTED_REGION: 'UNSUPPORTED_REGION',
+    PAID_FRIEND_LIMIT: 'PAID_FRIEND_LIMIT',
+    SPEND_WINDOW_CLOSED: 'SPEND_WINDOW_CLOSED',
+    NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+} as const
+export type FriendEligibility = (typeof FriendEligibility)[keyof typeof FriendEligibility]
+
+export const FriendOfferState = {
+    IN_PROGRESS: 'IN_PROGRESS',
+    LOCKED: 'LOCKED',
+    IN_REVIEW: 'IN_REVIEW',
+} as const
+export type FriendOfferState = (typeof FriendOfferState)[keyof typeof FriendOfferState]
 
 export const InvitedFriendStatus = {
     SIGNED_UP: 'SIGNED_UP',
