@@ -40,7 +40,12 @@ import {
     SessionKeyGrantRequiredError,
     type SpendStrategy,
 } from './spendPreflight'
-import { isDefinitiveSendRefusal, markSpendMayHaveBroadcast, type SpendBroadcast } from './spendBroadcast'
+import {
+    isDefinitiveSendRefusal,
+    markSpendMayHaveBroadcast,
+    type BroadcastAttempt,
+    type SpendBroadcast,
+} from './spendBroadcast'
 import { answeredRead, readFromTap, type SpendWarmup } from './spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from './preparedUserOp'
 
@@ -250,12 +255,23 @@ export const useSpendBundle = () => {
             // catch must NOT cancel; the backend's TTL sweep (probe-verified)
             // owns cleanup.
             let livePreparationId: string | undefined
-            const reserveOperation = async (op: { userOpHash: string } | null) => {
-                if (!chargeId || !op || !unlockHoldId) throw new Error('Missing unlock operation')
-                const { bindUnlockOperation } = await import('@/services/unlock-payment')
-                await bindUnlockOperation(chargeId, unlockHoldId, op.userOpHash)
-            }
             let broadcastAttempted = false
+            const beforeWalletBroadcast: BroadcastAttempt = async (userOp, signed) => {
+                if (unlockHoldId) {
+                    if (!chargeId || !userOp || !onBroadcast) throw new Error('Missing unlock operation')
+                    // Persist first. Even a lost bind answer must resume this signature, including after reload.
+                    onBroadcast({
+                        via: 'wallet',
+                        userOp: { ...userOp, unlock: { holdId: unlockHoldId, signed: signed() } },
+                    })
+                    broadcastAttempted = true
+                    const { bindUnlockOperation } = await import('@/services/unlock-payment')
+                    await bindUnlockOperation(chargeId, unlockHoldId, userOp.userOpHash)
+                } else {
+                    onBroadcast?.({ via: 'wallet', userOp })
+                    broadcastAttempted = true
+                }
+            }
             // Sticky: an attempt that crossed the broadcast boundary and then
             // failed WITHOUT a ceremony rejection of its own (the session-key
             // attempt falls through to the passkey path). Once set, NOTHING
@@ -370,11 +386,7 @@ export const useSpendBundle = () => {
                     prepared: preparedOp,
                     gate,
                     refuseBeforePrompt,
-                    onBroadcastAttempt: async (userOp) => {
-                        if (unlockHoldId) await reserveOperation(userOp)
-                        onBroadcast?.({ via: 'wallet', userOp })
-                        broadcastAttempted = true
-                    },
+                    onBroadcastAttempt: beforeWalletBroadcast,
                 })
                 posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
                 return { strategy, userOpHash, receipt }
@@ -586,10 +598,8 @@ export const useSpendBundle = () => {
                             // not escape as a failed spend after /prepare already ran.
                             const patchedSudoValidator = await getPatchedSudoValidator(peanutPublicClient)
                             attempt = await tryMixedEphemeralSpend({
-                                onBroadcastAttempt: async (userOp) => {
-                                    if (unlockHoldId) await reserveOperation(userOp)
-                                    onBroadcast?.({ via: 'wallet', userOp })
-                                    broadcastAttempted = true
+                                onBroadcastAttempt: async (userOp, signed) => {
+                                    await beforeWalletBroadcast(userOp, signed)
                                     ephemeralCrossed = true
                                     broadcastsAttempted += 1
                                 },
@@ -607,6 +617,8 @@ export const useSpendBundle = () => {
                         } finally {
                             modals?.setIsSecurityVerificationOpen?.(false)
                         }
+                        // A different signature cannot replace the operation saved for this reservation.
+                        if (!attempt.ok && unlockHoldId && broadcastAttempted) throw new Error(attempt.reason)
                         // A crossed-but-failed session-key attempt is ambiguous
                         // forever — the fallback passkey attempt reuses the SAME
                         // prep (only one can execute on-chain), so the draft must
@@ -705,10 +717,8 @@ export const useSpendBundle = () => {
                             ...subsequentCalls,
                         ]
                         const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
-                            onBroadcastAttempt: async (userOp) => {
-                                if (unlockHoldId) await reserveOperation(userOp)
-                                onBroadcast?.({ via: 'wallet', userOp })
-                                broadcastAttempted = true
+                            onBroadcastAttempt: async (userOp, signed) => {
+                                await beforeWalletBroadcast(userOp, signed)
                                 broadcastsAttempted += 1
                             },
                         })
@@ -752,7 +762,14 @@ export const useSpendBundle = () => {
                     const allSettled = broadcastsProvenReverted === broadcastsAttempted
                     // `unmountedRef`: the user left, so nothing new is prepared
                     // or signed. Anything already sent keeps its reconciliation.
-                    if (mixedRecovered || ceremonyRejected || !allSettled || unmountedRef.current) throw e
+                    if (
+                        (unlockHoldId && broadcastAttempted) ||
+                        mixedRecovered ||
+                        ceremonyRejected ||
+                        !allSettled ||
+                        unmountedRef.current
+                    )
+                        throw e
 
                     // The backend's own rotation code — from prepare, from
                     // verify, or from the direct endpoint after a proven

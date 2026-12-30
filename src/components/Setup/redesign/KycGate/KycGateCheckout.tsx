@@ -151,14 +151,7 @@ export function KycGateCheckout({
     const [hold, setHold] = useState<GatePaymentHold | null>(() => readHold(chargeId))
     const [rhinoInFlight, setRhinoInFlight] = useState(false)
     const [unsupported, setUnsupported] = useState(false)
-    const externalKey = `kyc-gate-external:${chargeId}`
-    const [externalId, setExternalId] = useState<string | null>(() => {
-        try {
-            return window.sessionStorage.getItem(externalKey)
-        } catch {
-            return null
-        }
-    })
+    const [externalId, setExternalId] = useState<string | null>(null)
     const [addressEngaged, setAddressEngaged] = useState(false)
     const sawRhinoOpenRef = useRef(false)
     const openedTrackedRef = useRef(false)
@@ -302,7 +295,7 @@ export function KycGateCheckout({
     }, [userId, chargeId, isPayingBalance, isSendPending, hold?.source])
 
     // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
-    const ownAddress = !!externalId && freshCharge?.externalHold
+    const ownAddress = !!userId && freshCharge?.externalHold === true
     const gateProcessing =
         gate.paymentStatus === 'PROCESSING' &&
         (progress.status !== 'COMPLETED' || (progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)))
@@ -316,7 +309,6 @@ export function KycGateCheckout({
             rhinoInFlight)
 
     const remainingUsd = progress.outstandingUsd
-    const amount = formatGateUsd(remainingUsd > 0 ? remainingUsd : progress.obligationUsd)
     const eligibleForPayment = !!userId && hasFreshCharge && !isTerminalUnpayable && !isSettling && remainingUsd > 0
     const supportsHold = freshCharge?.unlockHoldSupported === true && !unsupported
     const canShowRhinoAddress =
@@ -324,26 +316,12 @@ export function KycGateCheckout({
         !progress.isTerminalUnpayable &&
         !isWaitingForUnlock &&
         remainingUsd > 0 &&
-        (!supportsHold || !!externalId) &&
+        (!supportsHold || !!externalId || ownAddress) &&
         (eligibleForPayment || rhinoInFlight || !!ownAddress)
     useEffect(() => {
-        if (!externalId || !holdSupersededByNewShort) return
-        setExternalId(null)
-        try {
-            window.sessionStorage.removeItem(externalKey)
-        } catch {
-            // Only the mounted checkout holds the id.
-        }
-    }, [externalId, externalKey, holdSupersededByNewShort])
-    const chooseExternal = () => {
-        const id = crypto.randomUUID()
-        try {
-            window.sessionStorage.setItem(externalKey, id)
-        } catch {
-            // The server still excludes other devices.
-        }
-        setExternalId(id)
-    }
+        if (holdSupersededByNewShort) setExternalId(null)
+    }, [holdSupersededByNewShort])
+    const chooseExternal = () => setExternalId(crypto.randomUUID())
 
     const {
         data: depositAddressData,
@@ -351,12 +329,31 @@ export function KycGateCheckout({
         isError: isAddressError,
         refetch: refetchAddress,
     } = useQuery({
-        queryKey: ['rhino-deposit-address', chargeId, chainType, externalId],
-        queryFn: () => rhinoApi.createRequestFulfilmentAddress(chainType, chargeId, address, externalId ?? undefined),
+        queryKey: ['rhino-deposit-address', userId, chargeId, chainType, externalId],
+        queryFn: async () => {
+            const data = await rhinoApi.createRequestFulfilmentAddress(
+                chainType,
+                chargeId,
+                address,
+                externalId ?? undefined
+            )
+            const reserved = Number(data.amountUsd)
+            if (!Number.isFinite(reserved) || reserved <= 0) throw new Error('Missing reserved amount')
+            return data
+        },
         enabled: canShowRhinoAddress,
         gcTime: 0,
         staleTime: 0,
     })
+
+    // Another device may have paid while this screen was open. Only the reservation prices the address.
+    const external = canShowRhinoAddress && !isAddressError ? depositAddressData : undefined
+    const reservedUsd = external && Number(external.amountUsd)
+    const waitingForAddress = canShowRhinoAddress && !external
+    const displayUsd = reservedUsd ?? (remainingUsd > 0 ? remainingUsd : progress.obligationUsd)
+    const amount = formatGateUsd(displayUsd)
+    const paidAtAddress = reservedUsd ? usdLeft(progress.obligationUsd, reservedUsd) : progress.settledUsd
+    const short = reservedUsd ? paidAtAddress > 0 : progress.isShortSettled
 
     // no address is given while another device pays: read the gate, which then says so
     useEffect(() => {
@@ -366,7 +363,12 @@ export function KycGateCheckout({
     const rawRecipient = freshCharge?.requestLink?.recipientAddress
     const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
     const covered =
-        supportsHold && !externalId && eligibleForPayment && spendableUsd !== undefined && spendableUsd >= remainingUsd
+        supportsHold &&
+        !ownAddress &&
+        !externalId &&
+        eligibleForPayment &&
+        spendableUsd !== undefined &&
+        spendableUsd >= remainingUsd
 
     // Track checkout open once per mount as soon as the fresh charge + balance eligibility are known.
     useEffect(() => {
@@ -381,25 +383,29 @@ export function KycGateCheckout({
 
     // Track each distinct QR shown (initial network + any subsequent network switch).
     useEffect(() => {
-        const depositAddr = depositAddressData?.depositAddress
+        const depositAddr = external?.depositAddress
         if (!canShowRhinoAddress || !depositAddr || isDepositAddressLoading || isSettling) return
         const key = `${chainType}:${depositAddr}`
         if (qrShownKeyRef.current === key) return
         qrShownKeyRef.current = key
         posthog.capture(ANALYTICS_EVENTS.KYC_GATE_QR_SHOWN)
-    }, [canShowRhinoAddress, depositAddressData?.depositAddress, isDepositAddressLoading, isSettling, chainType])
+    }, [canShowRhinoAddress, external?.depositAddress, isDepositAddressLoading, isSettling, chainType])
 
-    const handleChainTypeChange = useCallback((next: RhinoChainType) => {
-        setChainType(next)
-        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_NETWORK_SELECTED, { network: next })
-    }, [])
+    const handleChainTypeChange = useCallback(
+        (next: RhinoChainType) => {
+            if (external?.holdId) setExternalId(external.holdId)
+            setChainType(next)
+            posthog.capture(ANALYTICS_EVENTS.KYC_GATE_NETWORK_SELECTED, { network: next })
+        },
+        [external?.holdId]
+    )
 
     const handleAddressCopy = useCallback(() => {
         posthog.capture(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, {
-            network: chainType,
+            network: external?.chainType ?? chainType,
             arm: gate.mode ?? 'payment',
         })
-    }, [chainType, gate.mode])
+    }, [chainType, external?.chainType, gate.mode])
 
     // While held/settling, poll BOTH the fresh charge and /users/me so PROCESSING -> COMPLETED-short becomes
     // payable without reopening and full settlement transitions to "Account unlocked".
@@ -508,7 +514,7 @@ export function KycGateCheckout({
     }, [])
 
     const handleExternalPaid = () => {
-        if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+        if (short && !sawRhinoOpenRef.current) return
         if (!externalSubmittedTrackedRef.current) {
             externalSubmittedTrackedRef.current = true
             posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
@@ -516,7 +522,7 @@ export function KycGateCheckout({
         sawRhinoOpenRef.current = false
         setRhinoInFlight(false)
         setAddressEngaged(false)
-        persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+        persistHold({ source: 'rhino', paidUsdAtSend: paidAtAddress })
         onPaid()
     }
 
@@ -536,11 +542,11 @@ export function KycGateCheckout({
             }
             if (status === 'completed') {
                 // Ignore stale 'completed' while shortDeposit is active unless a fresh open Rhino status was seen this mount.
-                if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+                if (short && !sawRhinoOpenRef.current) return
                 sawRhinoOpenRef.current = false
                 setRhinoInFlight(false)
                 setAddressEngaged(false)
-                persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+                persistHold({ source: 'rhino', paidUsdAtSend: paidAtAddress })
                 onPaid()
                 return
             }
@@ -555,10 +561,10 @@ export function KycGateCheckout({
                 sawRhinoOpenRef.current = true
                 setRhinoInFlight(true)
                 setAddressEngaged(false)
-                persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+                persistHold({ source: 'rhino', paidUsdAtSend: paidAtAddress })
             }
         },
-        [hold?.source, progress.isShortSettled, progress.settledUsd, persistHold, onPaid]
+        [hold?.source, short, paidAtAddress, persistHold, onPaid]
     )
 
     if (isTerminalUnpayable) {
@@ -587,8 +593,8 @@ export function KycGateCheckout({
     }
 
     const shortDeposit =
-        hasFreshCharge && progress.isShortSettled
-            ? { received: String(progress.settledUsd), asked: String(progress.obligationUsd) }
+        hasFreshCharge && short && !waitingForAddress
+            ? { received: String(paidAtAddress), asked: String(progress.obligationUsd) }
             : undefined
 
     // Do not set isConfirming on RhinoDepositView solely for rhinoInFlight: RhinoDepositView already renders its
@@ -637,10 +643,10 @@ export function KycGateCheckout({
             )}
             <RhinoDepositView
                 chargeId={chargeId}
-                headerTitle={t('title', { amount })}
-                chainType={chainType}
+                headerTitle={waitingForAddress ? t('payee') : t('title', { amount })}
+                chainType={external?.chainType ?? chainType}
                 setChainType={handleChainTypeChange}
-                depositAddressData={canShowRhinoAddress ? depositAddressData : undefined}
+                depositAddressData={external}
                 isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={rhinoConfirming}
                 canLeaveWhileConfirming={!isPayingBalance}
@@ -650,7 +656,7 @@ export function KycGateCheckout({
                 topSlot={
                     <>
                         {leadingBalanceCard}
-                        {eligibleForPayment && supportsHold && !externalId && (
+                        {eligibleForPayment && supportsHold && !externalId && !ownAddress && (
                             <Button variant="secondary" className="w-full" onClick={chooseExternal}>
                                 {t('showAddress')}
                             </Button>
@@ -658,16 +664,16 @@ export function KycGateCheckout({
                     </>
                 }
                 shortDeposit={shortDeposit}
-                onDone={hasFreshCharge && progress.isShortSettled ? onBack : undefined}
+                onDone={shortDeposit ? onBack : undefined}
                 onSuccess={handleExternalPaid}
                 onStatusChange={handleRhinoStatusChange}
                 readStatusNow
                 onAddressEngaged={handleAddressEngaged}
                 onAddressCopy={handleAddressCopy}
                 onBack={onBack}
-                showUserCard
-                amount={remainingUsd > 0 ? remainingUsd : progress.obligationUsd}
-                amountWarning={t('sendAtLeast', { amount })}
+                showUserCard={!waitingForAddress}
+                amount={waitingForAddress ? undefined : displayUsd}
+                amountWarning={waitingForAddress ? undefined : t('sendAtLeast', { amount })}
                 amountNote={null}
                 identifier={t('payee')}
                 payeeTitle={t('payee')}

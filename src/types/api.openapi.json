@@ -33361,6 +33361,147 @@
 				},
 				"responses": {
 					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"amountUsd": {
+											"type": "string"
+										},
+										"chainType": {
+											"anyOf": [
+												{
+													"enum": [
+														"EVM"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"SOL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"TRON"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"depositAddress": {
+											"type": "string"
+										},
+										"holdId": {
+											"format": "uuid",
+											"type": "string"
+										},
+										"maxDepositLimitUsd": {
+											"type": "number"
+										},
+										"minDepositLimitUsd": {
+											"type": "number"
+										},
+										"supportedChains": {
+											"items": {
+												"type": "string"
+											},
+											"type": "array"
+										}
+									},
+									"required": [
+										"depositAddress",
+										"supportedChains"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}
@@ -41911,6 +42052,52 @@
 				}
 			}
 		},
+		"/users/kyc-gate/unlock-payment/hold/{holdId}": {
+			"delete": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "holdId",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/users/kyc-gate/unlock-payment/hold/{holdId}/operation": {
 			"post": {
 				"parameters": [
@@ -41949,7 +42136,38 @@
 					"required": true
 				},
 				"responses": {
-					"200": {
+					"204": {
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"example": {
+									"code": "unlock_payment_held",
+									"error": "Another payment is on its way, or this charge is closed",
+									"userMessage": "A payment is already on its way. Please wait a moment."
+								},
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}

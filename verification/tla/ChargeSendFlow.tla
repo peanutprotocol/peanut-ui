@@ -101,7 +101,7 @@ vars == <<view, op, orphans, chainTxs, pending, taps, booked, memOnly,
 Views == {"input", "creating", "sending", "recording", "recovering", "confirming", "status", "error"}
 
 TypeOK == /\ view \in Views
-          /\ op \in {"none", "inflight", "landed", "dropped"}
+          /\ op \in {"none", "saved", "inflight", "landed", "dropped"}
           /\ orphans \in 0..MaxTaps
           /\ chainTxs \in 0..MaxTaps
           /\ taps \in 0..MaxTaps
@@ -178,7 +178,12 @@ StoreFail == /\ Fixed /\ view = "creating" /\ ~memOnly
 
 \* --- the user op, independent of the screen ---
 Env == <<view, pending, taps, booked, memOnly, aged, bLease, Hist>>
-Submit == view = "sending" /\ op = "none" /\ op' = "inflight" /\ UNCHANGED <<orphans, chainTxs, Env>>
+\* A lost bind answer leaves a durable signature. Recovery may submit only that operation.
+SaveUnlock == Unlock /\ view = "sending" /\ op = "none" /\ pending /\ ~memOnly
+              /\ op' = "saved" /\ UNCHANGED <<orphans, chainTxs, Env>>
+Submit == /\ IF Unlock THEN view \in {"sending", "recovering"} /\ op = "saved"
+                       ELSE view = "sending" /\ op = "none"
+          /\ op' = "inflight" /\ UNCHANGED <<orphans, chainTxs, Env>>
 Land   == op = "inflight" /\ op' = "landed" /\ chainTxs' = chainTxs + 1 /\ UNCHANGED <<orphans, Env>>
 Drop   == op = "inflight" /\ op' = "dropped" /\ UNCHANGED <<orphans, chainTxs, Env>>
 \* The owner of a closed order gave the money back; the hold reads that refund.
@@ -233,7 +238,7 @@ RecordHttpFail == /\ view = "recording"
 
 \* What recovery can prove: no op of this intent is in flight and either
 \* nothing moved (Pay again) or the charge is booked (success).
-Proof == op /= "inflight" /\ orphans = 0 /\ (chainTxs = 0 \/ booked)
+Proof == op \notin {"saved", "inflight"} /\ orphans = 0 /\ (chainTxs = 0 \/ booked)
 
 \* The client holds the hash of a transfer the order has not booked: the money moved.
 KnownUnbooked == op = "landed" /\ ~booked
@@ -339,7 +344,7 @@ LeaseExpire == /\ bLease /\ ClearMarker
                /\ UNCHANGED <<view, op, orphans, chainTxs, taps, booked, Hist>>
 
 Next == \/ Tap \/ TapSameTick \/ TapOtherTab \/ TapOtherTabUnseen \/ CreateOk \/ CreateFail \/ StoreFail
-        \/ Submit \/ Land \/ Drop \/ ReturnTransfer \/ OrphanLand \/ OrphanDrop
+        \/ SaveUnlock \/ Submit \/ Land \/ Drop \/ ReturnTransfer \/ OrphanLand \/ OrphanDrop
         \/ SendFailClean \/ SendOk \/ SendFailAfterSubmit \/ SubmitAnswerAsRefusal
         \/ RecordOk \/ RecordTimeout \/ RecordHttpFail
         \/ Recover \/ RecoverRecord \/ RecoverUnreadable \/ RecoverNonceSpent \/ Reload
@@ -378,7 +383,7 @@ NoRetryWhileMoneyMayExist ==
 NoPayAfterKnownTransfer == (view \in {"input", "error"} /\ KnownUnbooked) => (~CanTap \/ degraded)
 
 \* A recorded or aged unlock still needs proof before recovery can drop its marker.
-UnlockNeedsProof == Unlock /\ ~degraded /\ (op = "inflight" \/ KnownUnbooked) => pending
+UnlockNeedsProof == Unlock /\ ~degraded /\ (op \in {"saved", "inflight"} \/ KnownUnbooked) => pending
 
 \* Storage that refuses the marker never stops a payment.
 PayNeverRefusedForStorage == ~refused

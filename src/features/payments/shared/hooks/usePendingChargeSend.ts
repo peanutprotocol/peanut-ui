@@ -7,7 +7,7 @@ import { useAuth } from '@/context/authContext'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 import { isDefinitiveSendRefusal, spendMayHaveBroadcast, type SpendBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { isUserOpRevertedError } from '@/utils/userop-rescue.utils'
-import { readUserOpOutcome } from '@/utils/userop-outcome'
+import { readUserOpOutcome, resumeUnlockOperation } from '@/utils/userop-outcome'
 import {
     CLAIM_LEASE_MS,
     isAbandonedClaim,
@@ -327,6 +327,14 @@ export function usePendingChargeSend({
             if (!held || held.owner !== thisTab() || held.chargeId !== attemptChargeIds.current.get(key)) {
                 throw new Error('This payment is no longer held on this device')
             }
+            if (broadcast.via === 'wallet' && broadcast.userOp?.unlock) {
+                const saved = writePendingChargeSend(key, { ...held, userOps: [...held.userOps, broadcast.userOp] })
+                if (!saved) {
+                    writePendingChargeSend(key, held)
+                    throw new Error('Cannot save the signed unlock payment')
+                }
+                return
+            }
             update((send) => {
                 if (broadcast.via === 'backend') return { ...send, backendBroadcast: true }
                 if (!broadcast.userOp) return { ...send, untrackedBroadcast: true }
@@ -479,6 +487,7 @@ export function usePendingChargeSend({
             try {
                 const deadline = Date.now() + RECOVERY_WINDOW_MS
                 let recordTried = false
+                let resumed = false
                 for (;;) {
                     let send = readPendingChargeSend(markerKey)
                     if (!send) return finish('in-flight')
@@ -499,6 +508,13 @@ export function usePendingChargeSend({
                             send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
                         )
                         if (isStale()) return 'cancelled'
+                        const op = send.userOps[0]
+                        if (!resumed && walletAddress && op?.unlock && outcomes[0] === 'not-found') {
+                            resumed = true
+                            // A dropped answer may hide either a bind or a broadcast. Retry only this signed op.
+                            await resumeUnlockOperation(send.chargeId, op, walletAddress).catch(() => undefined)
+                            if (isStale()) return 'cancelled'
+                        }
                         next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }
                     if (next.foundTxHash) {

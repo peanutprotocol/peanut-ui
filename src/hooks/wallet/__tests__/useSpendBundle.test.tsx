@@ -40,6 +40,8 @@ jest.mock('@/constants/zerodev.consts', () => ({
     PEANUT_WALLET_TOKEN: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
     PEANUT_WALLET_TOKEN_DECIMALS: 6,
 }))
+const mockBind = jest.fn()
+jest.mock('@/services/unlock-payment', () => ({ bindUnlockOperation: (...args: unknown[]) => mockBind(...args) }))
 const mockSignTypedData = jest.fn()
 jest.mock('@/context/kernelClient.context', () => ({
     useKernelClient: () => ({
@@ -1235,6 +1237,28 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
     describe('smart-only', () => {
         beforeEach(() => {
             mockResolveSpendStrategy.mockResolvedValue({ strategy: 'smart-only', smartBalance: 200_000_000n })
+        })
+
+        it('saves the exact signed unlock operation before binding, even when the reply is lost', async () => {
+            const signed = { sender: ACCOUNT, signature: '0x1234', nonce: '0x7' }
+            const onBroadcast = jest.fn()
+            const transport = jest.fn()
+            mockBind.mockImplementationOnce(async () => {
+                expect(onBroadcast).toHaveBeenCalledWith({
+                    via: 'wallet',
+                    userOp: { ...OP, unlock: { holdId: 'hold', signed } },
+                })
+                throw new Error('lost bind reply')
+            })
+            mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
+                await opts.onBroadcastAttempt(OP, () => signed)
+                transport()
+            })
+            const error = await run({ chargeId: 'refund', unlockHoldId: 'hold', onBroadcast })
+            expect(error).toMatchObject({ message: 'lost bind reply' })
+            expect(mockBind).toHaveBeenCalledWith('refund', 'hold', OP.userOpHash)
+            expect(spendMayHaveBroadcast(error)).toBe(true)
+            expect(transport).not.toHaveBeenCalled()
         })
 
         it('reports the signed op, then tags a transport failure after it as may-have-broadcast', async () => {

@@ -1,5 +1,10 @@
 import type { Hash, Hex } from 'viem'
-import { getUserOperationHash, type SmartAccount, type UserOperation } from 'viem/account-abstraction'
+import {
+    getUserOperationHash,
+    type RpcUserOperation,
+    type SmartAccount,
+    type UserOperation,
+} from 'viem/account-abstraction'
 import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-error'
 import { userOpFailureKind } from '@/utils/userop-submission'
 import { isStaleKeyError } from '@/utils/walletCredential.utils'
@@ -13,7 +18,11 @@ export interface BroadcastUserOp {
     userOpHash: Hash
     /** The op's nonce as a decimal string: the marker is stored as JSON. */
     nonce: string
+    /** Only unlock payments must survive a lost reply before the first broadcast. */
+    unlock?: { holdId: string; signed: RpcUserOperation }
 }
+
+export type BroadcastAttempt = (op: BroadcastUserOp | null, signed: () => RpcUserOperation) => void
 
 /**
  * One send leaving this device: a user op handed to the bundler (`userOp` is
