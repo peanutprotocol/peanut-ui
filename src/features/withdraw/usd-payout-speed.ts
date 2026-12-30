@@ -17,7 +17,7 @@ export type UsdPayoutSpeedBlock = 'belowMinimum' | 'accountCannotTake'
 export interface UsdPayoutFeeParts {
     /** 0 when the fee has no percentage. */
     percent: number
-    /** The rest of the fee: its flat part, and what the rail or same day adds. */
+    /** The rest of the fee: its flat part, the part of a small payout, and what the rail or same day adds. */
     fixedUsd: number
 }
 
@@ -46,7 +46,13 @@ export interface UsdPayoutSpeedOption {
 
 export interface UsdRailFees {
     minimumAfterFeeUsd: string
-    rails: ({ rail: string; feeUsd: string; railFeeUsd: string; minimumUsd: string } & Partial<UsdPayoutQuote>)[]
+    rails: ({
+        rail: string
+        feeUsd: string
+        railFeeUsd: string
+        smallPayoutFeeUsd?: string
+        minimumUsd: string
+    } & Partial<UsdPayoutQuote>)[]
     schedule?: { active: boolean; bps: number; flatUsd: string }
 }
 
@@ -74,7 +80,7 @@ export function usdPayoutSpeedOptions({
             if (speed !== DEFAULT_USD_PAYOUT_SPEED) return []
             return [{ speed, railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null }]
         }
-        const { feeUsd, railFeeUsd, minimumUsd, bankReceivesUsd, totalUsd } = listed
+        const { feeUsd, railFeeUsd, smallPayoutFeeUsd = '0.00', minimumUsd, bankReceivesUsd, totalUsd } = listed
         // Only a wire can be refused by the account. Same-day ACH goes out next-day
         // where the bank cannot take same-day (apidocs, processing windows). Any
         // speed with a fee must leave the bank the provider's minimum.
@@ -104,7 +110,7 @@ export function usdPayoutSpeedOptions({
                     ? {
                           feeParts: {
                               percent: schedule.bps / 100,
-                              fixedUsd: (cents(schedule.flatUsd) + cents(railFeeUsd)) / 100,
+                              fixedUsd: (cents(schedule.flatUsd) + cents(railFeeUsd) + cents(smallPayoutFeeUsd)) / 100,
                           },
                       }
                     : {}),

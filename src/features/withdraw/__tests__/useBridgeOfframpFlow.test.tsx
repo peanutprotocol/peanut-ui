@@ -87,7 +87,7 @@ jest.mock('@/utils/bridge.utils', () => ({
 // bank amount typed in its currency (TASK-23054): the quote the review shows and
 // funds. Its rate (local currency per 1 USD) also converts the rail minimum. For
 // USD typed, its destinationAmount is the payout the review shows (TASK-25700).
-let mockQuote: { rate: string; sourceAmount?: string; destinationAmount?: string } | null = null
+let mockQuote: { rate: string; sourceAmount?: string; destinationAmount?: string; feeUsd?: string } | null = null
 // the last refresh failed: the quote stays, but is no longer current
 let mockQuoteError = false
 const mockQuoteRefetch = jest.fn()
@@ -1836,6 +1836,19 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
             ['2233.39', '2000'],
             ['50.00', '44.77'],
         ])
+    })
+
+    it('a small payout sends the fee on screen, and one worth more says it is free', async () => {
+        armHappyOfframp()
+        mockQuote = { rate: '0.9101', sourceAmount: '55.94', destinationAmount: '50', feeUsd: '1.00' }
+        const small = renderFlow({ destinationAmount: '50', step: 'review' })
+        expect(small.result.current).toMatchObject({ convertedFeeUsd: '1.00', amountToWithdraw: '55.94' })
+        await act(async () => small.result.current.handleCreateAndInitiateOfframp())
+        expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ bankReceives: '50', quotedFeeUsd: '1.00' })
+        small.unmount()
+
+        mockQuote = { rate: '0.9101', sourceAmount: '219.76', destinationAmount: '200', feeUsd: '0.00' }
+        expect(renderFlow({ destinationAmount: '200', step: 'review' }).result.current.convertedFeeUsd).toBeNull()
     })
 
     it('a rate that moved too far: the new price is read, and the user confirms again', async () => {

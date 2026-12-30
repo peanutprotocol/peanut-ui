@@ -53,6 +53,8 @@ interface WithdrawBankReviewViewProps {
     amount: string
     /** What the bank receives: currency from the account type, bank amount and rate from the quote. */
     payout: ReviewPayout
+    /** What a converted payout pays on top of its price; null while it is free. */
+    convertedFeeUsd?: string | null
     /** true while the first rate for a converting payout loads. */
     isRateLoading: boolean
     fromSendFlow: boolean
@@ -107,6 +109,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     bankAccount,
     amount,
     payout,
+    convertedFeeUsd = null,
     isRateLoading,
     fromSendFlow,
     verificationDeadline,
@@ -168,7 +171,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     // a dollar total without its fee read would look like the price
     const isPriced = !!amount && (!usdSpeed || !!usdSpeed.quote)
     const feeText = !usdSpeed
-        ? '$0'
+        ? formatBankAmount(convertedFeeUsd ?? 0, 'USD')
         : !usdSpeed.quote
           ? '-'
           : Number(usdSpeed.quote.feeUsd) > 0
@@ -354,7 +357,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
 
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
-            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
+            {(usdSpeed?.hasPayoutFee || convertedFeeUsd !== null) && <UpdatedTermsLine />}
             {onRetryQuote && (
                 <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />
             )}

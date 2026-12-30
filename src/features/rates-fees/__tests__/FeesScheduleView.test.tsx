@@ -47,6 +47,19 @@ describe('FeesScheduleView', () => {
         expect(screen.queryByText(/COP/)).toBeNull()
     })
 
+    it('names what a small withdrawal pays on top, only while the table has it', () => {
+        const label = 'Withdrawals below $100 in USD, EUR, GBP, MXN, COP'
+        const { unmount } = renderFees(FALLBACK_FEE_SCHEDULE)
+        expect(screen.queryByText(label)).toBeNull()
+        unmount()
+        renderFees(
+            withRows((row) =>
+                row.direction === 'deposit' ? {} : { withdrawSmallPayout: { feeUsd: '1.00', belowUsd: '100.00' } }
+            )
+        )
+        expect(screen.getByText(label).closest('.ds-data-row')).toHaveTextContent('+$1')
+    })
+
     const usdRows = () =>
         Array.from(
             screen.getByText('To a US bank').closest('.ds-data-row-group')!.querySelectorAll('.ds-data-row'),

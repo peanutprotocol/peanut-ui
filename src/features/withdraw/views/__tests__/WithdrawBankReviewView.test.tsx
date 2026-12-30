@@ -44,9 +44,11 @@ const Harness = ({
     onChangeAmount,
     usdSpeed,
     amount = '50',
+    convertedFeeUsd,
 }: {
     rail: string
     amount?: string
+    convertedFeeUsd?: string
     usdSpeed?: React.ComponentProps<typeof WithdrawBankReviewView>['usdSpeed']
     isLoading?: boolean
     account?: Account
@@ -65,6 +67,7 @@ const Harness = ({
         <WithdrawBankReviewView
             bankAccount={account}
             amount={amount}
+            convertedFeeUsd={convertedFeeUsd}
             payout={{ currency, bankConvertsTo, enteredInBankCurrency: false, ...bankAmount }}
             isRateLoading={false}
             fromSendFlow={false}
@@ -525,6 +528,22 @@ describe('WithdrawBankReviewView — the amount leads in the currency the user t
         expect(rowOf('Bank gets')).toHaveTextContent('€2,000')
         expect(rowOf('Fee')).toHaveTextContent('$0')
         expect(rowOf('Total')).toHaveTextContent('$50')
+    })
+
+    it('a small payout shows its fee, the total with it, and the terms that a confirm accepts', () => {
+        renderWithIntl(
+            <Harness
+                rail="sepa"
+                amount="55.94"
+                convertedFeeUsd="1.00"
+                bankAmount={{ amount: '50', rate: '0.9101', enteredInBankCurrency: true }}
+            />
+        )
+        const rowOf = (label: string) => screen.getByText(label).closest('.ds-data-row')
+        expect(rowOf('Bank gets')).toHaveTextContent('€50')
+        expect(rowOf('Fee')).toHaveTextContent('$1')
+        expect(rowOf('Total')).toHaveTextContent('$55.94')
+        expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument()
     })
 
     it('typed in USD: the USD leads, the bank amount follows', () => {

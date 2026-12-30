@@ -17,7 +17,7 @@ import { formatBankAmount } from '@/utils/currency'
 import { type FC } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
-import { type UsdPayoutQuote } from '../usd-payout-speed'
+import { type BankCost } from '../types'
 import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawAmountViewProps {
@@ -54,10 +54,11 @@ interface WithdrawAmountViewProps {
         onDenominationChange: (symbol: string) => void
     }
     /**
-     * Set for a dollar bank account (TASK-26382): the field takes what the bank gets, in cents. `quote` is what
-     * that costs by standard ACH, shown while there is a fee.
+     * Set for a dollar bank account (TASK-26382): the field takes what the bank gets, in cents.
      */
-    usdBank?: { quote: UsdPayoutQuote | null }
+    isUsdBank?: boolean
+    /** What a bank withdrawal costs (dollars by standard ACH), shown while there is a fee. */
+    cost?: BankCost | null
     /** The amount is above the balance: "Add $X" and "Withdraw $<balance>" replace Continue (TASK-25467). */
     shortfall?: WithdrawShortfall
     /** A new value fills the balance into the field, as a tap on the balance row does. */
@@ -81,7 +82,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
     isCryptoWithdraw,
     limitsValidation,
     bankAmount,
-    usdBank,
+    isUsdBank = false,
+    cost,
     shortfall,
     fillBalanceRequest,
 }) => {
@@ -136,7 +138,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                                 symbol: '$',
                                 price: 1,
                                 // USDC decimals, to be able to pay exactly; a bank takes cents
-                                decimals: usdBank ? 2 : 6,
+                                decimals: isUsdBank ? 2 : 6,
                             }}
                             walletBalance={walletBalance}
                             balanceFillAmount={balanceFillAmount}
@@ -147,15 +149,15 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                     )}
                 </Field>
 
-                {usdBank?.quote && Number(usdBank.quote.feeUsd) > 0 && (
+                {cost && Number(cost.feeUsd) > 0 && (
                     <Card position="solo" className="w-full px-4 py-0" data-testid="withdraw-amount-cost">
                         <DataRowGroup>
                             <DataRow
                                 label={tBank('bankReceives')}
-                                value={formatBankAmount(usdBank.quote.bankReceivesUsd, 'USD')}
+                                value={formatBankAmount(cost.bankReceives, cost.currency)}
                             />
-                            <DataRow label={tBank('fee')} value={formatBankAmount(usdBank.quote.feeUsd, 'USD')} />
-                            <DataRow label={tBank('total')} value={formatBankAmount(usdBank.quote.totalUsd, 'USD')} />
+                            <DataRow label={tBank('fee')} value={formatBankAmount(cost.feeUsd, 'USD')} />
+                            <DataRow label={tBank('total')} value={formatBankAmount(cost.totalUsd, 'USD')} />
                         </DataRowGroup>
                     </Card>
                 )}

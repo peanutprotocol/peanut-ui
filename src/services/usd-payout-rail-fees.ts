@@ -29,13 +29,15 @@ export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null
         if (!isRecord(entry) || typeof entry.rail !== 'string' || !isUsdAmount(entry.feeUsd)) return null
         if (!isUsdAmount(entry.railFeeUsd) || !isUsdAmount(entry.minimumUsd)) return null
         if (!isKnownRail(entry.rail)) continue
-        const { feeUsd, railFeeUsd, minimumUsd, bankReceivesUsd, totalUsd } = entry
+        const { feeUsd, railFeeUsd, smallPayoutFeeUsd, minimumUsd, bankReceivesUsd, totalUsd } = entry
         const hasSum = bankReceivesUsd !== undefined || totalUsd !== undefined
         if (hasSum && (!isUsdAmount(bankReceivesUsd) || !isUsdAmount(totalUsd))) return null
         rails.push({
             rail: entry.rail,
             feeUsd,
             railFeeUsd,
+            // only words about the fee: a table from before it stands
+            smallPayoutFeeUsd: isUsdAmount(smallPayoutFeeUsd) ? smallPayoutFeeUsd : '0.00',
             minimumUsd,
             ...(isUsdAmount(bankReceivesUsd) && isUsdAmount(totalUsd) ? { bankReceivesUsd, totalUsd } : {}),
         })

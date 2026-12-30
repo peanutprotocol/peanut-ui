@@ -1417,7 +1417,7 @@ export interface paths {
                         };
                         onBehalfOf: string;
                         provider?: string;
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies. */
                         quotedFeeUsd?: string;
                         sendLinkPubKey?: string;
                         sendLinkSignature?: string;
@@ -1548,7 +1548,7 @@ export interface paths {
                             wireMessage?: string;
                         };
                         provider?: string;
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies. */
                         quotedFeeUsd?: string;
                         sendLinkPubKey: string;
                         signature: string;
@@ -1684,6 +1684,7 @@ export interface paths {
                         "application/json": {
                             destinationAmount?: string;
                             destinationCurrency: string;
+                            feeUsd?: string;
                             rate: string;
                             sourceAmount?: string;
                             updatedAt: string;
@@ -1738,6 +1739,7 @@ export interface paths {
                                 minimumUsd: string;
                                 rail: "ach" | "ach_same_day" | "wire";
                                 railFeeUsd: string;
+                                smallPayoutFeeUsd: string;
                                 totalUsd?: string;
                             }[];
                             schedule?: {
@@ -6237,6 +6239,10 @@ export interface paths {
                                 residency?: string;
                                 withdrawFreeMonthlyUsd?: string;
                                 withdrawPctFee?: string;
+                                withdrawSmallPayout?: {
+                                    belowUsd: string;
+                                    feeUsd: string;
+                                };
                             }[];
                             card: {
                                 issuanceUsd: string;

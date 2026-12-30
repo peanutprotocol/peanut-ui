@@ -1402,6 +1402,7 @@ export async function demoRespond(
                 rail: name,
                 feeUsd: feeUsd.toFixed(2),
                 railFeeUsd: feeUsd.toFixed(2),
+                smallPayoutFeeUsd: '0.00',
                 minimumUsd: (1 + feeUsd).toFixed(2),
                 ...((bankReceives || total) && {
                     bankReceivesUsd: bank.toFixed(2),

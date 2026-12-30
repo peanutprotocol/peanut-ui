@@ -53,7 +53,8 @@ export default function WithdrawRoot() {
                 limitsValidation={flow.limitsValidation}
                 shortfall={flow.shortfall}
                 fillBalanceRequest={flow.fillBalanceRequest}
-                usdBank={flow.usdBank}
+                isUsdBank={flow.isUsdBank}
+                cost={flow.bankCost}
                 bankAmount={
                     bankAmount?.rate
                         ? {

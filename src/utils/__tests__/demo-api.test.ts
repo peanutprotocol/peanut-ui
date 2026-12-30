@@ -484,9 +484,9 @@ describe('demoRespond — USD payout fee table (PEANUT-UI-V2F)', () => {
         expect(res.status).toBe(200)
         const table = parseUsdPayoutRailFees(await res.json())
         expect(table?.rails).toEqual([
-            { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
-            { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
-            { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', minimumUsd: '21.00' },
+            { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+            { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+            { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', smallPayoutFeeUsd: '0.00', minimumUsd: '21.00' },
         ])
     })
 

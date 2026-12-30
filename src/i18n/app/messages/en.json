@@ -1095,7 +1095,9 @@
                 "cryptoL2Withdrawals": "Other L2s and networks",
                 "cryptoL2Quoted": "Shown in quote",
                 "eurSepaIn": "EUR · SEPA (in)",
-                "eurSepaOut": "EUR · SEPA (out)"
+                "eurSepaOut": "EUR · SEPA (out)",
+                "smallPayout": "Withdrawals below {amount}",
+                "smallPayoutBanks": "Withdrawals below {amount} in USD, EUR, GBP, MXN, COP"
             },
             "notes": {
                 "bankTransfers": "When a transfer changes currency, the cost is already in the rate.",

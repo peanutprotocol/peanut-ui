@@ -2635,7 +2635,7 @@
 										"type": "string"
 									},
 									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
 										"type": "string"
 									},
@@ -3063,7 +3063,7 @@
 										"type": "string"
 									},
 									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
 										"type": "string"
 									},
@@ -3447,6 +3447,9 @@
 										"destinationCurrency": {
 											"type": "string"
 										},
+										"feeUsd": {
+											"type": "string"
+										},
 										"rate": {
 											"type": "string"
 										},
@@ -3557,6 +3560,9 @@
 													"railFeeUsd": {
 														"type": "string"
 													},
+													"smallPayoutFeeUsd": {
+														"type": "string"
+													},
 													"totalUsd": {
 														"type": "string"
 													}
@@ -3565,6 +3571,7 @@
 													"rail",
 													"feeUsd",
 													"railFeeUsd",
+													"smallPayoutFeeUsd",
 													"minimumUsd"
 												],
 												"type": "object"
@@ -11518,6 +11525,24 @@
 													"withdrawPctFee": {
 														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
+													},
+													"withdrawSmallPayout": {
+														"additionalProperties": false,
+														"properties": {
+															"belowUsd": {
+																"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+																"type": "string"
+															},
+															"feeUsd": {
+																"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+																"type": "string"
+															}
+														},
+														"required": [
+															"feeUsd",
+															"belowUsd"
+														],
+														"type": "object"
 													}
 												},
 												"required": [

@@ -4,15 +4,20 @@ const TABLE = {
     currency: 'USD',
     minimumAfterFeeUsd: '1.00',
     rails: [
-        { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
-        { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
-        { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', minimumUsd: '21.00' },
+        { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+        { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+        { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', smallPayoutFeeUsd: '0.00', minimumUsd: '21.00' },
     ],
 }
 
 describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
     it('accepts a valid fee table', () => {
         expect(parseUsdPayoutRailFees(TABLE)).toEqual(TABLE)
+    })
+
+    it('reads a table from before the small payout fee as one without it', () => {
+        const older = { ...TABLE, rails: TABLE.rails.map(({ smallPayoutFeeUsd: _absent, ...rail }) => rail) }
+        expect(parseUsdPayoutRailFees(older)).toEqual(TABLE)
     })
 
     it('accepts an empty rail list', () => {

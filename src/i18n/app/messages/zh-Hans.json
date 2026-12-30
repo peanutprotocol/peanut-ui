@@ -1095,7 +1095,9 @@
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
                 "eurSepaIn": "EUR · SEPA（汇入）",
-                "eurSepaOut": "EUR · SEPA（汇出）"
+                "eurSepaOut": "EUR · SEPA（汇出）",
+                "smallPayout": "低于 {amount} 的提现",
+                "smallPayoutBanks": "低于 {amount} 的 USD、EUR、GBP、MXN、COP 提现"
             },
             "notes": {
                 "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",

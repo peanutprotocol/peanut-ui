@@ -157,6 +157,7 @@ export default function BridgeBankWithdrawView() {
                     bankAccount={bankAccount}
                     amount={amountToWithdraw}
                     payout={flow.payout}
+                    convertedFeeUsd={flow.convertedFeeUsd}
                     isRateLoading={flow.isRateLoading}
                     fromSendFlow={fromSendFlow}
                     verificationDeadline={flow.advisoryDeadline}

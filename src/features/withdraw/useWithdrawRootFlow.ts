@@ -35,7 +35,7 @@ import { DEFAULT_USD_PAYOUT_SPEED } from './usd-payout-speed'
 import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
-import { WITHDRAW_ROOT_STEPS } from './types'
+import { WITHDRAW_ROOT_STEPS, type BankCost } from './types'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from './add-money-return'
 import type { WithdrawShortfall } from './components/WithdrawShortfallActions'
@@ -223,8 +223,41 @@ export function useWithdrawRootFlow() {
     })
     const usdOption = usdPrice.options.find(({ speed }) => speed === DEFAULT_USD_PAYOUT_SPEED)
     const usdQuote = (pricedCents === usdCents && usdOption?.quote) || null
-    /** What the typed dollars cost; null until priced, and the review checks it again. */
-    const usdCost = usdQuote ? Number(usdQuote.totalUsd) : null
+    // A small payout in another currency pays a flat fee on top of its price: the quote for the amount has it.
+    const convertedSum = !bankCurrency
+        ? null
+        : isBankFieldInUsd
+          ? { sourceAmount: usdAmountInCents(rawTokenAmount) ?? undefined }
+          : { destinationAmount: destinationAmount || undefined }
+    const convertedKey = JSON.stringify(convertedSum)
+    const pricedKey = useDebounce(convertedKey, 300)
+    const isConvertedPriced = pricedKey === convertedKey && !!Object.values(convertedSum ?? {})[0]
+    const { quote: convertedQuote } = useBridgeOfframpQuote({
+        currency: isConvertedPriced ? bankCurrency : null,
+        ...convertedSum,
+        enabled: stepper.step === 'amount',
+    })
+    /** What the typed amount costs; null until priced, and the review checks it again. */
+    const bankCost: BankCost | null = usdQuote
+        ? {
+              currency: 'USD',
+              bankReceives: usdQuote.bankReceivesUsd,
+              feeUsd: usdQuote.feeUsd,
+              totalUsd: usdQuote.totalUsd,
+          }
+        : isConvertedPriced &&
+            bankCurrency &&
+            convertedQuote?.destinationAmount &&
+            convertedQuote.sourceAmount &&
+            Number(convertedQuote.feeUsd) > 0
+          ? {
+                currency: bankCurrency.toUpperCase(),
+                bankReceives: convertedQuote.destinationAmount,
+                feeUsd: convertedQuote.feeUsd!,
+                totalUsd: convertedQuote.sourceAmount,
+            }
+          : null
+    const usdCost = bankCost ? Number(bankCost.totalUsd) : null
 
     // The USD floor under every bank payout. No amount-step minimum for crypto:
     // same-chain (Arbitrum) withdrawals are direct transfers with no floor,
@@ -681,8 +714,10 @@ export function useWithdrawRootFlow() {
         isCryptoFromSend,
         isBankFromSend,
         selectedMethod,
-        // a dollar bank account: what the typed amount costs (TASK-26382)
-        usdBank: isUsdBank ? { quote: usdQuote } : undefined,
+        // a dollar bank account takes whole cents (TASK-26382)
+        isUsdBank,
+        // what the typed amount costs, for a bank account of any currency
+        bankCost,
         // bank amount typed in its currency (TASK-23054): null outside EUR, GBP, MXN and COP accounts
         bankAmount: bankCurrency
             ? {

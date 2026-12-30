@@ -102,6 +102,7 @@ export function useUsdPayoutSpeeds({
                     ...(table?.rails.filter(({ rail }) => rail !== speed) ?? []),
                     {
                         railFeeUsd: '0.00',
+                        smallPayoutFeeUsd: '0.00',
                         minimumUsd: '1.00',
                         ...table?.rails.find(({ rail }) => rail === speed),
                         rail: speed,

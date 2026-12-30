@@ -255,20 +255,56 @@ export function getMonthlyFreeUsd(
     return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
 }
 
+/** What a withdrawal that brings the bank less than `belowUsd` pays on top, by the public table; null for none. */
+export function getSmallPayout(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): { feeUsd: number; belowUsd: number } | null {
+    if (direction !== 'withdraw') return null
+    const small = schedule.bankTransfers.find(
+        (row) => row.currency === currency && row.withdrawSmallPayout
+    )?.withdrawSmallPayout
+    return small ? { feeUsd: Number(small.feeUsd), belowUsd: Number(small.belowUsd) } : null
+}
+
 /**
- * The percentage fee inside a USD withdrawal of `totalUsd`, in dollars, as the API counts it: on what the bank
- * gets, rounded to the cent, for the largest sum whose own total fits.
+ * The fees inside a withdrawal of `totalUsd`, in dollars, as the API counts them: on what the bank gets, to the
+ * cent, for the largest sum whose own total fits. `flatFeeUsd` is known before and only takes its room.
  */
-export function usdPayoutPctFee(totalUsd: number, pctFee: number, monthlyFreeUsd: number, flatFeeUsd = 0): number {
+export function payoutFeesInTotal(
+    totalUsd: number,
+    {
+        pctFee = 0,
+        monthlyFreeUsd = 0,
+        flatFeeUsd = 0,
+        small = null,
+    }: {
+        pctFee?: number
+        monthlyFreeUsd?: number
+        flatFeeUsd?: number
+        small?: { feeUsd: number; belowUsd: number } | null
+    }
+): { pctUsd: number; smallUsd: number } {
+    const toCents = (usd: number) => Math.round(usd * 100)
     const bps = Math.round(pctFee * 10_000)
-    const freeCents = Math.round(monthlyFreeUsd * 100)
-    const available = Math.round((totalUsd - flatFeeUsd) * 100)
-    if (available <= freeCents) return 0
-    const feeCents = (bankCents: number) => Math.round((Math.max(0, bankCents - freeCents) * bps) / 10_000)
-    // the exact share, a cent above it, then down to the first that fits
-    let bankCents = Math.floor((available * 10_000 + freeCents * bps) / (10_000 + bps)) + 1
-    while (bankCents + feeCents(bankCents) > available) bankCents--
-    return (available - bankCents) / 100
+    const freeCents = toCents(monthlyFreeUsd)
+    const belowCents = small ? toCents(small.belowUsd) : 0
+    const pct = (bank: number) => Math.round((Math.max(0, bank - freeCents) * bps) / 10_000)
+    const smallFee = (bank: number) =>
+        !small || bank >= belowCents || (freeCents > 0 && bank <= freeCents)
+            ? 0
+            : Math.min(toCents(small.feeUsd), belowCents + pct(belowCents) - bank - pct(bank))
+    const available = Math.max(0, toCents(totalUsd - flatFeeUsd))
+    let bank = 0
+    let tooMuch = available + 1
+    while (tooMuch - bank > 1) {
+        const middle = Math.floor((bank + tooMuch) / 2)
+        if (middle + pct(middle) + smallFee(middle) <= available) bank = middle
+        else tooMuch = middle
+    }
+    const smallCents = bank > 0 ? smallFee(bank) : 0
+    return { pctUsd: bank > 0 && bps > 0 ? (available - bank - smallCents) / 100 : 0, smallUsd: smallCents / 100 }
 }
 
 /** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */

@@ -719,13 +719,14 @@ export function useBridgeOfframpFlow() {
 
             // What the bank must get, exactly as the review shows it. A dollar total has none: the fee comes out of it.
             const bankReceives = usdBankSum ?? quote?.destinationAmount
+            const quotedFeeUsd = isUsdPayout ? usdQuote?.feeUsd : quote?.feeUsd
             const request = held?.request ?? {
                 // note: for bank withdrawals, minimum $1 is required
                 // reference: https://apidocs.bridge.xyz/docs/transaction-costs
                 amount: amountUsd,
                 ...(bankReceives && { bankReceives }),
                 // the fee is the backend's to set; this is the one the review shows, for it to check
-                ...(usdQuote && { quotedFeeUsd: usdQuote.feeUsd }),
+                ...(quotedFeeUsd !== undefined && { quotedFeeUsd }),
                 onBehalfOf: user.user.bridgeCustomerId,
                 source: {
                     currency: PEANUT_WALLET_TOKEN_SYMBOL.toLowerCase(),
@@ -958,6 +959,8 @@ export function useBridgeOfframpFlow() {
             void setDestinationAmountParam(null)
         },
         payout,
+        // a small payout in another currency pays a flat fee on top of its price (usd-payout-fee.ts in the API)
+        convertedFeeUsd: accountCurrency && Number(quote?.feeUsd) > 0 ? quote!.feeUsd! : null,
         isRateLoading: !!accountCurrency && !quote && bankQuote.isFetching,
         // a quote that failed: the review offers a retry, and the confirm waits for a current one
         retryQuote:
