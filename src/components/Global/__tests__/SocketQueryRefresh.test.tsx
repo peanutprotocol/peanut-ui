@@ -1,5 +1,12 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react'
-import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import {
+    focusManager,
+    onlineManager,
+    QueryClient,
+    QueryClientProvider,
+    useInfiniteQuery,
+    useQuery,
+} from '@tanstack/react-query'
 import type { InvalidateQueryFilters } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
@@ -591,6 +598,50 @@ describe('live Home totals', () => {
         expect(client.getQueryData(walletKey)).toBe(115n)
         expect(client.getQueryData(homeKey)).toEqual(['latest'])
     })
+    it.each(['card', 'foreground', 'socket'])(
+        'recovers an open Activity read that predates a %s notice',
+        async (trigger) => {
+            const { App, client } = makeApp()
+            const key = [TRANSACTIONS, 'infinite', { limit: 20 }]
+            let finish!: (value: string[]) => void
+            const read = jest
+                .fn(async () => ['card charge'])
+                .mockImplementationOnce(
+                    () =>
+                        new Promise<string[]>((resolve) => {
+                            finish = resolve
+                        })
+                )
+            const { result } = renderHook(
+                () =>
+                    useInfiniteQuery({
+                        queryKey: key,
+                        queryFn: read,
+                        initialPageParam: '',
+                        getNextPageParam: () => undefined,
+                        initialData: { pages: [['old']], pageParams: [''] },
+                        staleTime: 30000,
+                    }),
+                { wrapper: App }
+            )
+            emit('connect', undefined)
+            void client.refetchQueries({ queryKey: key })
+            if (trigger === 'card') {
+                emit('rain_card_balance_changed', { reason: 'transaction_completed' })
+            } else if (trigger === 'foreground') {
+                act(() => focusManager.setFocused(false))
+                act(() => focusManager.setFocused(true))
+            } else {
+                emit('connect', undefined)
+            }
+            await advance(2100)
+            finish(['old'])
+            await advance(120)
+            expect(result.current.data?.pages).toEqual([['card charge']])
+            expect(read).toHaveBeenCalledTimes(2)
+        }
+    )
+
     it('catches up a slow Activity read without delaying the wallet correction', async () => {
         const { client, wallet, history } = watch()
         let finish!: (entries: string[]) => void
