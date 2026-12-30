@@ -4054,6 +4054,8 @@ const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
             `${USD_REVIEW_ROUTE}&destinationAmount=100`,
             { isOn: true }
         ),
+        // the read is tried twice first
+        waitFor: 'text=We could not read the fee.',
         rejects: { 'GET /bridge/offramp/rail-fees': { status: 503, body: { error: 'down' } } },
     },
     'withdraw-eur-review': {
