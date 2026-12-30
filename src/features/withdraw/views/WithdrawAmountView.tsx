@@ -16,6 +16,7 @@ import { type FlowErrorState } from '@/interfaces/interfaces'
 import { formatBankAmount } from '@/utils/currency'
 import { type FC } from 'react'
 import { useTranslations } from 'next-intl'
+import { spendableBalanceOffer } from '../amount-validation'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
 import { type BankCost } from '../types'
 import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
@@ -134,7 +135,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             walletBalance={walletBalance}
                             // the balance row is USD and the field is the bank currency:
                             // floor the USD to cents first so the fill never quotes above it
-                            balanceFillAmount={(Math.floor(balanceFillAmount * 100) / 100) * bankAmount.rate}
+                            balanceFillAmount={(spendableBalanceOffer(balanceFillAmount, 0) ?? 0) * bankAmount.rate}
                             onBalanceFilled={onBalanceFilled}
                             fillBalanceRequest={fillBalanceRequest}
                         />

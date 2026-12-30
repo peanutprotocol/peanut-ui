@@ -6,6 +6,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { formatBankAmount } from '@/utils/currency'
+import { spendableBalanceOffer } from '../amount-validation'
 import { useContinueAfterBalance } from './useContinueAfterBalance'
 
 /** A withdrawal larger than the balance (TASK-25467): what the step offers instead of its own button. */
@@ -48,7 +49,7 @@ export function WithdrawShortfallActions({
     if (!shortfall) return <>{children}</>
     const { gapUsd, bankSent } = shortfall
     // floored like the balance row, so the label never claims more than the wallet holds
-    const balance = Math.floor(shortfall.balanceUsd * 100) / 100
+    const balance = spendableBalanceOffer(shortfall.balanceUsd, 0) ?? 0
     return (
         <>
             {bankSent && (
