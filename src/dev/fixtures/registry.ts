@@ -5536,11 +5536,11 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // TASK-26216: the same review with the fee of 1 January 2027, 0.30% on every rail and
+    // TASK-26216: the same review with the fee on, 0.30% on every rail and
     // $5 more by same-day ACH, as the API states it for $100. The Fee row has the total of the picked speed.
     'withdraw-usd-same-day-fee': {
         route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
-        about: 'USD withdrawal review from 1 January 2027: the fee is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
+        about: 'USD withdrawal review with the fee on: it is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
         balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
@@ -9981,14 +9981,14 @@ Object.assign(FIXTURES, {
     },
     'profile-exchange-rate-fees-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab from 1 January 2027: 0.3% to a US bank, with same day +$5 and wire +$20 on top.',
+        about: 'The Fees tab with the fee on: 0.3% to a US bank, with same day +$5 and wire +$20 on top.',
         responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },
     'profile-exchange-rate-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate'],
         route: '/profile/exchange-rate?cur=USD&dir=withdraw',
-        about: 'Withdrawing dollars from 1 January 2027: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
+        about: 'Withdrawing dollars with the fee on: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
         responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
