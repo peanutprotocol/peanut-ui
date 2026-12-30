@@ -85,7 +85,7 @@ export function RateConverterCard({
     const pctFeeLocal = !pctFee
         ? 0
         : isUsd && !isAdd
-          ? usdPayoutPctFee(parsedAmount, pctFee, monthlyFreeUsd)
+          ? usdPayoutPctFee(parsedAmount, pctFee, monthlyFreeUsd, flatFeeLocal)
           : parsedAmount * pctFee
 
     const convertedAmount =
@@ -227,10 +227,15 @@ export function RateConverterCard({
                         label={tCommon('peanutFee')}
                         value={
                             pctFee === null
-                                ? usdFees.ach
+                                ? // the free month waives the flat part too
+                                  monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd
+                                    ? formatBankAmount(0, currency)
+                                    : usdFees.ach
                                 : monthlyFreeUsd > 0
                                   ? formatBankAmount(pctFeeLocal, currency)
-                                  : formatDepositFee(parsedAmount, currency, pctFee)
+                                  : isUsdWithdrawal && parsedAmount > 0
+                                    ? `${formatFeePercent(pctFee * 100)} (${formatBankAmount(pctFeeLocal, currency)})`
+                                    : formatDepositFee(parsedAmount, currency, pctFee)
                         }
                         moreInfoText={usdFeeInfo || undefined}
                     />

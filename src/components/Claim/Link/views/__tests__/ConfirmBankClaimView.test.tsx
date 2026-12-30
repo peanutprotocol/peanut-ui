@@ -109,14 +109,19 @@ describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () =>
     const account = details({ type: 'us', accountNumber: '123456789', routingNumber: '021000021', country: 'USA' })
 
     it('shows the fee, what the bank gets and the terms the claim accepts', () => {
-        renderConfirm(account, { fee: { feeUsd: '0.30', bankReceivesUsd: '99.70' } })
+        renderConfirm(account, { fee: { feeUsd: '0.30', bankReceivesUsd: '99.70', totalUsd: '100.00' } })
         expect(screen.getByText('$0.30')).toBeInTheDocument()
         expect(screen.getByText('$99.70')).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument()
     })
 
     it('says in the tooltip what the fee is made of', () => {
-        const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70', feeParts: { percent: 0.3, fixedUsd: 0 } }
+        const fee = {
+            feeUsd: '0.30',
+            bankReceivesUsd: '99.70',
+            totalUsd: '100.00',
+            feeParts: { percent: 0.3, fixedUsd: 0 },
+        }
         renderConfirm(account, { fee })
         fireEvent.click(screen.getByRole('button', { name: 'More info' }))
         expect(screen.getByRole('tooltip')).toHaveTextContent('0.3%')
@@ -130,7 +135,7 @@ describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () =>
     })
 
     it('a changed fee is read above the button, and confirmed with it, not with Retry', () => {
-        const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70' }
+        const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70', totalUsd: '100.00' }
         renderConfirm(account, { fee, error: 'The fee is now $0.30.', isFeeChange: true })
         expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
         const button = screen.getByRole('button', { name: 'Receive now' })

@@ -85,6 +85,7 @@ const mockSetScannedRecipient = jest.fn()
 const mockWithdrawFlow = {
     error: { showError: false, errorMessage: '' },
     setError: mockSetError,
+    isMaxWithdrawal: false,
     setIsMaxWithdrawal: mockSetIsMaxWithdrawal,
     selectedMethod: null as any,
     selectedBankAccount: null as any,
@@ -129,6 +130,37 @@ jest.mock('@/utils/bridge.utils', () => ({
     getMinimumAmount: jest.fn(() => 1),
     railJurisdictionForBank: jest.fn(() => 'US'),
 }))
+
+// a dollar account (TASK-26382): what the typed dollars cost by standard ACH, as the API prices them
+let mockAchFeeUsd: number | null = 0
+const mockPricedSums: unknown[] = []
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: ({
+        enabled,
+        sum,
+    }: {
+        enabled: boolean
+        sum: { bankReceives?: string; amountUsd?: string } | null
+    }) => {
+        if (enabled) mockPricedSums.push(sum)
+        if (!enabled || !sum || mockAchFeeUsd === null) return { options: [] }
+        const bank = sum.bankReceives ? Number(sum.bankReceives) : Number(sum.amountUsd) - mockAchFeeUsd
+        return {
+            options: [
+                {
+                    speed: 'ach',
+                    minimumUsd: '1.00',
+                    quote: {
+                        feeUsd: mockAchFeeUsd.toFixed(2),
+                        bankReceivesUsd: bank.toFixed(2),
+                        totalUsd: (bank + mockAchFeeUsd).toFixed(2),
+                    },
+                },
+            ],
+        }
+    },
+}))
+jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value }))
 
 // bank amount typed in its currency (TASK-23054): the quote rate the amount step converts with
 let mockBankRate: string | null = '0.9'
@@ -1337,7 +1369,7 @@ describe('GROUP 6: Continue never dead-buttons', () => {
         renderWithdraw({ step: 'amount', amount: '50' })
 
         fireEvent.click(screen.getByText('Continue'))
-        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&amount=50')
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&destinationAmount=50.00')
     })
 
     test('Manteca account routes to the Manteca flow, not the bank branch', () => {
@@ -1424,6 +1456,64 @@ describe('GROUP 7: Native sub-view mounting', () => {
 // ============================================================
 // GROUP 8: a short balance adds money in place (TASK-25467)
 // ============================================================
+// ============================================================
+// GROUP 7b: a dollar account gets the dollars typed, the fee is on top (TASK-26382)
+// ============================================================
+describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
+    beforeEach(() => {
+        mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'us', title: 'Bank' }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-1', type: 'us', details: { countryName: 'us' } }
+        mockAchFeeUsd = 0.3
+        mockPricedSums.length = 0
+    })
+    afterEach(() => {
+        mockAchFeeUsd = 0
+        mockWithdrawFlow.isMaxWithdrawal = false
+        mockSetIsMaxWithdrawal.mockReset()
+    })
+    const type = (value: string) => fireEvent.change(screen.getByTestId('amount-field'), { target: { value } })
+
+    test('shows what the bank gets, the fee and the total, and hands on the sum for the bank', async () => {
+        renderWithdraw({ step: 'amount' })
+        type('50')
+        expect(mockPricedSums.at(-1)).toEqual({ bankReceives: '50.00' })
+        expect(screen.getByTestId('withdraw-amount-cost')).toHaveTextContent('Bank gets$50Fee$0.30Total$50.30')
+        fireEvent.click(screen.getByText('Continue'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&destinationAmount=50.00')
+        )
+    })
+
+    test('shows no rows while there is no fee', () => {
+        mockAchFeeUsd = 0
+        renderWithdraw({ step: 'amount' })
+        type('50')
+        expect(screen.queryByTestId('withdraw-amount-cost')).toBeNull()
+    })
+
+    test('a balance short by the fee alone says so, and offers the gap or the balance', async () => {
+        renderWithdraw({ step: 'amount' })
+        type('100')
+        expect(screen.queryByText('Continue')).toBeNull()
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $100')
+        expect(mockAddMoneyArgs).toMatchObject({ targetUsd: 100.3 })
+        await waitFor(() =>
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'With the fee this costs $100.30, more than your balance.',
+            })
+        )
+    })
+
+    test('a fee that cannot be read does not hold Continue: the review does', () => {
+        mockAchFeeUsd = null
+        renderWithdraw({ step: 'amount' })
+        type('100')
+        expect(screen.getByText('Continue')).not.toBeDisabled()
+    })
+})
+
 describe('GROUP 8: add money on the amount step', () => {
     beforeEach(() => {
         mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'us', title: 'Bank' }
@@ -1463,17 +1553,25 @@ describe('GROUP 8: add money on the amount step', () => {
 
     test('"Withdraw $<balance>" fills the balance and continues to the review in one tap, with that amount', async () => {
         mockUseRealAmountInput = true
+        mockAchFeeUsd = 0.3
+        mockSetIsMaxWithdrawal.mockImplementation((isMax: boolean) => {
+            mockWithdrawFlow.isMaxWithdrawal = isMax
+        })
         try {
             renderWithdraw({ step: 'amount', amount: '120' })
             fireEvent.click(await screen.findByTestId('withdraw-balance'))
 
             // Continue's own route, with the balance and never the $120 asked
             await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
-            expect(mockRouterPush.mock.calls[0][0]).toContain('amount=100')
+            // as the total: the fee comes out of it
+            expect(mockRouterPush.mock.calls[0][0]).toContain('&amount=100')
             expect(mockRouterPush.mock.calls[0][0]).not.toContain('120')
             expect(mockSetIsMaxWithdrawal).toHaveBeenLastCalledWith(true)
         } finally {
             mockUseRealAmountInput = false
+            mockAchFeeUsd = 0
+            mockWithdrawFlow.isMaxWithdrawal = false
+            mockSetIsMaxWithdrawal.mockReset()
         }
     })
 

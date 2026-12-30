@@ -307,17 +307,21 @@ export function ReceiptDetailsCard({
                     />
                 )}
 
-                {rowVisibilityConfig.fee && <DataRow label={t('rows.fee')} value={feeDisplay} />}
-
-                {rowVisibilityConfig.peanutFee && (
-                    <DataRow label={tCommon('peanutFee')} value={tCommon('sponsoredByPeanut')} />
-                )}
-
                 {rowVisibilityConfig.bankReceives && (
                     <DataRow
                         label={t('rows.bankReceives')}
                         value={formatBankAmount(transaction.payoutReceivedUsd as number, 'USD')}
                     />
+                )}
+
+                {rowVisibilityConfig.fee && <DataRow label={t('rows.fee')} value={feeDisplay} />}
+
+                {rowVisibilityConfig.bankReceives && (
+                    <DataRow label={t('rows.total')} value={formatBankAmount(transaction.amount, 'USD')} />
+                )}
+
+                {rowVisibilityConfig.peanutFee && (
+                    <DataRow label={tCommon('peanutFee')} value={tCommon('sponsoredByPeanut')} />
                 )}
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="money" />}

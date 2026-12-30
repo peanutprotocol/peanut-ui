@@ -1,168 +1,91 @@
 import {
     DEFAULT_USD_PAYOUT_SPEED,
     effectiveUsdPayoutSpeed,
-    usdAmountReceived,
     usdPayoutSpeedOptions,
+    type UsdRailFees,
 } from '../usd-payout-speed'
 
-const FEES = {
+const rail = (name: string, feeUsd: string, railFeeUsd: string, minimumUsd: string) => ({
+    rail: name,
+    feeUsd,
+    railFeeUsd,
+    minimumUsd,
+})
+/** The table with no payout fee, before an amount is typed. */
+const FEES: UsdRailFees = {
     minimumAfterFeeUsd: '1.00',
     rails: [
-        { rail: 'ach', feeUsd: '0.00' },
-        { rail: 'ach_same_day', feeUsd: '0.00' },
-        { rail: 'wire', feeUsd: '20.00' },
+        rail('ach', '0.00', '0.00', '1.00'),
+        rail('ach_same_day', '0.00', '0.00', '1.00'),
+        rail('wire', '20.00', '20.00', '21.00'),
     ],
 }
+/** The table for $100 at the bank, with 0.3% and $5 for same day. */
+const CHARGED: UsdRailFees = {
+    minimumAfterFeeUsd: '1.00',
+    rails: [
+        { ...rail('ach', '0.30', '0.00', '1.00'), bankReceivesUsd: '100.00', totalUsd: '100.30' },
+        { ...rail('ach_same_day', '5.30', '5.00', '6.00'), bankReceivesUsd: '100.00', totalUsd: '105.30' },
+        { ...rail('wire', '20.30', '20.00', '21.00'), bankReceivesUsd: '100.00', totalUsd: '120.30' },
+    ],
+    schedule: { active: true, bps: 30, flatUsd: '0.00' },
+}
 
-describe('usdPayoutSpeedOptions — the fee comes from the backend table, never the app', () => {
-    it('offers standard ACH (the default), same-day ACH and a wire at the table fee, in that order', () => {
+describe('usdPayoutSpeedOptions — every number comes from the backend table, never the app', () => {
+    it('offers standard ACH (the default), same-day ACH and a wire, in that order, with no quote before an amount', () => {
         expect(DEFAULT_USD_PAYOUT_SPEED).toBe('ach')
-        expect(usdPayoutSpeedOptions({ fees: FEES, amountUsd: 100 })).toEqual([
-            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
-            { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
-            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: false, block: null },
+        expect(usdPayoutSpeedOptions({ fees: FEES })).toEqual([
+            { speed: 'ach', railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
+            { speed: 'ach_same_day', railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
+            { speed: 'wire', railFeeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: false, block: null },
         ])
     })
 
-    it('uses whatever fee the table states', () => {
-        const options = usdPayoutSpeedOptions({
-            fees: { ...FEES, rails: [{ rail: 'wire', feeUsd: '15.00' }] },
-            amountUsd: 100,
-        })
-        expect(options.find((option) => option.speed === 'wire')).toMatchObject({
-            feeUsd: '15.00',
-            minimumUsd: '16.00',
-        })
+    it('passes on the fee, what the bank gets and the total of each speed', () => {
+        expect(usdPayoutSpeedOptions({ fees: CHARGED }).map(({ quote }) => quote)).toEqual([
+            { feeUsd: '0.30', bankReceivesUsd: '100.00', totalUsd: '100.30' },
+            { feeUsd: '5.30', bankReceivesUsd: '100.00', totalUsd: '105.30' },
+            { feeUsd: '20.30', bankReceivesUsd: '100.00', totalUsd: '120.30' },
+        ])
     })
 
-    it('blocks a wire under the fee plus the minimum, at the boundary', () => {
-        const at = (amountUsd: number) =>
-            usdPayoutSpeedOptions({ fees: FEES, amountUsd }).find((option) => option.speed === 'wire')!.block
-        expect(at(20.99)).toBe('belowMinimum')
-        expect(at(21)).toBeNull()
-        expect(at(Number.NaN)).toBe('belowMinimum')
-    })
-
-    it('blocks same-day ACH under its $5 fee plus the minimum, and leaves standard ACH open', () => {
-        const at = (amountUsd: number) =>
+    it('blocks a speed that leaves the bank less than the minimum, and states the least it can send', () => {
+        const at = (bankReceivesUsd: string) =>
             usdPayoutSpeedOptions({
-                fees: {
-                    minimumAfterFeeUsd: '1.00',
-                    rails: [
-                        { rail: 'ach', feeUsd: '0.00' },
-                        { rail: 'ach_same_day', feeUsd: '5.00' },
-                    ],
-                },
-                amountUsd,
-            }).map(({ speed, minimumUsd, block }) => [speed, minimumUsd, block])
-        expect(at(5.99)).toEqual([
-            ['ach', '1.00', null],
-            ['ach_same_day', '6.00', 'belowMinimum'],
-        ])
-        expect(at(6)[1]).toEqual(['ach_same_day', '6.00', null])
+                fees: { ...FEES, rails: [{ ...FEES.rails[2], bankReceivesUsd, totalUsd: '20.99' }] },
+            }).find(({ speed }) => speed === 'wire')
+        expect(at('0.99')).toMatchObject({ block: 'belowMinimum', minimumUsd: '21.00' })
+        expect(at('1.00')?.block).toBeNull()
     })
 
-    it('with a payout fee, passes on what the bank receives and blocks any speed under its fee', () => {
-        const fees = {
-            minimumAfterFeeUsd: '1.00',
-            rails: [
-                { rail: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49' },
-                { rail: 'wire', feeUsd: '21.01', bankReceivesUsd: '0.00' },
-            ],
+    it('a free speed is never blocked by the minimum: the amount check says it', () => {
+        const free = { ...FEES.rails[0], bankReceivesUsd: '0.50', totalUsd: '0.50' }
+        expect(usdPayoutSpeedOptions({ fees: { ...FEES, rails: [free] } })[0].block).toBeNull()
+    })
+
+    it("tells the payout fee apart from the wire's own fee, and says what the fee is made of", () => {
+        const parts = (fees: UsdRailFees) =>
+            usdPayoutSpeedOptions({ fees }).map(({ hasPayoutFee, feeParts }) => [hasPayoutFee, feeParts])
+        expect(parts(FEES)).toEqual([
+            [false, undefined],
+            [false, undefined],
+            [false, undefined],
+        ])
+        expect(parts(CHARGED)).toEqual([
+            [true, { percent: 0.3, fixedUsd: 0 }],
+            [true, { percent: 0.3, fixedUsd: 5 }],
+            [true, { percent: 0.3, fixedUsd: 20 }],
+        ])
+        // same day alone costs something: it is a new fee, the wire's $20 is not
+        const sameDayOnly = {
+            ...FEES,
+            rails: [FEES.rails[0], rail('ach_same_day', '5.00', '5.00', '6.00'), FEES.rails[2]],
         }
-        const options = usdPayoutSpeedOptions({ fees, amountUsd: 1.5 })
-        expect(options[0]).toEqual({
-            speed: 'ach',
-            feeUsd: '1.01',
-            bankReceivesUsd: '0.49',
-            minimumUsd: '2.01',
-            hasPayoutFee: true,
-            block: 'belowMinimum',
-        })
-        expect(options[1].block).toBe('belowMinimum')
-        expect(usdPayoutSpeedOptions({ fees, amountUsd: 2.01 })[0].block).toBeNull()
-    })
-
-    it('states a minimum that still covers the fee once the fee is priced for it', () => {
-        const schedule = { active: true, bps: 50, flatUsd: '0.00', freeRemainingUsd: '0.00' }
-        const at = (amountUsd: number, feeUsd: string, free = '0.00') =>
-            usdPayoutSpeedOptions({
-                fees: {
-                    minimumAfterFeeUsd: '1.00',
-                    rails: [{ rail: 'wire', feeUsd }],
-                    schedule: { ...schedule, freeRemainingUsd: free },
-                },
-                amountUsd,
-            }).find((option) => option.speed === 'wire')!
-
-        // $10 quotes $20.05; $21.05 would cost $20.11 and leave the bank $0.94
-        expect(at(10, '20.05')).toMatchObject({ minimumUsd: '21.11', block: 'belowMinimum' })
-        // the fee on $21.11 is $20.11, so the stated minimum goes through
-        expect(at(21.11, '20.11')).toMatchObject({ minimumUsd: '21.11', block: null })
-        // the free month covers it
-        expect(at(10, '20.00', '1000.00').minimumUsd).toBe('21.00')
-        // only part of it is free
-        expect(at(10, '20.00', '15.00').minimumUsd).toBe('21.03')
-    })
-
-    it("tells the payout fee apart from the wire's own fee", () => {
-        const schedule = { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' }
-        const table = (fees: string[], more = {}) => ({
-            minimumAfterFeeUsd: '1.00',
-            rails: ['ach', 'ach_same_day', 'wire'].map((rail, i) => ({ rail, feeUsd: fees[i] })),
-            ...more,
-        })
-        const charged = (fees: ReturnType<typeof table>) =>
-            usdPayoutSpeedOptions({ fees, amountUsd: 100 }).map(({ hasPayoutFee }) => hasPayoutFee)
-
-        expect(charged(table(['0.00', '0.00', '20.00']))).toEqual([false, false, false])
-        // announced and not started
-        const announced = { schedule: { ...schedule, active: false } }
-        expect(charged(table(['0.00', '0.00', '20.00'], announced))).toEqual([false, false, false])
-        expect(charged(table(['0.30', '5.30', '20.30'], { schedule }))).toEqual([true, true, true])
-        // a same-day fee with no percentage
-        const noPercent = { schedule: { ...schedule, bps: 0 } }
-        expect(charged(table(['0.00', '5.00', '20.00'], noPercent))).toEqual([false, true, false])
-        // the backend refused the wire's old fee, and the table is not read again yet
-        const refused = { wireOwnFeeUsd: '20.00' }
-        expect(charged(table(['0.00', '0.00', '20.30'], refused))).toEqual([false, false, true])
-        expect(charged(table(['0.00', '0.00', '20.00'], refused))).toEqual([false, false, false])
-    })
-
-    it('states the same-day minimum of the API: $6.02 at 0.30% and $5', () => {
-        const at = (amountUsd: number, feeUsd: string) =>
-            usdPayoutSpeedOptions({
-                fees: {
-                    minimumAfterFeeUsd: '1.00',
-                    rails: [{ rail: 'ach_same_day', feeUsd }],
-                    schedule: { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' },
-                },
-                amountUsd,
-            })[1]
-        expect(at(5, '5.02')).toMatchObject({ minimumUsd: '6.02', block: 'belowMinimum' })
-        expect(at(6.01, '5.02')).toMatchObject({ minimumUsd: '6.02', block: 'belowMinimum' })
-        expect(at(6.02, '5.02')).toMatchObject({ minimumUsd: '6.02', block: null })
-        expect(at(1000, '8.00')).toMatchObject({ minimumUsd: '6.02', block: null })
-    })
-
-    it('blocks an amount whose fixed fee leaves the bank too little, and states one that works', () => {
-        const at = (amountUsd: number, feeUsd: string, bankReceivesUsd: string) =>
-            usdPayoutSpeedOptions({
-                fees: {
-                    minimumAfterFeeUsd: '1.00',
-                    rails: [{ rail: 'ach', feeUsd, bankReceivesUsd }],
-                    schedule: { active: true, bps: 50, flatUsd: '1.00', freeRemainingUsd: '1.50' },
-                },
-                amountUsd,
-            })[0]
-
-        expect(at(1.6, '1.00', '0.60')).toMatchObject({ minimumUsd: '2.00', block: 'belowMinimum' })
-        expect(at(2, '1.00', '1.00').block).toBeNull()
-        expect(at(1.5, '0.00', '1.50').block).toBeNull()
+        expect(parts(sameDayOnly).map(([charged]) => charged)).toEqual([false, true, false])
     })
 
     it("blocks a wire the account cannot take, per the provider's answer, and never an ACH speed", () => {
-        const options = usdPayoutSpeedOptions({ fees: FEES, amountUsd: 0.5, supportedRails: ['ach'] })
+        const options = usdPayoutSpeedOptions({ fees: FEES, supportedRails: ['ach'] })
         expect(options.map((option) => [option.speed, option.block])).toEqual([
             ['ach', null],
             ['ach_same_day', null],
@@ -170,39 +93,24 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         ])
     })
 
-    it('with no fee table (an older backend, a failed read) offers standard ACH alone, at an unknown fee', () => {
-        expect(usdPayoutSpeedOptions({ fees: null, amountUsd: 100 })).toEqual([
-            { speed: 'ach', feeUsd: null, minimumUsd: '1.00', hasPayoutFee: false, block: null },
-        ])
+    it('with no fee table (a failed read) offers standard ACH alone, with no quote to confirm', () => {
+        const [ach, ...rest] = usdPayoutSpeedOptions({ fees: null })
+        expect(ach).toMatchObject({ speed: 'ach', block: null })
+        expect(ach.quote).toBeUndefined()
+        expect(rest).toEqual([])
     })
 })
 
 describe('effectiveUsdPayoutSpeed', () => {
-    it('falls back to standard ACH when the wire asked for cannot be picked', () => {
-        expect(effectiveUsdPayoutSpeed(usdPayoutSpeedOptions({ fees: FEES, amountUsd: 10 }), 'wire')).toBe('ach')
+    it('falls back to standard ACH when the wire asked for cannot be picked or is not offered', () => {
+        const blocked = usdPayoutSpeedOptions({ fees: FEES, supportedRails: ['ach'] })
+        expect(effectiveUsdPayoutSpeed(blocked, 'wire')).toBe('ach')
+        expect(effectiveUsdPayoutSpeed(usdPayoutSpeedOptions({ fees: null }), 'ach_same_day')).toBe('ach')
     })
 
     it('keeps a wire or same-day ACH that can be picked', () => {
-        const options = usdPayoutSpeedOptions({ fees: FEES, amountUsd: 50 })
+        const options = usdPayoutSpeedOptions({ fees: CHARGED })
         expect(effectiveUsdPayoutSpeed(options, 'wire')).toBe('wire')
         expect(effectiveUsdPayoutSpeed(options, 'ach_same_day')).toBe('ach_same_day')
-    })
-
-    it('falls back when the speed is not offered at all', () => {
-        const options = usdPayoutSpeedOptions({ fees: null, amountUsd: 50 })
-        expect(effectiveUsdPayoutSpeed(options, 'wire')).toBe('ach')
-        expect(effectiveUsdPayoutSpeed(options, 'ach_same_day')).toBe('ach')
-    })
-})
-
-describe('usdAmountReceived', () => {
-    it('is the amount less the fee, to the cent', () => {
-        expect(usdAmountReceived(50, '20.00')).toBe('30.00')
-        expect(usdAmountReceived(100.1, '20.00')).toBe('80.10')
-        expect(usdAmountReceived(50, '0.00')).toBe('50.00')
-    })
-
-    it('never goes below zero', () => {
-        expect(usdAmountReceived(10, '20.00')).toBe('0.00')
     })
 })

@@ -31,9 +31,12 @@ import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 import { usdFeePartsText } from '@/features/withdraw/fee-text'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
-import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import {
+    type UsdPayoutQuote,
+    type UsdPayoutSpeed,
+    type UsdPayoutSpeedOption,
+} from '@/features/withdraw/usd-payout-speed'
 import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
-import { formatFeePercent } from '@/utils/fee-percent'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
@@ -46,7 +49,7 @@ const USD_ARRIVAL_KEY = {
 
 interface WithdrawBankReviewViewProps {
     bankAccount: Account
-    /** USDC that leaves the balance. */
+    /** The total that leaves the balance, the fee included; empty while it is not known. */
     amount: string
     /** What the bank receives: currency from the account type, bank amount and rate from the quote. */
     payout: ReviewPayout
@@ -86,8 +89,7 @@ interface WithdrawBankReviewViewProps {
         selected: UsdPayoutSpeed
         onSelect: (speed: UsdPayoutSpeed) => void
         /** null while the fee is unknown: it loads, or its read failed */
-        feeUsd: string | null
-        receivedUsd: string | null
+        quote: UsdPayoutQuote | null
         isFeeLoading: boolean
         /** the fee the updated terms introduce is charged, not the wire's own fee alone */
         hasPayoutFee: boolean
@@ -134,7 +136,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const t = useTranslations('withdraw')
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
-    const tRate = useTranslations('exchangeRate.row')
     const tManteca = useTranslations('addMoney.manteca')
 
     // The flag is the account's own country, read off the IBAN, not the one
@@ -156,13 +157,23 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
         allowance &&
             t(Number(allowance.freeRemainingUsd) > 0 ? 'bank.freeMonthly' : 'bank.freeMonthlyUsed', {
                 free: formatBankAmount(Number(allowance.freeMonthlyUsd), 'USD'),
-                percent: formatFeePercent(allowance.percent),
+                percent: usdFeePartsText(allowance.fee),
                 left: formatBankAmount(Number(allowance.freeRemainingUsd), 'USD'),
             }),
     ]
         .filter(Boolean)
         .join('. ')
     const convertsCurrency = payout.currency.toLowerCase() !== 'usd'
+    const isCostLoading = usdSpeed ? usdSpeed.isFeeLoading : isRateLoading
+    // a dollar total without its fee read would look like the price
+    const isPriced = !!amount && (!usdSpeed || !!usdSpeed.quote)
+    const feeText = !usdSpeed
+        ? '$0'
+        : !usdSpeed.quote
+          ? '-'
+          : Number(usdSpeed.quote.feeUsd) > 0
+            ? formatBankAmount(Number(usdSpeed.quote.feeUsd), 'USD')
+            : t('bank.speedFree')
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
         if (!referenceSpec) return undefined
@@ -274,37 +285,27 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                                     ? `1 USD ≈ ${formatFiatRate(payout.rate)} ${payout.currency.toUpperCase()}`
                                     : '-'
                             }
-                            moreInfoText={tRate('approximate')}
                         />
                     )}
-                    {usdSpeed ? (
-                        // the tabs carry no price, so a screen reader hears the new one after a pick
-                        <div aria-live="polite" aria-atomic="true">
-                            <DataRow
-                                loading={usdSpeed.isFeeLoading}
-                                label={t('bank.fee')}
-                                moreInfoText={usdFeeInfo || undefined}
-                                value={
-                                    usdSpeed.feeUsd === null
-                                        ? '-'
-                                        : Number(usdSpeed.feeUsd) > 0
-                                          ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
-                                          : t('bank.speedFree')
-                                }
-                            />
-                            <DataRow
-                                loading={usdSpeed.isFeeLoading}
-                                label={t('bank.bankReceives')}
-                                value={
-                                    usdSpeed.receivedUsd === null
-                                        ? '-'
-                                        : formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')
-                                }
-                            />
-                        </div>
-                    ) : (
-                        <DataRow label={t('bank.fee')} value="$0" />
-                    )}
+                    {/* the tabs carry no price, so a screen reader hears the new ones after a pick */}
+                    <div aria-live="polite" aria-atomic="true">
+                        <DataRow
+                            loading={isCostLoading}
+                            label={t('bank.bankReceives')}
+                            value={payout.amount ? formatBankAmount(payout.amount, payout.currency) : '-'}
+                        />
+                        <DataRow
+                            loading={isCostLoading}
+                            label={t('bank.fee')}
+                            moreInfoText={usdFeeInfo || undefined}
+                            value={feeText}
+                        />
+                        <DataRow
+                            loading={isCostLoading}
+                            label={t('bank.total')}
+                            value={isPriced ? formatBankAmount(amount, 'USD') : '-'}
+                        />
+                    </div>
                     <ProviderRow providerId={providerId}>
                         {senderNoteKey && (
                             <p className="text-body-s text-foreground-secondary">{t(`bank.${senderNoteKey}`)}</p>
@@ -354,7 +355,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
             {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
-            {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
+            {onRetryQuote && (
+                <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />
+            )}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}

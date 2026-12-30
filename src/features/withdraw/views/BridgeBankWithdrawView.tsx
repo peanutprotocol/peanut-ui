@@ -21,6 +21,7 @@ import { useBridgeOfframpFlow } from '@/features/withdraw/useBridgeOfframpFlow'
 import { WithdrawBankReviewView } from '@/features/withdraw/views/WithdrawBankReviewView'
 import RateGateScreen from '@/components/Global/RateUnavailable/RateGateScreen'
 import { payoutAmounts } from '@/features/withdraw/bank-amount'
+import { formatBankAmount } from '@/utils/currency'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { providerForRegionIntent } from '@/utils/regions.utils'
 import { formatUnits } from 'viem'
@@ -96,9 +97,18 @@ export default function BridgeBankWithdrawView() {
     }
 
     // the success screen shows what executed, never the still-editable URL (Chip round 8)
-    const successAmounts = flow.executedAmountUsd
-        ? payoutAmounts(flow.executedAmountUsd, flow.executedPayout ?? flow.payout)
-        : null
+    const executedPayout = flow.executedPayout ?? flow.payout
+    const successAmounts = flow.executedAmountUsd ? payoutAmounts(flow.executedAmountUsd, executedPayout) : null
+    // a dollar payout with a fee has two dollar figures: the second one says which it is
+    const isFeeInDollars =
+        executedPayout.currency.toLowerCase() === 'usd' &&
+        !!executedPayout.amount &&
+        Number(executedPayout.amount) !== Number(flow.executedAmountUsd)
+    const secondDollarLine = !isFeeInDollars
+        ? undefined
+        : executedPayout.enteredInBankCurrency
+          ? `${t('bank.total')}: ${formatBankAmount(flow.executedAmountUsd ?? '', 'USD')}`
+          : `${t('bank.bankReceives')}: ${formatBankAmount(executedPayout.amount ?? '', 'USD')}`
 
     // A recovery could not confirm the withdrawal: show confirming copy and keep
     // Pay off. When recovery HAS confirmed completion (step === 'success' &&
@@ -178,7 +188,7 @@ export default function BridgeBankWithdrawView() {
                     isWithdrawFlow
                     isFromSendFlow={fromSendFlow}
                     currencyAmount={successAmounts?.headline}
-                    secondaryAmount={successAmounts?.secondary}
+                    secondaryAmount={successAmounts ? (successAmounts.secondary ?? secondDollarLine) : undefined}
                     message={bankAccount ? shortenStringLong(bankAccount.identifier.toUpperCase()) : ''}
                     points={flow.pointsData?.estimatedPoints}
                     providerId={providerId}

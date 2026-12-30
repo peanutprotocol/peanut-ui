@@ -6,7 +6,12 @@ import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/z
 import { PEANUT_WALLET_TOKEN } from '@/constants/wallet-token.consts'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { getCountryFromAccount } from '@/utils/bridge.utils'
-import { BRIDGE_OFFRAMP_MIN_USD, bankPayoutMinimum, meetsBankPayoutMinimum } from './amount-validation'
+import {
+    BRIDGE_OFFRAMP_MIN_USD,
+    bankPayoutMinimum,
+    meetsBankPayoutMinimum,
+    usdAmountInCents,
+} from './amount-validation'
 import { formatBankAmount } from '@/utils/currency'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { useRouter } from 'next/navigation'
@@ -25,7 +30,10 @@ import { useTranslations } from 'next-intl'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useWithdrawFlow } from './WithdrawFlowContext'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
-import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
+import { bankAmountCurrency, isUsdBankAccount, normalizeBankAmount } from './bank-amount'
+import { DEFAULT_USD_PAYOUT_SPEED } from './usd-payout-speed'
+import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
+import { useDebounce } from '@/hooks/useDebounce'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
 import { WITHDRAW_ROOT_STEPS } from './types'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
@@ -64,6 +72,7 @@ export function useWithdrawRootFlow() {
         selectedBankAccount,
         setSelectedBankAccount,
         setSelectedMethod,
+        isMaxWithdrawal,
         setIsMaxWithdrawal,
         setRecipient,
         setIsValidRecipient,
@@ -199,6 +208,24 @@ export function useWithdrawRootFlow() {
     const [amountCurrencyParam, setAmountCurrencyParam] = useQueryState('amountCurrency', parseAsString)
     const isBankFieldInUsd = !!bankCurrency && amountCurrencyParam === 'usd'
 
+    // A dollar account gets exactly the dollars typed and the fee comes on top (TASK-26382), so the balance
+    // must cover the total. Only "Withdraw $<balance>" is a total: the fee comes out of it. The price is
+    // standard ACH's, which the review opens on; the backend counts it.
+    const isUsdBank = selectedMethod?.type === 'bridge' && isUsdBankAccount(selectedBankAccount)
+    const isUsdTotal = isUsdBank && isMaxWithdrawal
+    const usdCents = isUsdBank ? usdAmountInCents(rawTokenAmount) : null
+    const pricedCents = useDebounce(usdCents, 300)
+    const usdPrice = useUsdPayoutSpeeds({
+        enabled: isUsdBank && stepper.step === 'amount' && !!pricedCents,
+        customerId: null,
+        externalAccountId: null,
+        sum: !pricedCents ? null : isUsdTotal ? { amountUsd: pricedCents } : { bankReceives: pricedCents },
+    })
+    const usdOption = usdPrice.options.find(({ speed }) => speed === DEFAULT_USD_PAYOUT_SPEED)
+    const usdQuote = (pricedCents === usdCents && usdOption?.quote) || null
+    /** What the typed dollars cost; null until priced, and the review checks it again. */
+    const usdCost = usdQuote ? Number(usdQuote.totalUsd) : null
+
     // The USD floor under every bank payout. No amount-step minimum for crypto:
     // same-chain (Arbitrum) withdrawals are direct transfers with no floor,
     // matching send-via-link. Rhino's per-network bridge minimums are enforced
@@ -237,12 +264,17 @@ export function useWithdrawRootFlow() {
             // AmountInput is USD-pinned on this page (price: 1), so the typed
             // value IS the USD value.
             const usdEquivalent = amount
+            const leavesBalance = usdCost ?? amount
 
             // While the balance is still loading, maxDecimalAmount is 0 — skip the
             // balance check so a pre-filled amount isn't false-blocked; the effect
             // re-validates once it lands (validateAmount is in its deps).
             const balanceLoaded = balance !== undefined
-            if (!belowBankMinimum && usdEquivalent >= minUsdAmount && (!balanceLoaded || amount <= maxDecimalAmount)) {
+            if (
+                !belowBankMinimum &&
+                usdEquivalent >= minUsdAmount &&
+                (!balanceLoaded || leavesBalance <= maxDecimalAmount)
+            ) {
                 setError({ showError: false, errorMessage: '' })
                 return true
             }
@@ -260,13 +292,26 @@ export function useWithdrawRootFlow() {
                     : t('errors.minimumWithdrawal', { amount: minDisplay })
             } else if (balanceLoaded && amount > maxDecimalAmount) {
                 message = tErrors('notEnoughBalanceAddFunds')
+            } else if (balanceLoaded && leavesBalance > maxDecimalAmount) {
+                message = t('errors.totalAboveBalance', { total: formatBankAmount(leavesBalance, 'USD') })
             } else {
                 message = t('errors.invalidAmount')
             }
             setError({ showError: true, errorMessage: message })
             return false
         },
-        [balance, maxDecimalAmount, setError, isFromSendFlow, minUsdAmount, belowBankMinimum, bankCurrency, t, tErrors]
+        [
+            balance,
+            maxDecimalAmount,
+            setError,
+            isFromSendFlow,
+            minUsdAmount,
+            belowBankMinimum,
+            bankCurrency,
+            usdCost,
+            t,
+            tErrors,
+        ]
     )
 
     // The exact string the balance tap last filled. Any other value reaching
@@ -391,13 +436,25 @@ export function useWithdrawRootFlow() {
             // a bank-currency amount is handed on as typed; the review quotes its USDC
             if (bankCurrency && !isBankFieldInUsd) {
                 if (destinationAmount) params.set('destinationAmount', destinationAmount)
+            } else if (isUsdBank && !isUsdTotal) {
+                if (usdCents) params.set('destinationAmount', usdCents)
             } else if (rawTokenAmount) {
                 params.set('amount', rawTokenAmount)
             }
             const qs = params.toString()
             return qs ? `?${qs}` : ''
         },
-        [isFromSendFlow, methodParam, rawTokenAmount, bankCurrency, destinationAmount, isBankFieldInUsd]
+        [
+            isFromSendFlow,
+            methodParam,
+            rawTokenAmount,
+            bankCurrency,
+            destinationAmount,
+            isBankFieldInUsd,
+            isUsdBank,
+            isUsdTotal,
+            usdCents,
+        ]
     )
 
     const handleAmountContinue = useCallback(() => {
@@ -529,7 +586,7 @@ export function useWithdrawRootFlow() {
 
         // only apply the balance ceiling once it has loaded (maxDecimalAmount is 0
         // while spendableBalance is undefined) — else Continue is disabled during load
-        if ((balance !== undefined && numericAmount > maxDecimalAmount) || error.showError) return true
+        if ((balance !== undefined && (usdCost ?? numericAmount) > maxDecimalAmount) || error.showError) return true
 
         // fiat limits gate — crypto has no fiat limits
         return !isCryptoWithdraw && (limitsValidation.isLoading || limitsValidation.isBlocking)
@@ -539,6 +596,7 @@ export function useWithdrawRootFlow() {
         destinationAmount,
         balance,
         maxDecimalAmount,
+        usdCost,
         error.showError,
         minUsdAmount,
         belowBankMinimum,
@@ -552,7 +610,7 @@ export function useWithdrawRootFlow() {
     // gap reads the live one, which never reads higher, so "funded" also clears the error. A bank amount
     // in its own currency asks 1% more for the rate to move (Kush, 2026-11-27). An amount over the user's
     // limit offers no money to add: the limit message says why it cannot go.
-    const amountUsd = Number(rawTokenAmount) || 0
+    const amountUsd = usdCost ?? (Number(rawTokenAmount) || 0)
     const isShort =
         balance !== undefined &&
         amountUsd > maxDecimalAmount &&
@@ -584,7 +642,7 @@ export function useWithdrawRootFlow() {
     const flooredBalanceUsd = Math.floor(maxDecimalAmount * 100) / 100
     const balanceOfferUsd =
         !isBankFieldInUsd &&
-        flooredBalanceUsd >= minUsdAmount &&
+        flooredBalanceUsd >= Math.max(minUsdAmount, isUsdBank ? Number(usdOption?.minimumUsd ?? 0) : 0) &&
         (!bankCurrency ||
             (!!bankRate.quote?.rate &&
                 meetsBankPayoutMinimum(flooredBalanceUsd * Number(bankRate.quote.rate), bankCurrency)))
@@ -623,6 +681,8 @@ export function useWithdrawRootFlow() {
         isCryptoFromSend,
         isBankFromSend,
         selectedMethod,
+        // a dollar bank account: what the typed amount costs (TASK-26382)
+        usdBank: isUsdBank ? { quote: usdQuote } : undefined,
         // bank amount typed in its currency (TASK-23054): null outside EUR, GBP, MXN and COP accounts
         bankAmount: bankCurrency
             ? {

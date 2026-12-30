@@ -2848,7 +2848,7 @@
             "speedFree": "Gratis",
             "speedWireBelowMinimum": "El mínimo para wire es {amount}.",
             "speedSameDayBelowMinimum": "El mínimo es {amount}.",
-            "acceptUpdatedTerms": "Al confirmar, aceptas nuestros <terms>términos actualizados</terms>.",
+            "acceptUpdatedTerms": "Al confirmar, aceptas los <terms>Términos de servicio</terms> actualizados de Peanut.",
             "feeChanged": "La comisión ahora es {fee}. Revisa y confirma de nuevo.",
             "freeMonthly": "Sin comisión del {percent} en tus primeros {free} al mes. Te quedan {left}.",
             "freeMonthlyUsed": "Ya usaste los {free} gratis de este mes. La comisión es del {percent}.",
@@ -2868,7 +2868,9 @@
             "payoutSenderWire": "El pago llega de Bridge, no a tu nombre.",
             "bankAccount": "Cuenta bancaria",
             "transferProcessing": "Transferencia en proceso",
-            "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contacta a soporte."
+            "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contacta a soporte.",
+            "feeUnavailable": "No pudimos leer la comisión. Inténtalo de nuevo en un momento.",
+            "total": "Total"
         },
         "manteca": {
             "youJustWithdrew": "Retirado",
@@ -3000,7 +3002,8 @@
             "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata.",
             "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. El dinero está volviendo a tu saldo.",
             "refusedTaxId": "Solo puedes retirar a cuentas a tu nombre. El dinero está volviendo a tu saldo.",
-            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. El dinero está volviendo a tu saldo."
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. El dinero está volviendo a tu saldo.",
+            "totalAboveBalance": "Con la comisión cuesta {total}, más que tu saldo."
         },
         "resolvesTo": "se resuelve a",
         "withdrawToBank": "Agregar nueva cuenta bancaria",
@@ -3224,7 +3227,8 @@
             "converted": "Convertido",
             "bank": "Banco",
             "pixTransactionId": "ID de transacción Pix",
-            "pixPayerNote": "Enviado vía Pix por {legalName} ({taxId}), a través de su banco {bank}."
+            "pixPayerNote": "Enviado vía Pix por {legalName} ({taxId}), a través de su banco {bank}.",
+            "total": "Total"
         },
         "returnedReason": "El banco devolvió este pago.",
         "returnedReasonThirdParty": "Esta cuenta no acepta transferencias desde la cuenta de otra persona.",

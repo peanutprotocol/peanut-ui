@@ -484,10 +484,18 @@ describe('demoRespond — USD payout fee table (PEANUT-UI-V2F)', () => {
         expect(res.status).toBe(200)
         const table = parseUsdPayoutRailFees(await res.json())
         expect(table?.rails).toEqual([
-            { rail: 'ach', feeUsd: '0.00' },
-            { rail: 'ach_same_day', feeUsd: '0.00' },
-            { rail: 'wire', feeUsd: '20.00' },
+            { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
+            { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
+            { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', minimumUsd: '21.00' },
         ])
+    })
+
+    it.each([
+        ['bankReceives=100', { bankReceivesUsd: '100.00', totalUsd: '120.00' }],
+        ['amountUsd=100', { bankReceivesUsd: '80.00', totalUsd: '100.00' }],
+    ])('prices a wire for %s', async (query, wire) => {
+        const res = await demoRespond(`/bridge/offramp/rail-fees?${query}`, { method: 'GET' })
+        expect(parseUsdPayoutRailFees(await res.json())?.rails[2]).toMatchObject(wire)
     })
 })
 

@@ -26,6 +26,16 @@ export function bankAmountCurrency(account: Account | null | undefined): string 
     return QUOTED_BANK_CURRENCIES.includes(currency) ? currency : null
 }
 
+/** Whether the account is paid in US dollars, 1:1 from USDC, with the fee on top (TASK-26382). */
+export function isUsdBankAccount(account: Account | null | undefined): boolean {
+    if (!account) return false
+    try {
+        return getOfframpConfigFromAccount(account).currency === 'usd'
+    } catch {
+        return false // not a Bridge account
+    }
+}
+
 /** The quote API's destinationAmount pattern (GET /bridge/offramp/quote). */
 const BANK_AMOUNT_PATTERN = /^(?=.*[1-9])\d{1,12}(\.\d{1,2})?$/
 
@@ -42,17 +52,19 @@ export function normalizeBankAmount(value: string | null | undefined): string | 
 }
 
 /**
- * The two amounts of a bank withdrawal, in the order the user reads them: the
- * currency they typed the amount in leads (TASK-23054). The bank amount is "≈"
- * because the provider converts at settlement; the USD that leaves the balance
- * is exact. A USD payout, or a bank amount not quoted yet, has one amount.
+ * The amounts of a bank withdrawal, in the order the user reads them: the one
+ * they typed leads (TASK-23054). Both are exact: the bank gets the sum the
+ * transfer names (TASK-26382). A USD payout with no fee, or a bank amount not
+ * quoted yet, has one amount.
  */
 export function payoutAmounts(
     usdAmount: string,
     payout: Pick<ReviewPayout, 'currency' | 'amount' | 'enteredInBankCurrency'>
 ): { headline: string; secondary?: string } {
     const usd = formatBankAmount(usdAmount, 'USD')
-    const bank = payout.amount ? `≈ ${formatBankAmount(payout.amount, payout.currency)}` : undefined
-    if (!bank) return { headline: usd }
+    const bank = payout.amount ? formatBankAmount(payout.amount, payout.currency) : undefined
+    if (!bank || bank === usd) return { headline: usd }
+    // the total in dollars next to a dollar sum reads as a second amount: the rows name it
+    if (payout.currency.toLowerCase() === 'usd') return { headline: payout.enteredInBankCurrency ? bank : usd }
     return payout.enteredInBankCurrency ? { headline: bank, secondary: usd } : { headline: usd, secondary: bank }
 }

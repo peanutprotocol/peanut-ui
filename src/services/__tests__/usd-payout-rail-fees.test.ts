@@ -4,9 +4,9 @@ const TABLE = {
     currency: 'USD',
     minimumAfterFeeUsd: '1.00',
     rails: [
-        { rail: 'ach', feeUsd: '0.00' },
-        { rail: 'ach_same_day', feeUsd: '0.00' },
-        { rail: 'wire', feeUsd: '20.00' },
+        { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
+        { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
+        { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', minimumUsd: '21.00' },
     ],
 }
 
@@ -19,13 +19,16 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         expect(parseUsdPayoutRailFees({ ...TABLE, rails: [] })).toEqual({ ...TABLE, rails: [] })
     })
 
-    it('keeps what the bank receives when the backend priced an amount', () => {
-        const priced = { ...TABLE, rails: [{ rail: 'ach', feeUsd: '1.50', bankReceivesUsd: '98.50' }] }
+    it('keeps what the bank gets and the total when the backend priced a sum', () => {
+        const priced = {
+            ...TABLE,
+            rails: [{ ...TABLE.rails[0], feeUsd: '1.50', bankReceivesUsd: '98.50', totalUsd: '100.00' }],
+        }
         expect(parseUsdPayoutRailFees(priced)).toEqual(priced)
     })
 
     it('drops a rail this build does not know and keeps the rest', () => {
-        const parsed = parseUsdPayoutRailFees({ ...TABLE, rails: [...TABLE.rails, { rail: 'rtp', feeUsd: '1.00' }] })
+        const parsed = parseUsdPayoutRailFees({ ...TABLE, rails: [...TABLE.rails, { ...TABLE.rails[0], rail: 'rtp' }] })
         expect(parsed?.rails.map((rail) => rail.rail)).toEqual(['ach', 'ach_same_day', 'wire'])
     })
 
@@ -35,6 +38,7 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
             effectiveFrom: null,
             bps: 50,
             flatUsd: '0.00',
+            sameDayUsd: '5.00',
             freeMonthlyUsd: '1000.00',
             freeRemainingUsd: '250.00',
         }
@@ -58,8 +62,10 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         ['a minimum that is not an amount', { ...TABLE, minimumAfterFeeUsd: 'NaN' }],
         [
             'a bank amount that is not an amount',
-            { ...TABLE, rails: [{ rail: 'ach', feeUsd: '1.50', bankReceivesUsd: 98.5 }] },
+            { ...TABLE, rails: [{ ...TABLE.rails[0], bankReceivesUsd: 98.5, totalUsd: '100.00' }] },
         ],
+        ['a bank amount without its total', { ...TABLE, rails: [{ ...TABLE.rails[0], bankReceivesUsd: '98.50' }] }],
+        ["a rail without the rail's own fee", { ...TABLE, rails: [{ ...TABLE.rails[0], railFeeUsd: undefined }] }],
         ['another currency', { ...TABLE, currency: 'EUR' }],
     ])('rejects %s', (_, body) => {
         expect(parseUsdPayoutRailFees(body)).toBeNull()
@@ -67,10 +73,10 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
 })
 
 describe('parseStaleFeeQuote (TASK-26216)', () => {
-    const STALE = { error: 'x', code: 'FEE_QUOTE_STALE', feeUsd: '1.50', bankReceivesUsd: '98.50' }
+    const STALE = { error: 'x', code: 'FEE_QUOTE_STALE', feeUsd: '1.50', bankReceivesUsd: '100.00', totalUsd: '101.50' }
 
     it('reads the fresh numbers of a FEE_QUOTE_STALE refusal', () => {
-        expect(parseStaleFeeQuote(STALE)).toEqual({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
+        expect(parseStaleFeeQuote(STALE)).toEqual({ feeUsd: '1.50', bankReceivesUsd: '100.00', totalUsd: '101.50' })
     })
 
     it.each([
