@@ -32,6 +32,7 @@ import { useWithdrawFlow } from './WithdrawFlowContext'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
 import { bankAmountCurrency, isUsdBankAccount, normalizeBankAmount } from './bank-amount'
 import { DEFAULT_USD_PAYOUT_SPEED } from './usd-payout-speed'
+import { useUsdBalanceOffer } from './useUsdBalanceOffer'
 import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
@@ -643,12 +644,15 @@ export function useWithdrawRootFlow() {
     const flooredBalanceUsd = Math.floor(maxDecimalAmount * 100) / 100
     const balanceOfferUsd =
         !isBankFieldInUsd &&
-        flooredBalanceUsd >= Math.max(minUsdAmount, isUsdBank ? Number(usdOption?.minimumUsd ?? 0) : 0) &&
+        flooredBalanceUsd >= minUsdAmount &&
         (!bankCurrency ||
             (!!bankRate.quote?.rate &&
                 meetsBankPayoutMinimum(flooredBalanceUsd * Number(bankRate.quote.rate), bankCurrency)))
             ? flooredBalanceUsd
             : 0
+    const usdBalanceOffer = useUsdBalanceOffer({
+        balanceUsd: isUsdBank && isShort ? balanceOfferUsd : undefined,
+    })
     const shortfall: WithdrawShortfall | undefined = isShort
         ? {
               gapUsd: addMoney.gapUsd,
@@ -657,7 +661,8 @@ export function useWithdrawRootFlow() {
                   keepWithdrawAddMoneyReturn({ method: selectedMethod, account: selectedBankAccount })
                   addMoney.openAddMoney()
               },
-              balanceUsd: balanceOfferUsd,
+              balanceUsd: !isUsdBank || usdBalanceOffer ? balanceOfferUsd : 0,
+              bankGets: usdBalanceOffer?.bankGets,
               onWithdrawBalance: () => {
                   // the field can hold this number already, then no change clears the error that blocks Continue
                   setError({ showError: false, errorMessage: '' })

@@ -1401,6 +1401,16 @@ const WIRE_WITHDRAWAL_ENTRY = {
     extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '120.3', payoutFeeUsd: 20.3, payoutRail: 'wire' },
 }
 
+// A euro withdrawal (TASK-26382): Peanut's part is in the rate, so no fee is named.
+const EUR_WITHDRAWAL_ENTRY = {
+    ...WIRE_WITHDRAWAL_ENTRY,
+    uuid: 'fixture-eur-withdrawal',
+    amount: '109.88',
+    recipientAccount: { identifier: 'ES9121000418450200051332', type: 'IBAN', isUser: false },
+    currency: { amount: '100.00', code: 'EUR' },
+    extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '109.88' },
+}
+
 const CRYPTO_WITHDRAWAL_ENTRY = {
     uuid: 'fixture-crypto-withdrawal',
     type: 'TRANSACTION_INTENT',
@@ -3967,7 +3977,7 @@ const usdRailFees = (isOn: boolean, sum: 'bank' | 'total') => {
 const usdWithdrawal = (
     about: string,
     route: string,
-    { isOn, sum = 'bank', balance = '500' }: { isOn: boolean; sum?: 'bank' | 'total'; balance?: string }
+    { isOn, balance = '500' }: { isOn: boolean; balance?: string }
 ): Fixture => ({
     route,
     about,
@@ -3975,7 +3985,8 @@ const usdWithdrawal = (
     sessionStorage: route.startsWith('/withdraw?') ? WITHDRAW_ADD_MONEY_DRAFT : undefined,
     responses: {
         'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
-        'GET /bridge/offramp/rail-fees': usdRailFees(isOn, sum),
+        'GET /bridge/offramp/rail-fees': usdRailFees(isOn, 'bank'),
+        'GET /bridge/offramp/rail-fees?amountUsd=100.00': usdRailFees(isOn, 'total'),
     },
 })
 const USD_AMOUNT_ROUTE = '/withdraw?step=amount&amount=100&addMoneyReturn=1'
@@ -3993,7 +4004,7 @@ const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
         { isOn: false }
     ),
     'withdraw-usd-amount-short-by-fee': usdWithdrawal(
-        '$100 typed with $100 in the balance and the fee on: $0.30 short, Add $0.30 or Withdraw $100.',
+        '$100 typed with $100 in the balance and the fee on: $0.30 short, Add $0.30 or Withdraw $99.70, what the bank gets of it.',
         USD_AMOUNT_ROUTE,
         { isOn: true, balance: '100' }
     ),
@@ -4023,17 +4034,17 @@ const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
         { isOn: false }
     ),
     'withdraw-usd-review-everything': usdWithdrawal(
-        '"Withdraw $100", the whole balance, with the fee on: the fee comes out of it, the bank gets $99.70.',
+        'The whole balance of $100 with the fee on: the fee comes out of it, and the top says $99.70, what the bank gets.',
         `${USD_REVIEW_ROUTE}&amount=100`,
-        { isOn: true, sum: 'total', balance: '100' }
+        { isOn: true, balance: '100' }
     ),
     'withdraw-usd-review-everything-free': usdWithdrawal(
-        '"Withdraw $100", the whole balance, with no fee: the bank gets $100.',
+        'The whole balance of $100 with no fee: the bank gets $100.',
         `${USD_REVIEW_ROUTE}&amount=100`,
-        { isOn: false, sum: 'total', balance: '100' }
+        { isOn: false, balance: '100' }
     ),
     'withdraw-usd-review-short-by-fee': usdWithdrawal(
-        '$100 for the bank with $100 in the balance and the fee on: $0.30 short on the review.',
+        '$100 for the bank with $100 in the balance and the fee on: $0.30 short on the review, Add $0.30 or Withdraw $99.70.',
         `${USD_REVIEW_ROUTE}&destinationAmount=100`,
         { isOn: true, balance: '100' }
     ),
@@ -4047,7 +4058,7 @@ const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
     },
     'withdraw-eur-review': {
         route: '/withdraw/spain/bank?step=review&account=fixture-iban-1&destinationAmount=100',
-        about: '€100 typed for a Spanish IBAN: the bank gets exactly €100, no fee line above $0, total $109.88.',
+        about: "€100 typed for a Spanish IBAN: the bank gets exactly €100, no Fee row because Peanut's part is in the rate, total $109.88.",
         balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[0]] },
@@ -7843,6 +7854,14 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] },
             'GET /users/history': { entries: [WIRE_WITHDRAWAL_ENTRY], hasMore: false },
             'GET /history/fixture-wire-withdrawal': WIRE_WITHDRAWAL_ENTRY,
+        },
+    },
+    'history-withdraw-eur': {
+        route: '/history?tx=fixture-eur-withdrawal',
+        about: 'A completed euro withdrawal: what was converted and the rate, and no Fee row.',
+        responses: {
+            'GET /users/history': { entries: [EUR_WITHDRAWAL_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-withdrawal': EUR_WITHDRAWAL_ENTRY,
         },
     },
     // a bank deposit still on its way keeps the bank wording; a Pix one reads "Adding by Pix"

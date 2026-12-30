@@ -20,6 +20,7 @@ export function WithdrawAddMoneyActions({
     short,
     addMoney,
     balanceUsd,
+    bankGets,
     onSpendBalance,
     fromSendFlow = false,
     onContinue,
@@ -31,6 +32,8 @@ export function WithdrawAddMoneyActions({
     addMoney: ReturnType<typeof useAddMoneyAction>
     /** the balance the secondary offers, floored to the cent; undefined hides it (under the minimum, loading) */
     balanceUsd?: number
+    /** what the bank gets of that balance, formatted: the secondary names it in place of the balance */
+    bankGets?: string
     onSpendBalance?: (usd: number) => void
     fromSendFlow?: boolean
     /** an amount step's own continue: the secondary fills and runs it in one tap. Left out on a review. */
@@ -80,7 +83,7 @@ export function WithdrawAddMoneyActions({
                             >
                                 {tAdd('spendBalance', {
                                     action: fromSendFlow ? 'send' : 'withdraw',
-                                    amount: formatBankAmount(balanceUsd, 'USD'),
+                                    amount: bankGets ?? formatBankAmount(balanceUsd, 'USD'),
                                 })}
                             </Button>
                         )}

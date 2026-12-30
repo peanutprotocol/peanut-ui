@@ -1496,7 +1496,8 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         type('100')
         expect(screen.queryByText('Continue')).toBeNull()
         expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
-        expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $100')
+        // what the bank gets of the $100, as the review then says
+        expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $99.70')
         expect(mockAddMoneyArgs).toMatchObject({ targetUsd: 100.3 })
         await waitFor(() =>
             expect(mockSetError).toHaveBeenLastCalledWith({
@@ -1506,7 +1507,7 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         )
     })
 
-    test('"Withdraw $100" with 100 in the field already clears the error that would block Continue', async () => {
+    test('"Withdraw $99.70" with 100 in the field already clears the error that would block Continue', async () => {
         mockUseRealAmountInput = true
         mockSetIsMaxWithdrawal.mockImplementation((isMax: boolean) => {
             mockWithdrawFlow.isMaxWithdrawal = isMax
@@ -1527,6 +1528,14 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
             mockSetError.mockReset()
             mockWithdrawFlow.error = { showError: false, errorMessage: '' }
         }
+    })
+
+    test('a balance that is not priced is not offered', () => {
+        mockAchFeeUsd = null
+        renderWithdraw({ step: 'amount' })
+        type('120')
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-balance')).toBeNull()
     })
 
     test('the limit is checked against the total, the fee included', () => {

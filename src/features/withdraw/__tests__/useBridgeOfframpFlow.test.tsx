@@ -1778,14 +1778,13 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
             bankConvertsTo: null,
             rate: '0.8955',
             amount: '2000',
-            enteredInBankCurrency: true,
         })
         await act(async () => {
             view.result.current.handleCreateAndInitiateOfframp()
         })
         // the payout the screen showed is the currency the transfer sent
         expect(mockCreateOfframp.mock.calls[0][0].destination.currency).toBe(view.result.current.payout?.currency)
-        expect(view.result.current.executedPayout).toMatchObject({ amount: '2000', enteredInBankCurrency: true })
+        expect(view.result.current.executedPayout).toMatchObject({ amount: '2000' })
     })
 
     it('typed in USD to a EUR account: USDC exact, the bank amount the API payout for it', async () => {
@@ -1805,7 +1804,6 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
             currency: 'eur',
             rate: '0.91234',
             amount: '45.61',
-            enteredInBankCurrency: false,
         })
         expect(view.result.current.isSubmitReady).toBe(true)
         await act(async () => {
@@ -2092,7 +2090,7 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
             expect(mockSendMoney).toHaveBeenCalledWith('0xdead', total, expect.anything())
             // the success screen keeps both figures
             expect(view.result.current.executedAmountUsd).toBe(total)
-            expect(view.result.current.executedPayout).toMatchObject({ amount: '100.00', enteredInBankCurrency: true })
+            expect(view.result.current.executedPayout).toMatchObject({ amount: '100.00' })
         })
 
         it('"Withdraw $<balance>" is a total: the fee comes out of it, and no sum is promised', async () => {
@@ -2101,7 +2099,7 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
             expect(mockSpeedSum).toEqual({ amountUsd: '100.00' })
             expect(sent()).toMatchObject({ amount: '100', quotedFeeUsd: '0.30' })
             expect(sent()).not.toHaveProperty('bankReceives')
-            expect(view.result.current.executedPayout).toMatchObject({ amount: '99.70', enteredInBankCurrency: false })
+            expect(view.result.current.executedPayout).toMatchObject({ amount: '99.70' })
         })
 
         it('a balance that covers the sum but not the fee is short', async () => {

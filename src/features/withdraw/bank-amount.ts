@@ -52,19 +52,16 @@ export function normalizeBankAmount(value: string | null | undefined): string | 
 }
 
 /**
- * The amounts of a bank withdrawal, in the order the user reads them: the one
- * they typed leads (TASK-23054). Both are exact: the bank gets the sum the
- * transfer names (TASK-26382). A USD payout with no fee, or a bank amount not
- * quoted yet, has one amount.
+ * The amounts of a bank withdrawal: what the bank gets leads, whatever the user typed (TASK-26382). A dollar
+ * payout has that one amount: the total next to it reads as a second one, so the rows name it. A payout in
+ * another currency also states the dollars. With no bank amount yet, the dollars stand alone.
  */
 export function payoutAmounts(
     usdAmount: string,
-    payout: Pick<ReviewPayout, 'currency' | 'amount' | 'enteredInBankCurrency'>
+    payout: Pick<ReviewPayout, 'currency' | 'amount'>
 ): { headline: string; secondary?: string } {
     const usd = formatBankAmount(usdAmount, 'USD')
-    const bank = payout.amount ? formatBankAmount(payout.amount, payout.currency) : undefined
-    if (!bank || bank === usd) return { headline: usd }
-    // the total in dollars next to a dollar sum reads as a second amount: the rows name it
-    if (payout.currency.toLowerCase() === 'usd') return { headline: payout.enteredInBankCurrency ? bank : usd }
-    return payout.enteredInBankCurrency ? { headline: bank, secondary: usd } : { headline: usd, secondary: bank }
+    if (!payout.amount) return { headline: usd }
+    const headline = formatBankAmount(payout.amount, payout.currency)
+    return payout.currency.toLowerCase() === 'usd' ? { headline } : { headline, secondary: usd }
 }

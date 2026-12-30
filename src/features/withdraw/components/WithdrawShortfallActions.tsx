@@ -16,6 +16,8 @@ export type WithdrawShortfall = {
     onAdd: () => void
     /** the balance "Withdraw $X" fills, in dollars; under a cent offers nothing */
     balanceUsd: number
+    /** what the bank gets of that balance, formatted: the button names it in place of the balance */
+    bankGets?: string
     onWithdrawBalance: () => void
     /** "I've sent the transfer": the step waits for it with its own button off */
     bankSent: { usd: number | null } | undefined
@@ -86,7 +88,7 @@ export function WithdrawShortfallActions({
                             data-testid="withdraw-balance"
                         >
                             {t(shortfall.isFromSendFlow ? 'sendBalance' : 'withdrawBalance', {
-                                amount: formatBankAmount(balance, 'USD'),
+                                amount: shortfall.bankGets ?? formatBankAmount(balance, 'USD'),
                             })}
                         </Button>
                     )}

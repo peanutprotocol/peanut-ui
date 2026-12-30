@@ -428,12 +428,12 @@ export function useBridgeOfframpFlow() {
         // a USD payout converts nothing: what the bank gets is the sum typed, or the total less the fee
         if (!accountCurrency) {
             const amount = usdBankSum ?? usdQuote?.bankReceivesUsd
-            return { currency, bankConvertsTo, amount, enteredInBankCurrency: !!usdBankSum }
+            return { currency, bankConvertsTo, amount }
         }
         const rate = quote?.rate
         // the bank amount typed, or the API's payout for the USDC typed
         const amount = bankCurrency ? destinationAmount : rate ? quote?.destinationAmount : undefined
-        return { currency, bankConvertsTo, rate, amount, enteredInBankCurrency: !!bankCurrency }
+        return { currency, bankConvertsTo, rate, amount }
     }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, quote, usdBankSum, usdQuote])
     const payoutId = payout ? `${Number(payout.amount)} ${payout.currency}` : ''
     // the fee can bring the total over the limit that the typed amount met

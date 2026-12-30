@@ -2869,7 +2869,7 @@
             "bankAccount": "Conta bancária",
             "transferProcessing": "Transferência em processamento",
             "confirmPending": "Sua transferência está sendo processada. Os fundos foram enviados on-chain com sucesso: a confirmação pode levar alguns minutos. Se você não vir o saque na sua atividade em até 30 minutos, fale com o suporte.",
-            "feeUnavailable": "Não conseguimos ler a taxa. Tente de novo em instantes.",
+            "feeUnavailable": "Não conseguimos ler a taxa.",
             "total": "Total"
         },
         "manteca": {
