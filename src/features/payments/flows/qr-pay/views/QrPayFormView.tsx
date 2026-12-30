@@ -343,6 +343,7 @@ export function QrPayFormView() {
                                     text: t('repeatPayee.payAgain'),
                                     variant: 'primary',
                                     shadowSize: '4',
+                                    stationary: true,
                                     'data-testid': 'qr-pay-repeat-confirm',
                                     onClick: () => {
                                         setIsRepeatPromptOpen(false)

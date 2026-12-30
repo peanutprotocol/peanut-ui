@@ -6,7 +6,7 @@ import { RouteMotion } from './RouteMotion'
 
 // The pill owns tab changes. Moving this column at the same time made both stutter.
 export const TabSlide = ({ className, children }: { className?: string; children: ReactNode }) => {
-    // Public receipts and recipient pages share the column without the signed-in layout.
+    // A public receipt shares this column without an authenticated app session.
     const inApp = useContext(HomeMotion)
     const target = useRef<HTMLDivElement>(null)
     return (

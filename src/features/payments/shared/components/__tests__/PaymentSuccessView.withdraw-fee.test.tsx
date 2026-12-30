@@ -8,7 +8,7 @@
  * does not carry: the comment and the attachment.
  */
 
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import type { TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import PaymentSuccessView from '@/features/payments/shared/components/PaymentSuccessView'
 import { personFrom } from '@/lib/person/person'
@@ -80,7 +80,7 @@ jest.mock('next-intl', () => ({
 
 // Presentational children pull in icons/haptics/media that jsdom can't render;
 // the receipt is built in the parent, so stub them to focus the test.
-jest.mock('@/components/Global/SoundPlayer', () => ({ SoundPlayer: () => null }))
+jest.mock('@/components/Global/SoundPlayer', () => ({ SoundPlayer: () => <div data-testid="success-sound" /> }))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/0_Bruddle/PageStack', () => ({
     PageStack: Object.assign(({ children }: { children: React.ReactNode }) => <div>{children}</div>, {
@@ -165,6 +165,36 @@ beforeEach(() => {
     mockUseHistoryEntry.mockImplementation((_id: unknown, _kind: unknown, options?: { enabled?: boolean }) => ({
         data: options?.enabled ? mockEntry : undefined,
     }))
+})
+
+it.each(['DIRECT_SEND', 'REQUEST'] as const)(
+    'waits for delivery of a recorded %s, including a cross-chain charge',
+    (kind) => {
+        const status = () => (
+            <PaymentSuccessView
+                type="SEND"
+                amount="64.5"
+                chargeDetails={charge(kind, { chainId: kind === 'REQUEST' ? '1' : '42161', status: 'PENDING' })}
+                paymentDetails={paymentDetails}
+            />
+        )
+        const view = render(status())
+        expect(lastReceipt().status).toBe('processing')
+        expect(lastReceipt().completedAt).toBeUndefined()
+        expect(screen.getByText('status.processing')).toBeInTheDocument()
+        expect(screen.queryByTestId('success-sound')).toBeNull()
+        const intent = kind === 'REQUEST' ? 'P2P_REQUEST_FULFILL' : 'DIRECT_TRANSFER'
+        mockEntry = historyEntry(intent, 'COMPLETED', {})
+        view.rerender(status())
+        expect(lastReceipt().status).toBe('completed')
+        expect(screen.getByTestId('success-sound')).toBeInTheDocument()
+    }
+)
+
+it('can show a completed charge recovered after leaving the original payment screen', () => {
+    render(<PaymentSuccessView type="SEND" chargeDetails={charge('DIRECT_SEND', { status: 'COMPLETED' })} />)
+    expect(lastReceipt().status).toBe('completed')
+    expect(screen.getByTestId('success-sound')).toBeInTheDocument()
 })
 
 describe('PaymentSuccessView — the settled network fee on the receipt', () => {

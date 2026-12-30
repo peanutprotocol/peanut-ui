@@ -57,6 +57,7 @@ import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import type { ProviderId } from '@/types/provider.types'
 import {
     receiptKindForCharge,
+    receiptStatusForCharge,
     settledReceiptFields,
     sponsoredNetworkFee,
 } from '@/features/payments/shared/utils/charge-receipt.utils'
@@ -113,9 +114,8 @@ type DirectSuccessViewProps = {
     /** The provider that moved the money; named in the fine print under the card. */
     providerId?: ProviderId
     /**
-     * The in-place receipt's status. A flow that read the charge back after
-     * the payment passes what the charge says; the default is for flows whose
-     * own send just confirmed.
+     * Explicit evidence from the flow, for example a read-back after an
+     * external-wallet payment. A newly recorded charge can still be in flight.
      */
     receiptStatus?: IconStatusType
     /**
@@ -152,7 +152,7 @@ const PaymentSuccessView = ({
     usdAmount,
     transactionDetails: transactionDetailsProp,
     providerId,
-    receiptStatus = 'completed',
+    receiptStatus: suppliedStatus,
     paidReward = null,
     onRewardClaimed = NO_REWARD_CLAIM,
 }: DirectSuccessViewProps) => {
@@ -198,6 +198,17 @@ const PaymentSuccessView = ({
         // 3. fallback: we only know the raw amount which is USD
         return formatBankAmount(amountValue, 'USD')
     }, [amountValue, currencyAmount, usdAmount])
+
+    // recordPayment can be optimistic, including while the bridge still owes
+    // delivery. A recovered charge can already be final. Otherwise history
+    // supplies the proof. The demo has no backend to read.
+    const receiptStatus =
+        suppliedStatus ??
+        (chargeDetails === undefined || isDemoMode()
+            ? 'completed'
+            : paymentDetails
+              ? 'processing'
+              : (receiptStatusForCharge(chargeDetails) ?? 'processing'))
 
     // construct transaction details for the drawer
     const transactionForDrawer: TransactionDetails | null = useMemo(() => {
@@ -392,7 +403,7 @@ const PaymentSuccessView = ({
                     </div>
                 )}
                 <Card className="flex items-center gap-3 p-4">
-                    <div className="flex items-center gap-3">
+                    <div className="flex size-12 shrink-0 items-center justify-center">
                         {showStatus ? (
                             <Badge status={status} type="icon" />
                         ) : (

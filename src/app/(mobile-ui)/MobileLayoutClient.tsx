@@ -10,7 +10,7 @@ import OfflineScreen from '@/components/Global/OfflineScreen'
 import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { useAuth } from '@/context/authContext'
 import { usePathname } from 'next/navigation'
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { twMerge } from '@/utils/tw'
 import QRScannerOverlay from '@/components/Global/QRScannerOverlay'
 import SecurityVerificationOverlay from '@/components/Global/SecurityVerificationOverlay'
@@ -27,7 +27,6 @@ import { saveRedirectUrl } from '@/utils/general.utils'
 import { consumeHeldSession, markSessionHeld } from '@/utils/session-presence'
 import { IS_DEV } from '@/constants/general.consts'
 import { HARNESS_ENABLED } from '@/constants/harness.consts'
-import { HomeMotion } from '@/components/Global/AppShell/motion'
 import { FixtureBanner } from '@/dev/fixtures/FixtureBanner'
 import { usePullToRefresh, useShouldPullToRefresh } from '@/hooks/usePullToRefresh'
 import { useLongPressGuard } from '@/hooks/useLongPressGuard'
@@ -80,7 +79,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     const isPublicPath = isPublicRoute(pathName, IS_DEV)
 
     const { isFetchingUser, user, userFetchError } = useAuth()
-    const homeMemory = useMemo(() => ({}), [user?.user.userId])
     const [isReady, setIsReady] = useState(false)
     const isUserLoggedIn = !!user?.user.userId || false
     const isHome = pathName === '/home' || pathName === '/home/'
@@ -264,7 +262,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     }
     if (upgrade.status !== 'safe') return <LegacyValidatorUpgradeModal {...upgrade} />
 
-    const app = (
+    return (
         <AttentionProvider>
             <NavHeaderPresenceProvider>
                 <AppShell
@@ -349,7 +347,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             </NavHeaderPresenceProvider>
         </AttentionProvider>
     )
-    return <HomeMotion.Provider value={homeMemory}>{app}</HomeMotion.Provider>
 }
 
 export default Layout

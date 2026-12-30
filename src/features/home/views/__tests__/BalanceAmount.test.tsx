@@ -1,7 +1,13 @@
 import { act, render, screen } from '@testing-library/react'
 import { HomeMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
+import { HomeMotionProvider } from '@/components/Global/AppShell/HomeMotionProvider'
 import { BalanceAmount } from '../BalanceAmount'
+
+let mockUserId: string | undefined
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ user: mockUserId && { user: { userId: mockUserId } } }),
+}))
 
 const amount = (memory: HomeMemory, value: string, hidden = false, stale = false) => (
     <HomeMotion.Provider value={memory}>
@@ -45,6 +51,29 @@ describe('Home balance', () => {
         expect(screen.getByText('81')).toBeVisible()
         expect(animate).toHaveBeenCalledTimes(2)
         for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
+    })
+
+    it('keeps Home across a separate payment layout but forgets it on account change and sign-out', () => {
+        const session = (value?: string) => (
+            <HomeMotionProvider>
+                {value ? <BalanceAmount value={value} hidden={false} stale={false} /> : <div>Payment</div>}
+            </HomeMotionProvider>
+        )
+        mockUserId = 'first'
+        const view = render(session('55'))
+        view.rerender(session())
+        view.rerender(session('32'))
+        expect(screen.getByText('55')).toHaveAttribute('aria-hidden', 'true')
+        expect(animate).toHaveBeenCalledTimes(2)
+        mockUserId = 'second'
+        view.rerender(session('6'))
+        expect(view.container.textContent).toBe('6')
+        mockUserId = undefined
+        view.rerender(session())
+        mockUserId = 'second'
+        view.rerender(session('15'))
+        expect(view.container.textContent).toBe('15')
+        expect(animate).toHaveBeenCalledTimes(2)
     })
 
     it('waits until the tab returns and remembers the newly visible value', () => {

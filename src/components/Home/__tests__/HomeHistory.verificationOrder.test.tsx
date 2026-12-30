@@ -4,17 +4,20 @@
  * it; nothing pins it to the top.
  */
 import React from 'react'
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { TRANSACTIONS } from '@/constants/query.consts'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import type { ActivityStatusRow } from '@/features/home/homeVerification'
 import { HomeMotion } from '@/components/Global/AppShell/motion'
 import HomeHistory from '../HomeHistory'
 
-let mockHistory: { data: { entries: HistoryEntry[] }; isLoading: false; isError: false; error: null }
+let mockHistory: { data: { entries: HistoryEntry[] }; isLoading: false; isError: boolean; error: Error | null }
 let mockRows: ActivityStatusRow[] = []
-const mockNoLiveEntries: HistoryEntry[] = []
+let mockLiveEntries: HistoryEntry[] = []
+let mockOnHistoryEntry: (entry: HistoryEntry) => void
+const mockFetchBalance = jest.fn()
 const mockInteractions = {}
 // no ID check row here: its own placement is production's and is not under test
 const mockAuth = {
@@ -28,9 +31,18 @@ const mockAuth = {
 jest.mock('@/hooks/useTransactionHistory', () => ({ useTransactionHistory: () => mockHistory }))
 jest.mock('@/features/home/useVerificationActivityRows', () => ({ useVerificationActivityRows: () => mockRows }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
-jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: () => ({ historyEntries: mockNoLiveEntries }) }))
+jest.mock('@/utils/history.utils', () => ({
+    ...jest.requireActual('@/utils/history.utils'),
+    completeHistoryEntry: async (entry: HistoryEntry) => entry,
+}))
+jest.mock('@/hooks/useWebSocket', () => ({
+    useWebSocket: ({ onHistoryEntry }: { onHistoryEntry: (entry: HistoryEntry) => void }) => {
+        mockOnHistoryEntry = onHistoryEntry
+        return { historyEntries: mockLiveEntries }
+    },
+}))
 jest.mock('@/hooks/useUserInteractions', () => ({ useUserInteractions: () => ({ interactions: mockInteractions }) }))
-jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ fetchBalance: jest.fn() }) }))
+jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ fetchBalance: mockFetchBalance }) }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
     useTransactionDetailsDrawer: () => ({
@@ -109,26 +121,157 @@ describe('a verification row in Home Activity', () => {
     })
 })
 
-it('highlights only a newly settled payment even when a more recent one is first', async () => {
-    const newer = payment('newer', '2026-11-30T13:00:00.000Z')
-    const older = payment('older', '2026-11-30T12:00:00.000Z')
-    const client = new QueryClient()
+function activityFeed(client = new QueryClient()) {
     const memory = {}
-    mockRows = []
-    const feed = (entry: HistoryEntry) => {
-        mockHistory = { data: { entries: [newer, entry] }, isLoading: false, isError: false, error: null }
+    return function feed(
+        entries: HistoryEntry[],
+        {
+            rows = [],
+            error = null,
+            onHome = true,
+        }: { rows?: ActivityStatusRow[]; error?: Error | null; onHome?: boolean } = {}
+    ) {
+        mockHistory = { data: { entries }, isLoading: false, isError: !!error, error }
+        mockRows = rows
         return (
             <QueryClientProvider client={client}>
                 <HomeMotion.Provider value={memory}>
-                    <HomeHistory />
+                    <HomeHistory username="me" onHome={onHome} />
                 </HomeMotion.Provider>
             </QueryClientProvider>
         )
     }
-    const home = render(feed({ ...older, status: 'PENDING' }))
+}
+
+it('highlights only a newly settled payment even when a more recent one is first', async () => {
+    const newer = payment('newer', '2026-11-30T13:00:00.000Z')
+    const older = payment('older', '2026-11-30T12:00:00.000Z')
+    const feed = activityFeed()
+    const home = render(feed([newer, { ...older, status: 'PENDING' }]))
     await waitFor(() => expect(screen.getAllByTestId('activity')).toHaveLength(2))
     expect(screen.getByText('older')).toHaveAttribute('data-arriving', 'false')
-    home.rerender(feed(older))
+    home.rerender(feed([newer, older]))
     await waitFor(() => expect(screen.getByText('older')).toHaveAttribute('data-arriving', 'true'))
     expect(screen.getByText('newer')).toHaveAttribute('data-arriving', 'false')
+    fireEvent(
+        screen.getByText('older'),
+        Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'app-arrival' })
+    )
+    expect(screen.getByText('older')).toHaveAttribute('data-arriving', 'false')
+    home.rerender(feed([newer]))
+    await waitFor(() => expect(screen.queryByText('older')).toBeNull())
+    home.rerender(feed([newer, older]))
+    expect(await screen.findByText('older')).toHaveAttribute('data-arriving', 'false')
+})
+
+it('does not animate an old payment exposed by a verification row leaving the five-row preview', async () => {
+    const entries = Array.from({ length: 5 }, (_, i) => payment('payment-' + i, `2026-11-30T12:0${i}:00.000Z`))
+    const feed = activityFeed()
+    const home = render(feed(entries, { rows: [{ ...BRL_REFUSED, since: '2026-11-30T13:00:00.000Z' }] }))
+    expect(await screen.findAllByTestId('activity')).toHaveLength(5)
+    expect(screen.queryByText('payment-0')).toBeNull()
+    home.rerender(feed(entries))
+    expect(await screen.findByText('payment-0')).toHaveAttribute('data-arriving', 'false')
+    expect(screen.getAllByTestId('activity')).toHaveLength(5)
+})
+
+it('does not consume Home’s new payment on the signed-in user’s public profile', async () => {
+    const feed = activityFeed()
+    const existing = payment('existing', '2026-11-30T12:00:00.000Z')
+    const next = [payment('new', '2026-11-30T13:00:00.000Z'), existing]
+    const home = render(feed([existing]))
+    await screen.findByText('existing')
+    home.unmount()
+    const profile = render(feed(next, { onHome: false }))
+    expect(await screen.findByText('new')).toHaveAttribute('data-arriving', 'false')
+    profile.unmount()
+    render(feed(next))
+    expect(await screen.findByText('new')).toHaveAttribute('data-arriving', 'true')
+})
+
+it('does not replay an interrupted arrival when a failed refresh recovers', async () => {
+    const feed = activityFeed()
+    const existing = payment('existing', '2026-11-30T12:00:00.000Z')
+    const next = [payment('new', '2026-11-30T13:00:00.000Z'), existing]
+    const home = render(feed([existing]))
+    await screen.findByText('existing')
+    home.rerender(feed(next))
+    expect(await screen.findByText('new')).toHaveAttribute('data-arriving', 'true')
+    home.rerender(feed(next, { error: Object.assign(new Error('timeout'), { name: 'ConnectionTimeoutError' }) }))
+    expect(screen.queryByTestId('activity')).toBeNull()
+    home.rerender(feed(next))
+    expect(await screen.findByText('new')).toHaveAttribute('data-arriving', 'false')
+})
+
+it('consumes an arrival when motion is reduced, even if motion is enabled again', async () => {
+    const original = window.matchMedia
+    const preference = new EventTarget()
+    let reduced = false
+    window.matchMedia = (query) =>
+        Object.assign(original(query), {
+            matches: reduced,
+            addEventListener: preference.addEventListener.bind(preference),
+            removeEventListener: preference.removeEventListener.bind(preference),
+        })
+    try {
+        const feed = activityFeed()
+        const existing = payment('existing', '2026-11-30T12:00:00.000Z')
+        const next = [payment('new', '2026-11-30T13:00:00.000Z'), existing]
+        const home = render(feed([existing]))
+        await screen.findByText('existing')
+        home.rerender(feed(next))
+        expect(await screen.findByText('new')).toHaveAttribute('data-arriving', 'true')
+        reduced = true
+        act(() => {
+            preference.dispatchEvent(new Event('change'))
+        })
+        expect(screen.getByText('new')).toHaveAttribute('data-arriving', 'false')
+        const another = [payment('last', '2026-11-30T14:00:00.000Z'), ...next]
+        home.rerender(feed(another))
+        expect(await screen.findByText('last')).toHaveAttribute('data-arriving', 'false')
+        reduced = false
+        act(() => {
+            preference.dispatchEvent(new Event('change'))
+        })
+        home.rerender(feed(another))
+        expect(screen.getByText('last')).toHaveAttribute('data-arriving', 'false')
+    } finally {
+        window.matchMedia = original
+    }
+})
+
+it('refreshes history and the wallet when Bridge confirms a deposit', async () => {
+    const client = new QueryClient()
+    client.setQueryData([TRANSACTIONS], [])
+    const feed = activityFeed(client)
+    const deposit = {
+        ...payment('bank', '2026-11-30T12:00:00.000Z'),
+        extraData: { kind: 'ONRAMP', provider: 'BRIDGE' },
+    }
+    render(feed([{ ...deposit, status: 'PENDING' }]))
+    expect(await screen.findByText('bank')).toHaveAttribute('data-arriving', 'false')
+    mockOnHistoryEntry({ ...deposit, status: 'PAYMENT_SUBMITTED' })
+    expect(mockFetchBalance).not.toHaveBeenCalled()
+    client.setQueryData([TRANSACTIONS], [])
+    mockOnHistoryEntry({ ...deposit, status: 'PAYMENT_PROCESSED' })
+    expect(client.getQueryState([TRANSACTIONS])?.isInvalidated).toBe(true)
+    expect(mockFetchBalance).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('bank')).toHaveAttribute('data-arriving', 'false')
+})
+
+it('keeps the latest status when two updates for one payment carry its original timestamp', async () => {
+    const completed = payment('new deposit', '2026-11-30T12:00:00.000Z')
+    const pending = { ...completed, status: 'PENDING' } as HistoryEntry
+    const feed = activityFeed()
+    const view = render(feed([pending]))
+    expect(await screen.findByText('new deposit')).toHaveAttribute('data-arriving', 'false')
+    try {
+        // useWebSocket prepends the newest message.
+        mockLiveEntries = [completed, pending]
+        view.rerender(feed([pending]))
+        await waitFor(() => expect(screen.getByText('new deposit')).toHaveAttribute('data-arriving', 'true'))
+        expect(screen.getAllByTestId('activity')).toHaveLength(1)
+    } finally {
+        mockLiveEntries = []
+    }
 })

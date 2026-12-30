@@ -85,6 +85,7 @@ export function HomePage() {
                 <div className="flex flex-col gap-2">
                     <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
                     <HomeHistory
+                        onHome
                         activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}

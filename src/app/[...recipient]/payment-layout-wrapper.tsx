@@ -12,6 +12,7 @@ import { useHydrated } from '@/hooks/useHydrated'
 import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
 import { twMerge } from '@/utils/tw'
 import { Suspense } from 'react'
+import { FixtureBanner } from '@/dev/fixtures/FixtureBanner'
 
 export default function PaymentLayoutWrapper({ children }: { children: React.ReactNode }) {
     const { user } = useAuth()
@@ -24,7 +25,14 @@ export default function PaymentLayoutWrapper({ children }: { children: React.Rea
         <NavHeaderPresenceProvider>
             <AppShell
                 variant="app"
-                banner={<ShellBannerFallback />}
+                banner={
+                    <>
+                        <ShellBannerFallback />
+                        <Suspense fallback={null}>
+                            <FixtureBanner />
+                        </Suspense>
+                    </>
+                }
                 nav={isUserLoggedIn && <BottomNav />}
                 contentClassName={
                     isUserLoggedIn ? 'pb-[calc(6rem_+_var(--safe-bottom))]' : 'pb-[calc(1rem_+_var(--safe-bottom))]'

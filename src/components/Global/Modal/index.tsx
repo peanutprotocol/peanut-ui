@@ -1,5 +1,6 @@
 import { Dialog, DialogBackdrop, DialogPanel, Transition } from '@headlessui/react'
-import { Fragment, useRef } from 'react'
+import { Fragment, useContext, useRef } from 'react'
+import { HomeMotion } from '../AppShell/motion'
 import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 import { useBackHandler } from '@/hooks/useBackHandler'
@@ -48,6 +49,7 @@ const Modal = ({
     closeTestId,
 }: ModalProps) => {
     let dialogRef = useRef(null)
+    const inApp = useContext(HomeMotion)
     const tCommon = useTranslations('common')
 
     useBackHandler(() => {
@@ -56,7 +58,7 @@ const Modal = ({
     }, visible)
 
     return (
-        <Transition show={visible} as={Fragment}>
+        <Transition show={visible} appear={!!inApp} as={Fragment}>
             <Dialog
                 ref={dialogRef}
                 initialFocus={initialFocus ?? dialogRef}
