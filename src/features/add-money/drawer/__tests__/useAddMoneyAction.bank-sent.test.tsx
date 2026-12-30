@@ -67,6 +67,26 @@ it('keeps a non-dollar transfer unnamed', () => {
     expect(result.bankSent).toEqual({ usd: null })
 })
 
+it.each([undefined, 60, 20])(
+    'keeps a transfer confirmed during a recheck without naming the unsettled amount (%s)',
+    (spendableUsd) => {
+        const view = render(<Place {...short} />)
+        act(() => result.openAddMoney())
+        view.rerender(<Place {...short} spendableUsd={spendableUsd} balanceSettled={false} />)
+        act(() => onBankSent!(true))
+        expect(result.isOpen).toBe(false)
+        expect(result.bankSent).toEqual({ usd: null })
+        view.unmount()
+
+        const back = render(<Place {...short} />)
+        expect(result.gapUsd).toBe(40)
+        expect(result.bankSent).toEqual({ usd: null })
+        expect(posthog.capture).not.toHaveBeenCalledWith('send_add_money_came_back_funded', expect.anything())
+        back.rerender(<Place {...short} spendableUsd={50} />)
+        expect(result.bankSent).toBeUndefined()
+    }
+)
+
 it('drops it once the balance covers the step, also after a remount', () => {
     const view = sendTransfer()
     view.rerender(<Place {...short} spendableUsd={60} />)

@@ -186,6 +186,22 @@ it('keeps the "on its way" note while only the cached balance covers the amount'
     expect(screen.getByTestId('send-add-money-bank-sent')).toBeInTheDocument()
 })
 
+it('keeps a bank transfer pending if the user confirms it while the balance is unavailable', () => {
+    mockFlow = flow({})
+    const { rerender } = renderView()
+    fireEvent.click(screen.getByRole('button', { name: 'Add $40' }))
+    mockFlow = flow({ liveSpendableUsd: undefined, isSpendableBalanceSettled: false, isInsufficientBalance: false })
+    rerender()
+    act(() => drawerProps!.onBankSent(true))
+
+    mockFlow = flow({})
+    rerender()
+    expect(screen.getByTestId('send-add-money-bank-sent')).toHaveTextContent('Your transfer is on the way')
+    expect(screen.queryByTestId('send-add-money')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add money another way' })).toBeEnabled()
+})
+
 it('stays disabled while the balance is still being read', () => {
     mockFlow = flow({ isInsufficientBalance: false })
     renderView()
