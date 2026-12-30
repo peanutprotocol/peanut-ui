@@ -227,7 +227,10 @@ export function AccountsHubList({
      * flags at the limit, which keeps the claim step's own limit screen.
      */
     const capFirst = (corridor: DepositCorridor) =>
-        atLimit && !reopening(corridor) && accounts?.claimable?.[corridor]?.blockedBy !== 'account-limit'
+        atLimit &&
+        !opensAtLimit(termsOf(corridor)) &&
+        !reopening(corridor) &&
+        accounts?.claimable?.[corridor]?.blockedBy !== 'account-limit'
     // Only the limit holds the row, and the top-up rides the same rail: a residence or an identity that
     // closes the account closes the top-up too, so those rows keep their own reason
     // (`useDepositCountryRouting` makes the same call for a country).

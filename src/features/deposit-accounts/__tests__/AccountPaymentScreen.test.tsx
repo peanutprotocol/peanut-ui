@@ -111,7 +111,7 @@ function show(over: Partial<Props> = {}) {
         </QueryClientProvider>
     )
     const view = render(ui(props))
-    return { props, client, update: (next: Partial<Props>) => view.rerender(ui({ ...props, ...next })) }
+    return { props, client, view, ui, update: (next: Partial<Props>) => view.rerender(ui({ ...props, ...next })) }
 }
 const payButton = () => screen.queryByTestId('account-payment-pay')
 const tap = async () => {
@@ -273,6 +273,19 @@ describe('after the payment', () => {
         expect(await screen.findByText('Your $10 is on its way back.')).toBeInTheDocument()
         await act(async () => update({ payments: [{ ...listed('refunded'), amountUsd: 12 }] }))
         expect(screen.getByText('Your $12 is back in your balance.')).toBeInTheDocument()
+    })
+})
+
+describe('the next visit', () => {
+    it('offers the account again after a payment that came back', async () => {
+        mockOrder.mockResolvedValue({ outcome: 'payment_refunded', payment: answer('refund_owed').payment })
+        const { view, ui, props } = show()
+        await tap()
+        await screen.findByText('Your $10 is on its way back.')
+        view.unmount()
+        render(ui({ ...props, payments: [listed('refund_owed')] }))
+        expect(payButton()).toHaveTextContent('Pay $10 from balance')
+        expect(screen.queryByText('Your $10 is on its way back.')).toBeNull()
     })
 })
 

@@ -64,6 +64,11 @@ export function useAccountOrder({
         refetchOnReconnect: false,
     })
     const { data: answer, refetch } = query
+    // An answer is about this visit. The next one starts from the offer, or from what the accounts read lists.
+    useEffect(
+        () => () => queryClient.removeQueries({ queryKey: accountOrderKey(userId, accountId ?? corridor) }),
+        [queryClient, userId, accountId, corridor]
+    )
     const step = accountOrderStep(answer, listed)
     const ask = useCallback(() => void refetch(), [refetch])
     const readAccounts = useCallback(
