@@ -32,8 +32,8 @@ export interface UsdRailFees {
     minimumAfterFeeUsd: string
     rails: { rail: string; feeUsd: string; bankReceivesUsd?: string }[]
     schedule?: UsdPayoutSchedule
-    /** One fee here comes from a refused create, which answers with the total alone. */
-    isFromRefusal?: boolean
+    /** Set after a refused create, which answers with a total and no schedule: what the wire itself costs. */
+    wireOwnFeeUsd?: string
 }
 
 /** The payout fee: `flatUsd` plus `bps` on what is above the free part of the month. */
@@ -50,6 +50,15 @@ function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undef
     const chargedCents = schedule?.active ? amountCents - cents(schedule.freeRemainingUsd) : 0
     if (!schedule || !(chargedCents > 0)) return 0
     return cents(schedule.flatUsd) + Math.round((chargedCents * schedule.bps) / 10_000)
+}
+
+/** What the wire itself costs, without the payout fee; undefined when the table has no wire. */
+export function wireOwnFeeUsd(fees: UsdRailFees | null | undefined, amountUsd: number): string | undefined {
+    const wire = fees?.rails.find(({ rail }) => rail === 'wire')
+    if (!fees || !wire) return undefined
+    return (
+        fees.wireOwnFeeUsd ?? ((cents(wire.feeUsd) - payoutFeeCents(cents(amountUsd), fees.schedule)) / 100).toFixed(2)
+    )
 }
 
 /**
@@ -113,10 +122,9 @@ export function usdPayoutSpeedOptions({
                 : Number(knownFeeUsd) > 0 && !(amountUsd >= minimum)
                   ? 'belowMinimum'
                   : null
-        // a wire has a fee of its own; until the table is read again, a refused quote says that the fee changed
-        const hasPayoutFee =
-            Number(knownFeeUsd) > 0 &&
-            (speed !== 'wire' || !!fees?.isFromRefusal || payoutFeeCents(cents(amountUsd), fees?.schedule) > 0)
+        // a wire has a fee of its own, so only what is above it is the payout fee
+        const ownFeeUsd = speed === 'wire' ? wireOwnFeeUsd(fees, amountUsd) : undefined
+        const hasPayoutFee = cents(knownFeeUsd) > cents(ownFeeUsd ?? 0)
         return [
             {
                 speed,
