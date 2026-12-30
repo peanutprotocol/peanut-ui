@@ -5,6 +5,7 @@
 // Every person here is invented; no identifier is real (peanut-ui is a public repo).
 
 import { DEMO_ADDRESS } from '@/constants/demo-data'
+import { KYC_GATE_PREVIEW_STATES } from '@/dev/kyc-gate/states'
 import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import type { Fixture } from './types'
@@ -52,24 +53,85 @@ const CASES: Record<string, { about: string; gate: KycGate; balance: string }> =
         gate: { required: false, passed: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0 },
         balance: '0',
     },
+    choice: {
+        about: 'the person chooses: the ID row says "Pay or add money first" and opens the choice.',
+        gate: KYC_GATE_PREVIEW_STATES.choice.gate,
+        balance: '0',
+    },
 }
 
-export const KYC_GATE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
-    Object.entries(CASES).map(([name, c]): [string, Fixture] => [
-        `home-checklist-kyc-gate-${name}`,
-        {
-            ...BASE,
-            balance: c.balance,
-            about: `Home during onboarding with the ID check gate, ${c.about}`,
-            responses: {
-                ...BASE.responses,
-                // no deposit under way: the drawer and the checkout show the address, not a wait
-                [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
-                'GET /users/me': {
-                    ...(BASE.responses?.['GET /users/me'] as Record<string, unknown>),
-                    kycDepositGate: c.gate,
+const ME = (BASE.responses?.['GET /users/me'] ?? {}) as Record<string, unknown>
+
+/** Rows as GET /users/history sends them: the API names the company account "Peanut", whoever holds it. */
+const PEANUT = { identifier: 'Peanut', username: 'Peanut', type: 'SYSTEM', isUser: false }
+const DEMO_USER = { identifier: 'demo', type: 'peanut-wallet', isUser: true, username: 'demo' }
+const unlockEntry = (refund: boolean) => ({
+    uuid: `fixture-account-unlock${refund ? '-refund' : ''}`,
+    type: 'TRANSACTION_INTENT',
+    timestamp: new Date(refund ? '2026-12-21T15:00:00.000Z' : '2026-12-21T12:00:00.000Z'),
+    amount: '10',
+    chainId: '42161',
+    tokenSymbol: 'USDC',
+    status: 'COMPLETED',
+    userRole: refund ? 'RECIPIENT' : 'SENDER',
+    senderAccount: refund ? PEANUT : DEMO_USER,
+    recipientAccount: refund ? DEMO_USER : PEANUT,
+    memo: refund ? 'Account unlock refund' : 'Account unlock',
+    extraData: {
+        kind: refund ? 'DIRECT_TRANSFER' : 'P2P_REQUEST_FULFILL',
+        companyCharge: refund ? 'unlock_refund' : 'unlock',
+        usdAmount: '10',
+    },
+})
+
+const CHOICE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
+    Object.keys(KYC_GATE_PREVIEW_STATES)
+        .filter((id) => id.startsWith('choice'))
+        .map((id): [string, Fixture] => [
+            `kyc-gate-${id}`,
+            {
+                ...BASE,
+                route: `/dev/kyc-gate?state=${id}`,
+                about: `${KYC_GATE_PREVIEW_STATES[id].name}, before the ID check.`,
+                responses: {
+                    ...BASE.responses,
+                    [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
+                    'POST /users/kyc-gate/unlock-payment': { chargeId: PAYMENT_CHARGE },
                 },
             },
-        },
-    ])
+        ])
 )
+
+export const KYC_GATE_FIXTURES: Record<string, Fixture> = {
+    ...CHOICE_FIXTURES,
+    'activity-account-unlock': {
+        ...BASE,
+        route: '/history',
+        about: 'the account unlock payment and its refund in Activity: the Peanut logo, no person and no profile.',
+        responses: {
+            ...BASE.responses,
+            'GET /users/history': { entries: [unlockEntry(true), unlockEntry(false)], hasMore: false },
+            // the two rows alone
+            'GET /users/me': { ...ME, user: { ...(ME.user as object), badges: [] } },
+        },
+    },
+    ...Object.fromEntries(
+        Object.entries(CASES).map(([name, c]): [string, Fixture] => [
+            `home-checklist-kyc-gate-${name}`,
+            {
+                ...BASE,
+                balance: c.balance,
+                about: `Home during onboarding with the ID check gate, ${c.about}`,
+                responses: {
+                    ...BASE.responses,
+                    // no deposit under way: the drawer and the checkout show the address, not a wait
+                    [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
+                    'GET /users/me': {
+                        ...(BASE.responses?.['GET /users/me'] as Record<string, unknown>),
+                        kycDepositGate: c.gate,
+                    },
+                },
+            },
+        ])
+    ),
+}

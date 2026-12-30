@@ -9,13 +9,14 @@ import type { ClaimableCorridor, DepositRail } from '../types'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const openWhoCanPay = () =>
-    fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.claim.whoCanPay }))
+const openWhoCanPay = () => fireEvent.click(screen.getByRole('button', { name: /^Limits and fees/ }))
 
 type ClaimProps = {
     onTopUp?: () => void
     onClaim?: () => void
     error?: string
+    isWaiting?: boolean
+    onContactSupport?: () => void
     isUnavailable?: boolean
     rail?: DepositRail
     terms?: ClaimableCorridor
@@ -61,15 +62,34 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.queryByText(messages.depositAccounts.gate.notYetTitle)).not.toBeInTheDocument()
     })
 
+    it.each([
+        [true, 'Not reopened yet'],
+        [undefined, 'Not opened yet'],
+    ] as const)('does not call it a failure while the provider has not answered (reopens: %s)', (reopens, title) => {
+        const text = messages.depositAccounts.errors.refused
+        claim({ terms: { ...CLAIMABLE_EUR, reopens }, error: text, isWaiting: true, onContactSupport: () => {} })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(text)).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.claim.errorTitle)).toBeNull()
+        expect(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta })).toBeInTheDocument()
+    })
+
     it('says why the last account closed before it offers a new one', () => {
         claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z' } })
 
         expect(
-            screen.getByText(
-                'This account closed on January 28, 2027 because no money arrived. A new one comes with new bank details.'
-            )
+            screen.getByText('Your old EUR account closed because you weren’t using it. This one has new bank details.')
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
+    })
+
+    it('offers the closed account back, and promises nothing about its bank details', () => {
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z', reopens: true }, onClaim })
+
+        expect(screen.getByText('It closed on January 28 because you weren’t using it.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Reopen EUR account' }))
+        expect(onClaim).toHaveBeenCalledTimes(1)
     })
 
     it('switches only after the user confirmed what it closes, and offers the transfer that closes nothing', () => {
@@ -78,8 +98,8 @@ describe('the claim screen when the backend refuses to open an account', () => {
         const swap = { ...CLAIMABLE_EUR, blockedBy: 'account-limit' as const, swapFrom: { id: 'usd', currency: 'USD' } }
         claim({ terms: swap, onTopUp, onClaim })
 
-        expect(screen.getByText('This closes the USD account for good')).toBeInTheDocument()
-        expect(screen.getByText('Money sent to the old USD details goes back to the sender.')).toBeInTheDocument()
+        expect(screen.getByText('Your USD account closes')).toBeInTheDocument()
+        expect(screen.getByText('Money sent to it goes back to the sender.')).toBeInTheDocument()
 
         const open = () => fireEvent.click(screen.getByTestId('claim-account'))
         open()
@@ -104,7 +124,7 @@ describe('the claim screen when the backend refuses to open an account', () => {
     })
 
     it('says an unused account closes only when the API says the rule is on', () => {
-        const line = 'Closes after about five weeks without a payment'
+        const line = 'Closes if you don’t use it'
         const { unmount } = claim({ terms: CLAIMABLE_EUR })
         expect(screen.queryByText(line)).not.toBeInTheDocument()
         unmount()
@@ -162,37 +182,37 @@ describe('the claim screen when the backend previewed the terms', () => {
         openWhoCanPay()
 
         expect(screen.getAllByText(/Minimum/)).toHaveLength(1)
-        expect(screen.getByText('Minimum: €1')).toBeInTheDocument()
+        expect(screen.getByText('€1')).toBeInTheDocument()
     })
 
-    const ruleText = (key: keyof typeof messages.depositAccounts.rules) => messages.depositAccounts.rules[key].line
+    const { rules, payers } = messages.depositAccounts
 
     // TASK-23054: the terms sit behind one closed toggle, so the benefit rows are the screen
     it('keeps who may pay in behind a closed toggle', () => {
         claim({ rail: DEPOSIT_RAILS.ACH_US, terms: CLAIMABLE_USD_PREVIEW })
 
-        expect(screen.getByRole('button', { name: messages.depositAccounts.claim.whoCanPay })).toHaveAttribute(
-            'aria-expanded',
-            'false'
-        )
-        expect(screen.queryByText(ruleText('ownOrBusinessAny'))).not.toBeInTheDocument()
+        // other people may pay in here, so the closed row says nothing more
+        expect(screen.getByRole('button', { name: 'Limits and fees' })).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.queryByText(rules.ownOrBusinessAny.label)).not.toBeInTheDocument()
     })
 
     it('states who may pay in: the holder, a business, another person', () => {
         claim({ rail: DEPOSIT_RAILS.ACH_US, terms: CLAIMABLE_USD_PREVIEW })
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownOrBusinessAny'))).toBeInTheDocument()
-        expect(screen.getByText('Other people: Under $4,000 per transfer')).toBeInTheDocument()
+        expect(screen.getByText(rules.ownOrBusinessAny.label)).toBeInTheDocument()
+        expect(screen.getByText('Other people')).toBeInTheDocument()
+        expect(screen.getByText('Under $4,000 per transfer')).toBeInTheDocument()
     })
 
     it('states the Colombian terms in the lines the details screen uses', () => {
         claim({ rail: DEPOSIT_RAILS.BANK_TRANSFER_CO, terms: CLAIMABLE_COP })
+        // before the tap that opens anything
+        expect(screen.getByText(/^Only you and businesses, from .*100$/)).toBeInTheDocument()
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownAccount'))).toBeInTheDocument()
-        expect(screen.getByText(ruleText('businessAllowed'))).toBeInTheDocument()
-        expect(screen.getByText(ruleText('individualNotYet'))).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.label)).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.value)).toBeInTheDocument()
     })
 
     it('lists the reference rule in the conditions, with the terms on screen', () => {
@@ -212,51 +232,50 @@ describe('the claim screen when the backend previewed the terms', () => {
         claim({ terms: CLAIMABLE_EUR })
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownOrBusinessAny'))).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.value)).toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
     })
 
     /** an API that predates the preview: no who-can-pay section, and no promise of rules to come (TASK-25708 B4) */
-    it('shows no who-can-pay section when none were previewed', () => {
+    it('says nothing about who can pay when none were previewed', () => {
         claim()
+        openWhoCanPay()
 
-        expect(screen.queryByText(messages.depositAccounts.claim.whoCanPay)).not.toBeInTheDocument()
+        expect(screen.queryByText(rules.youAndBusinesses.label)).not.toBeInTheDocument()
+        expect(screen.queryByText(payers.onlyYouAndBusinesses)).not.toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.claim.conditionNoReference)).toBeInTheDocument()
     })
 })
 
 /**
- * What the corridor costs, before the account is opened.
- *
- * One sentence for every corridor: Peanut charges nothing, and money that is
- * not already dollars arrives converted. The rate itself moves, so the line
- * links to the page that shows it rather than quoting a number.
+ * What the corridor costs, before the account is opened: a row in "Limits and
+ * fees". The rate itself moves, so the row links to the page that shows it.
  */
-describe('the fee line on the claim screen', () => {
-    it('says only "no fee" on a dollar account, which converts nothing', () => {
-        claim({ rail: DEPOSIT_RAILS.ACH_US })
+describe('the cost rows on the claim screen', () => {
+    const { fees, rules } = messages.depositAccounts
 
-        expect(screen.getByText(messages.depositAccounts.fees.noFee)).toBeInTheDocument()
+    it('says that a dollar account is free, and converts nothing', () => {
+        claim({ rail: DEPOSIT_RAILS.ACH_US })
+        openWhoCanPay()
+
+        expect(screen.getByText(rules.depositFee.label)).toBeInTheDocument()
+        expect(screen.getByText(fees.free)).toBeInTheDocument()
         expect(screen.queryByTestId('deposit-fee-rates')).not.toBeInTheDocument()
     })
 
-    it('names the conversion and links to the euro rate', () => {
-        claim({ rail: DEPOSIT_RAILS.SEPA_EU })
+    it.each([
+        ['EUR', DEPOSIT_RAILS.SEPA_EU],
+        ['MXN', DEPOSIT_RAILS.SPEI_MX],
+    ])('names the conversion, links to the %s rate, and never says free', (currency, rail) => {
+        claim({ rail })
+        openWhoCanPay()
 
-        expect(screen.getByText(messages.depositAccounts.fees.converted)).toBeInTheDocument()
+        expect(screen.getByText(fees.converted)).toBeInTheDocument()
+        expect(screen.queryByText(fees.free)).not.toBeInTheDocument()
         expect(screen.getByTestId('deposit-fee-rates')).toHaveAttribute(
             'href',
-            '/profile/exchange-rate?from=EUR&to=USD'
-        )
-    })
-
-    it('links each corridor to its own currency', () => {
-        claim({ rail: DEPOSIT_RAILS.SPEI_MX })
-
-        expect(screen.getByTestId('deposit-fee-rates')).toHaveAttribute(
-            'href',
-            '/profile/exchange-rate?from=MXN&to=USD'
+            `/profile/exchange-rate?from=${currency}&to=USD`
         )
     })
 })

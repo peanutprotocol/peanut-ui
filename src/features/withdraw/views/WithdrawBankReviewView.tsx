@@ -28,6 +28,8 @@ import {
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
+import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
+import { usdFeePartsText } from '@/features/withdraw/fee-text'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
 import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
@@ -87,6 +89,8 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string | null
         receivedUsd: string | null
         isFeeLoading: boolean
+        /** the fee the updated terms introduce is charged, not the wire's own fee alone */
+        hasPayoutFee: boolean
         monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
@@ -143,6 +147,21 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     ).toLowerCase()
 
     const { headline, secondary } = payoutAmounts(amount, payout)
+    // who the bank shows as the sender is a fact about the provider: its sheet says it
+    const senderNoteKey = payoutNoteKey === 'payoutReferenceReplacesDefaultSepa' ? null : payoutNoteKey
+    const usdFeeParts = usdSpeed?.options.find(({ speed }) => speed === usdSpeed.selected)?.feeParts
+    const allowance = usdSpeed?.monthlyAllowance
+    const usdFeeInfo = [
+        usdFeeParts && usdFeePartsText(usdFeeParts),
+        allowance &&
+            t(Number(allowance.freeRemainingUsd) > 0 ? 'bank.freeMonthly' : 'bank.freeMonthlyUsed', {
+                free: formatBankAmount(Number(allowance.freeMonthlyUsd), 'USD'),
+                percent: formatFeePercent(allowance.percent),
+                left: formatBankAmount(Number(allowance.freeRemainingUsd), 'USD'),
+            }),
+    ]
+        .filter(Boolean)
+        .join('. ')
     const convertsCurrency = payout.currency.toLowerCase() !== 'usd'
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
@@ -236,7 +255,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     ) : (
                         <>
                             <DataRow label={t('bank.accountNumber')} value={bankAccount?.identifier} />
-                            <DataRow label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
+                            <DataRow wrapLabel label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
                         </>
                     )}
                 </DataRowGroup>
@@ -259,10 +278,12 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                         />
                     )}
                     {usdSpeed ? (
-                        <>
+                        // the tabs carry no price, so a screen reader hears the new one after a pick
+                        <div aria-live="polite" aria-atomic="true">
                             <DataRow
                                 loading={usdSpeed.isFeeLoading}
                                 label={t('bank.fee')}
+                                moreInfoText={usdFeeInfo || undefined}
                                 value={
                                     usdSpeed.feeUsd === null
                                         ? '-'
@@ -280,30 +301,19 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                                         : formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')
                                 }
                             />
-                        </>
+                        </div>
                     ) : (
                         <DataRow label={t('bank.fee')} value="$0" />
                     )}
-                    <ProviderRow providerId={providerId} />
+                    <ProviderRow providerId={providerId}>
+                        {senderNoteKey && (
+                            <p className="text-body-s text-foreground-secondary">{t(`bank.${senderNoteKey}`)}</p>
+                        )}
+                    </ProviderRow>
                 </DataRowGroup>
             </Card>
 
-            {usdSpeed?.monthlyAllowance && (
-                <p className="text-body-xs text-foreground-secondary">
-                    {t(
-                        Number(usdSpeed.monthlyAllowance.freeRemainingUsd) > 0
-                            ? 'bank.freeMonthly'
-                            : 'bank.freeMonthlyUsed',
-                        {
-                            free: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeMonthlyUsd), 'USD'),
-                            percent: formatFeePercent(usdSpeed.monthlyAllowance.percent),
-                            left: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeRemainingUsd), 'USD'),
-                        }
-                    )}
-                </p>
-            )}
-
-            {payoutNoteKey && (
+            {payoutNoteKey && !senderNoteKey && (
                 <p className="text-body-xs text-foreground-secondary">
                     {t(`bank.${payoutNoteKey}`)}
                     {/* The default reference carries the user's name, and a
@@ -341,6 +351,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
+            {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
+            {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
+            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
@@ -389,8 +402,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     </Button>
                 </WithdrawAddMoneyActions>
             )}
-            {error.showError && (
-                <Callout priority={isFeeChange ? 'info' : 'error'}>
+            {error.showError && !isFeeChange && (
+                <Callout priority="error">
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>
             )}

@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { DepositAccountView } from '@/features/deposit-accounts/types'
 import { DrawerBankDetailsView } from '../DrawerBankDetailsView'
@@ -34,16 +35,19 @@ const show = (closing?: DepositAccountView['closing']) => {
     }
     renderWithIntl(
         <QueryClientProvider client={new QueryClient()}>
-            <DrawerBankDetailsView corridor="ACH_US" targetUsd={20} returnTo={() => '/card'} onSent={jest.fn()} />
+            <ToastProvider>
+                <DrawerBankDetailsView corridor="ACH_US" targetUsd={20} returnTo={() => '/card'} onSent={jest.fn()} />
+            </ToastProvider>
         </QueryClientProvider>
     )
 }
 
-it('says when the account closes above the details it hands out, and offers to keep it', () => {
+it('says when the account closes in its last line, after the details and the button, and offers to keep it', () => {
     show({ closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false })
-    expect(screen.getByText('USD account closes January 28, 2027')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Keep account' })).toBeInTheDocument()
-    expect(screen.getByTestId('details')).toBeInTheDocument()
+    const line = screen.getByText('Closes January 28, 2027')
+    expect(screen.getByRole('button', { name: 'Keep it 30 more days, free' })).toBeInTheDocument()
+    for (const above of [screen.getByTestId('details'), screen.getByTestId('add-money-bank-sent')])
+        expect(above.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 it('says nothing about an account that stays', () => {

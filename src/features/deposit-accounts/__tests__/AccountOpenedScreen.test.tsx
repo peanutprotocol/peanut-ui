@@ -267,3 +267,13 @@ describe('an owner who lives outside the account’s country', () => {
         expect(screen.getByText(/€20 by SEPA/)).toBeInTheDocument()
     })
 })
+
+it.each([
+    ['same-details', 'EUR account reopened', 'Your bank details are the same.'],
+    ['new-details', 'EUR account ready', 'Your bank details are new. Send them to anyone who pays you.'],
+] as const)('says first whether a reopened account kept its bank details: %s', (reopened, heading, line) => {
+    show({ ...eur, reopened })
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(screen.queryByText(opened.iban)).toBeNull()
+})

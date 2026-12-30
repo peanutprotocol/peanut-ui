@@ -142,6 +142,8 @@ export const API_ERROR_CODES = {
     PIX_QR_AMOUNT_FIXED: WireCode.PIX_QR_AMOUNT_FIXED,
     /** A retried QR payment is past its signature: read the payment the refusal names (`intentId`). Sent with 409. */
     PIX_PAYMENT_EXISTS: WireCode.PIX_PAYMENT_EXISTS,
+    /** A bank account is still being opened or reopened: the provider has not answered. Sent with 409; the same tap settles it. */
+    DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT: WireCode.DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT,
 } as const satisfies { [Code in WireCode]?: Code }
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES]

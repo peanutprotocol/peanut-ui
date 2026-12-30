@@ -414,10 +414,10 @@ describe('bank views', () => {
         expect(within(details).getByText('900123456789')).toBeInTheDocument()
         expect(within(details).getByText('101019644')).toBeInTheDocument()
         // arrival and fee read once, behind the same toggle as on the details screen
-        expect(within(details).queryByText('fees.noFee')).not.toBeInTheDocument()
+        expect(within(details).queryByText('fees.free')).not.toBeInTheDocument()
         fireEvent.click(within(details).getByText('details.termsToggle'))
-        expect(within(details).getByText('fees.noFee')).toBeInTheDocument()
-        expect(within(details).getByText('corridors.ACH_US.arrivalDetail')).toBeInTheDocument()
+        expect(within(details).getByText('fees.free')).toBeInTheDocument()
+        expect(within(details).getByText('corridors.ACH_US.arrivalRow')).toBeInTheDocument()
         // the details are the root: no way back to a list of one
         expect(within(drawer()).queryByText('back')).not.toBeInTheDocument()
 
@@ -478,12 +478,12 @@ describe('bank views', () => {
         expect(within(details).queryByText(/\$7\.50|€/)).not.toBeInTheDocument()
     })
 
-    it('keeps an own-name-only rule beside the numbers', () => {
+    it('says beside the numbers that only the holder can pay in', () => {
         depositAccounts = {
             ACH_US: { ...ACH_ACCOUNT, matching: { nameOnAccount: 'user', sender: 'own-name-only' } },
         }
         const details = openOnlyAccount('USD')
-        expect(within(details).getByText(/^rules\.ownName\.line/)).toBeInTheDocument()
+        expect(within(details).getByText(/^payers\.onlyYou\b/)).toBeInTheDocument()
     })
 
     it('shows the skeleton while the account opens, with no "sent" to tap yet', () => {

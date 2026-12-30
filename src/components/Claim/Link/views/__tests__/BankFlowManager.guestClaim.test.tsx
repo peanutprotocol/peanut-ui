@@ -12,7 +12,7 @@
  * from a signed-in claimer too.
  */
 import React from 'react'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { verifyMessage } from 'viem'
 import { BankFlowManager } from '../BankFlowManager.view'
 import { getCountryFromPath } from '@/utils/bridge.utils'
@@ -92,10 +92,14 @@ jest.mock('@/components/AddWithdraw/DynamicBankAccountForm', () => ({
 jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
     ConfirmBankClaimView: (props: any) => (
         <div>
-            <button data-testid="confirm-claim" onClick={props.onConfirm}>
+            <button data-testid="confirm-claim" data-processing={props.isProcessing} onClick={props.onConfirm}>
                 Confirm
             </button>
-            {props.error && <p data-testid="claim-error">{props.error}</p>}
+            {props.error && (
+                <p data-testid="claim-error" data-fee-change={!!props.isFeeChange}>
+                    {props.error}
+                </p>
+            )}
             {props.fee && <p data-testid="claim-fee">{`${props.fee.feeUsd} ${props.fee.bankReceivesUsd}`}</p>}
             {props.onOtherMethod && <button data-testid="other-method" onClick={props.onOtherMethod} />}
             {props.onAddBankAccountAgain && (
@@ -111,7 +115,11 @@ jest.mock('@/app/actions/offramp', () => ({
     createOfframp: jest.fn(),
     createOfframpForGuest: jest.fn(),
 }))
-jest.mock('@/app/actions/users', () => ({ addBankAccount: jest.fn(), getUserById: jest.fn() }))
+jest.mock('@/app/actions/users', () => ({
+    addBankAccount: jest.fn(),
+    getUserById: jest.fn(),
+    getBridgeTosLink: async () => ({ data: { tosLink: 'https://compliance.test/tos' } }),
+}))
 // the fee table a signed-in claimer reads (TASK-26216); [] is a guest, or no answer
 let mockSpeedOptions: Array<Record<string, unknown>> = []
 const mockSpeedArgs: Array<{ enabled: boolean }> = []
@@ -136,8 +144,9 @@ const mockSignedIn: { claimType: string; user: unknown; gateKind: string } = {
     user: null,
     gateKind: 'loading',
 }
+const mockFetchUser = jest.fn()
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: mockSignedIn.user, fetchUser: jest.fn() }),
+    useAuth: () => ({ user: mockSignedIn.user, fetchUser: mockFetchUser }),
     useOptionalAuth: () => ({ user: mockSignedIn.user }),
 }))
 jest.mock('@/context/loadingStates.context', () => {
@@ -151,9 +160,32 @@ jest.mock('@/hooks/useSavedAccounts', () => ({
 }))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => ({ handleInitiateKyc: jest.fn(), showWrapper: false, isLoading: false, error: null }),
+    resolveBridgeTosClose: async (fetchUser: () => Promise<unknown>) => {
+        await fetchUser()
+        return 'accepted'
+    },
 }))
+// react-query tells its readers of a new profile in a later task, and they render at once
+let mockProfileVersion = 0
+const mockProfileReaders = new Set<() => void>()
+const refreshProfile = (change: () => void) => async () => {
+    change()
+    mockProfileVersion += 1
+    setTimeout(() => mockProfileReaders.forEach((tell) => tell()), 0)
+}
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({ gateFor: () => ({ kind: mockSignedIn.gateKind }) }),
+    useCapabilities: () => {
+        jest.requireActual('react').useSyncExternalStore(
+            (tell: () => void) => {
+                mockProfileReaders.add(tell)
+                return () => mockProfileReaders.delete(tell)
+            },
+            () => mockProfileVersion
+        )
+        const kind = mockSignedIn.gateKind
+        // the deposit gate is another bank account of the user, which works
+        return { gateFor: (feature: string) => ({ kind: feature === 'deposit' ? 'ready' : kind }) }
+    },
 }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({ useResidenceRestrictions: () => ({ banking: false }) }))
 jest.mock('@/utils/capability-gate', () => ({
@@ -163,12 +195,16 @@ jest.mock('@/utils/capability-gate', () => ({
     getGateUserMessage: () => undefined,
     getGateReasonCode: () => undefined,
 }))
-jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
-}))
 jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
+// the terms step is real; only Bridge's page is not
+jest.mock('@/components/Global/IframeWrapper', () => ({
+    __esModule: true,
+    default: ({ visible, onClose }: { visible: boolean; onClose: (source: string) => void }) =>
+        visible ? <button data-testid="terms-accepted" onClick={() => onClose('tos_accepted')} /> : null,
+}))
+jest.mock('@/components/Kyc/BridgeTermsCard', () => ({ BridgeTermsCard: () => null }))
+jest.mock('@/features/paperwork-verification/analytics', () => ({ useKycControl: () => ({ track: jest.fn() }) }))
 jest.mock('@/components/Common/SavedAccountsView', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Common/CountryListRouter', () => ({ CountryListRouter: () => null }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
@@ -324,6 +360,7 @@ test('a guest learns the fee from the refusal, and only a second confirm sends i
     expect(mockSpeedArgs.some(({ enabled }) => enabled)).toBe(false)
     expect(mockCreateGuestOfframp.mock.calls[0][0]).not.toHaveProperty('quotedFeeUsd')
     expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.feeChanged')
+    expect(screen.getByTestId('claim-error')).toHaveAttribute('data-fee-change', 'true')
     expect(screen.getByTestId('claim-fee')).toHaveTextContent('1.13 24.37')
     expect(mockClaimLink).not.toHaveBeenCalled()
 
@@ -362,6 +399,83 @@ test('a signed-in claimer sees the fee before confirming, and sends it', async (
         fireEvent.click(screen.getByTestId('confirm-claim'))
     })
     expect((createOfframp as jest.Mock).mock.calls[0][0]).toMatchObject({ quotedFeeUsd: '1.13' })
+})
+
+const termsStep = () => screen.queryByText('bridgeTos.title')
+const acceptTerms = async (change: () => void) => {
+    fireEvent.click(screen.getByTestId('confirm-claim'))
+    fireEvent.click(screen.getByRole('button', { name: 'continue' }))
+    const accept = await screen.findByTestId('terms-accepted')
+    mockFetchUser.mockImplementation(refreshProfile(change))
+    fireEvent.click(accept)
+    await waitFor(() => expect(termsStep()).toBeNull())
+}
+
+// the terms step continues the claim by itself
+test.each([
+    ['0.00', '0.30', false],
+    ['0.30', '0.30', true],
+])('terms accepted after a tap at $%s, with $%s now: claims without a new tap is %s', async (shown, now, claims) => {
+    signIn()
+    const at = (feeUsd: string) => [
+        { speed: 'ach', feeUsd, bankReceivesUsd: '25.20', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+    ]
+    mockSpeedOptions = at(shown)
+    ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'stop here' })
+    const view = render(<BankFlowManager {...props} />)
+    await submitForm()
+    mockSignedIn.gateKind = 'accept-tos'
+    view.rerender(<BankFlowManager {...props} />)
+    await acceptTerms(() => {
+        mockSignedIn.gateKind = 'ready'
+        mockSpeedOptions = at(now)
+    })
+    await screen.findByTestId('claim-error')
+    expect(createOfframp).toHaveBeenCalledTimes(claims ? 1 : 0)
+    if (claims) return
+
+    expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.feeChanged')
+    expect(screen.getByTestId('claim-error')).toHaveAttribute('data-fee-change', 'true')
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    expect((createOfframp as jest.Mock).mock.calls[0][0]).toMatchObject({ quotedFeeUsd: now })
+})
+
+test('an account that still asks for the terms after the acceptance goes back to the review', async () => {
+    signIn()
+    const view = render(<BankFlowManager {...props} />)
+    await submitForm()
+    mockSignedIn.gateKind = 'accept-tos'
+    view.rerender(<BankFlowManager {...props} />)
+    await acceptTerms(() => {})
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+    expect(termsStep()).toBeNull()
+    expect(createOfframp).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('confirm-claim'))
+    expect(termsStep()).toBeInTheDocument()
+})
+
+test('a second tap while the claim is being confirmed claims nothing more', async () => {
+    signIn()
+    ;(createOfframp as jest.Mock).mockResolvedValue({
+        data: { transferId: 'transfer-1', depositInstructions: { toAddress: '0xdeposit' } },
+    })
+    mockClaimLink.mockResolvedValue('0xclaimtx')
+    let confirmed = () => {}
+    ;(confirmOfframp as jest.Mock).mockReturnValue(new Promise<void>((resolve) => (confirmed = resolve)))
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+    await waitFor(() => expect(confirmOfframp).toHaveBeenCalledTimes(1))
+    expect(screen.getByTestId('confirm-claim')).toHaveAttribute('data-processing', 'true')
+
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    expect(createOfframp).toHaveBeenCalledTimes(1)
+    await act(async () => confirmed())
+    expect(props.onCustom).toHaveBeenCalledTimes(1)
 })
 
 test('a link that does not cover the fee is refused before anything is created', async () => {

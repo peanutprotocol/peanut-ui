@@ -436,6 +436,8 @@ export interface TransactionDetails {
          *  `hasPublicReceipt`: it is the one gate for the receipt link, its
          *  share and the anonymous PDF. */
         publicReceipt?: boolean
+        /** The account unlock payment or its refund, seen by the person who paid: the other side is Peanut. */
+        isPeanutCharge?: boolean
         /** A Pix deposit whose code can still be paid: the receipt opens it again. */
         pixCodePayable?: boolean
         /** Moved by Pix (`isPixEntry`): the Activity row and the receipt lead with the Pix logo. */
@@ -851,7 +853,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             const isCardKind =
                 kind === 'CARD_SPEND_AUTH' || kind === 'CARD_SPEND_CLEAR' || kind === 'CARD_AUTH_REVERSAL'
             const isCardEntry = isCardKind || !!entry.extraData?.parentRainTxId
-            if (isCardEntry) return undefined
+            // the API's memo repeats the row's own title, in English
+            if (isCardEntry || entry.extraData?.companyCharge) return undefined
             return entry.memo?.trim()
         })(),
         attachmentUrl: entry.attachmentUrl,
@@ -872,6 +875,10 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             refundOf: out.refundOf,
             bridgeFlow: entry.extraData?.bridgeFlow,
             publicReceipt: entry.extraData?.publicReceipt || undefined,
+            isPeanutCharge:
+                nameKey === TRANSACTION_NAME_KEYS.accountUnlock ||
+                nameKey === TRANSACTION_NAME_KEYS.accountUnlockRefund ||
+                undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
             isPix: isPixEntry(entry) || undefined,
             pixPayout: entry.extraData?.pixPayout,

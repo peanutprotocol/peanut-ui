@@ -73,7 +73,8 @@
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
             "continueIdCheck": "Continuá la verificación",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
-            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos",
+            "verifyIdentityUnlockFirst": "Primero pagá o agregá dinero"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -502,12 +503,11 @@
             "recipientGets": "Recibís"
         },
         "balanceNote": "Tu saldo de Peanut se muestra en USD. Donde se admitan transferencias bancarias en moneda local, podés retirar en esa moneda.",
-        "title": "Cotizaciones y comisiones",
         "converter": {
-            "youSendLocal": "Enviás ({currency})",
-            "youSendUsd": "Enviás desde tu saldo (USD)",
-            "youReceiveUsd": "Recibís en tu saldo",
-            "youReceiveLocal": "Recibís en tu banco ({currency})"
+            "sendFromPeanut": "Enviás desde Peanut",
+            "receiveInBank": "Recibís en el banco",
+            "sendFromBank": "Enviás desde el banco",
+            "receiveInPeanut": "Recibís en Peanut"
         }
     },
     "setup": {
@@ -907,9 +907,13 @@
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
-                "terminalFailed": "El pago falló. Contactá a soporte.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "terminalFailed": "El pago falló. Contactá a soporte."
+            },
+            "choice": {
+                "title": "Elegí cómo empezar",
+                "depositBody": "Sigue siendo tuyo. Gastalo o envialo cuando quieras.",
+                "sub": "Luego verificás tu identidad (3 min).",
+                "depositTitle": "Agregá {amount} para empezar"
             }
         },
         "iosCopy": {
@@ -1485,7 +1489,8 @@
             "notFound": "No encontramos una cuenta Pix con esta clave. Revisala e intentá de nuevo."
         },
         "bank": {
-            "feeChanged": "La comisión ahora es {fee}. Revisá el monto y confirmá de nuevo.",
+            "acceptUpdatedTerms": "Al confirmar, aceptás nuestros <terms>términos actualizados</terms>.",
+            "feeChanged": "La comisión ahora es {fee}. Revisá y confirmá de nuevo.",
             "referenceTooShort": "Mínimo {min} caracteres, o dejala vacía.",
             "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contactá a soporte."
         },
@@ -2536,7 +2541,8 @@
             "cop": "En la app de tu banco, elegí Bre-B y enviá pesos a esa llave.",
             "copReferenceDetails": "Consultá la llave Bre-B y la referencia.",
             "copReference": "En la app de tu banco, usá la llave e incluí siempre la referencia.",
-            "cta": "Ver datos bancarios"
+            "cta": "Ver datos bancarios",
+            "newDetails": "Tus datos bancarios son nuevos. Envialos a quienes te pagan."
         },
         "list": {
             "accountCounter": "{used} de {cap} usadas",
@@ -2561,8 +2567,12 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
             "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
-            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo podés cambiar una vez.",
-            "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta."
+            "swapConfirmBody": "Tu cuenta en {from} se cierra. Solo podés cambiar una vez.",
+            "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
+            "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
+            "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>.",
+            "closesIfUnused": "Se cierra si no la usás",
+            "benefitStable": "Compartilos una vez y listo"
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2605,11 +2615,16 @@
             }
         },
         "rules": {
+            "youAndBusinesses": {
+                "value": "Vos y empresas",
+                "why": "Las transferencias de otras personas pueden devolverse. Contactá a soporte antes de enviar más de US$100.000."
+            },
             "anyoneAny": {
                 "why": "Se aceptan pagos de cualquier persona en esta moneda, por cualquier monto. Contactá a soporte antes de enviar más de US$100.000."
             },
             "ownOrBusinessAny": {
-                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000."
+                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000.",
+                "label": "Vos y empresas"
             },
             "ownAccount": {
                 "why": "Podés transferir desde tu propia cuenta bancaria. Contactá a soporte antes de enviar más de US$100.000."
@@ -2630,10 +2645,10 @@
                 "why": "Los pagos de otras personas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avisanos y lo resolvemos."
             },
             "stateRestricted": {
-                "line": "Solo vos podés ingresar plata, desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "ownName": {
-                "line": "Ingresá plata desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "monthlyLimit": {
                 "why": "Este límite se aplica al total de pagos recibidos en tu cuenta. Contactá a soporte si necesitás un límite mayor."
@@ -2655,11 +2670,13 @@
             }
         },
         "errors": {
-            "generic": "No pudimos abrir la cuenta. Probá de nuevo en un momento.",
+            "generic": "Volvé a intentarlo en un momento.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
-            "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
-            "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
+            "refused": "Volvé a intentarlo en unos minutos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
+        },
+        "payers": {
+            "onlyYouAndBusinessesFrom": "Solo vos y empresas, desde {min}"
         }
     },
     "provider": {
@@ -2734,7 +2751,7 @@
             "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
             "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte.",
             "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales.",
-            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no haya recibido dinero, podés cambiarla a otra moneda una vez, gratis."
+            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no la hayas usado, podés cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

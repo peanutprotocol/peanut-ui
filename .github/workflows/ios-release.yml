@@ -235,8 +235,9 @@ jobs:
                   MEAWALLET_NEXUS_USER: ${{ vars.IOS_WALLET_PROVISIONING_ENABLED == 'true' && secrets.MEAWALLET_NEXUS_USER_IOS || '' }}
                   MEAWALLET_NEXUS_PASSWORD: ${{ vars.IOS_WALLET_PROVISIONING_ENABLED == 'true' && secrets.MEAWALLET_NEXUS_PASSWORD_IOS || '' }}
                   KEEP_LOTTIE_PROFILE: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == 'innolope/TASK-21683-lottie-native-testflight' && 'true' || 'false' }}
-                  # macos-15 (7 gb) gives node a ~2 gb default heap; the webpack build now needs more. 4 gb matches the ubuntu default where android passes.
-                  NODE_OPTIONS: --max-old-space-size=4096
+                  # macos-15 (7 gb) gives node a ~2 gb default heap; the webpack build now needs more. Release 175 ran out
+                  # of memory at 4 gb. Same value as the Android build; macOS swaps the rest.
+                  NODE_OPTIONS: --max-old-space-size=6144
               run: |
                   node scripts/native-build.js
                   npx cap sync ios

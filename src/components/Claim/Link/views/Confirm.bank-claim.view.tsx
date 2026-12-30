@@ -8,7 +8,8 @@ import { ALL_COUNTRIES_ALPHA3_TO_ALPHA2 } from '@/components/AddMoney/consts'
 import Card from '@/components/Global/Card'
 import NavHeader from '@/components/Global/NavHeader'
 import PeanutActionDetailsCard from '@/components/Global/PeanutActionDetailsCard'
-import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
+import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { DataRowGroup } from '@/components/0_Bruddle/DataRowGroup'
 import { type IBankAccountDetails } from '@/components/AddWithdraw/DynamicBankAccountForm'
 import { useMemo } from 'react'
 import { type ClaimLinkData } from '@/services/sendLinks'
@@ -17,7 +18,10 @@ import ExchangeRate from '@/components/ExchangeRate'
 import { currencyToAccountType, getOfframpConfigFromAccount } from '@/utils/bridge.utils'
 import { useTranslations } from 'next-intl'
 import { formatBankAmount } from '@/utils/currency'
-import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
+import { AccountType } from '@/interfaces/interfaces'
+import { usdFeePartsText } from '@/features/withdraw/fee-text'
+import type { UsdClaimFee } from '../useUsdClaimFee'
+import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 
 interface ConfirmBankClaimViewProps {
     onConfirm: () => void
@@ -28,11 +32,13 @@ interface ConfirmBankClaimViewProps {
     onAddBankAccountAgain?: () => void
     isProcessing?: boolean
     error?: string | null
+    /** The error is news of a changed fee: confirmed with the same button, not retried. */
+    isFeeChange?: boolean
     bankDetails: IBankAccountDetails
     fullName: string
     claimLinkData: ClaimLinkData
     /** What the payout costs and what the bank gets; null when it is free or not known yet. */
-    fee?: UsdPayoutFeeQuote | null
+    fee?: UsdClaimFee | null
 }
 
 export function ConfirmBankClaimView({
@@ -42,6 +48,7 @@ export function ConfirmBankClaimView({
     onAddBankAccountAgain,
     isProcessing,
     error,
+    isFeeChange,
     bankDetails,
     fullName,
     claimLinkData,
@@ -93,41 +100,46 @@ export function ConfirmBankClaimView({
                     tokenSymbol={claimLinkData.tokenSymbol}
                 />
 
-                <Card className="rounded-sm">
-                    {/* todo: take full name from user, this name rn is of senders */}
-                    <PaymentInfoRow label={t('bank.fullName')} value={displayedFullName} />
-                    {bankDetails.iban && <PaymentInfoRow label="IBAN" value={bankDetails.iban.toUpperCase()} />}
-                    {bankDetails.bic && <PaymentInfoRow label="BIC" value={bankDetails.bic.toUpperCase()} />}
-                    {bankDetails.clabe && <PaymentInfoRow label="CLABE" value={bankDetails.clabe.toUpperCase()} />}
-                    {bankDetails.accountNumber && (
-                        <PaymentInfoRow
-                            label={t('bank.accountNumber')}
-                            value={bankDetails.accountNumber.toUpperCase()}
+                <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
+                    <DataRowGroup>
+                        {/* todo: take full name from user, this name rn is of senders */}
+                        <DataRow label={t('bank.fullName')} value={displayedFullName} />
+                        {bankDetails.iban && <DataRow label="IBAN" value={bankDetails.iban.toUpperCase()} />}
+                        {bankDetails.bic && <DataRow label="BIC" value={bankDetails.bic.toUpperCase()} />}
+                        {bankDetails.clabe && <DataRow label="CLABE" value={bankDetails.clabe.toUpperCase()} />}
+                        {bankDetails.accountNumber && (
+                            <DataRow label={t('bank.accountNumber')} value={bankDetails.accountNumber.toUpperCase()} />
+                        )}
+                        {bankDetails.routingNumber && (
+                            <DataRow
+                                wrapLabel
+                                label={t('bank.routingNumber')}
+                                value={bankDetails.routingNumber.toUpperCase()}
+                            />
+                        )}
+                    </DataRowGroup>
+                    <DataRowGroup>
+                        {/* dollars to dollars: the rate says nothing */}
+                        {accountType !== AccountType.US && <ExchangeRate accountType={accountType} />}
+                        <DataRow
+                            label={t('fee')}
+                            value={paidFee ? formatBankAmount(Number(paidFee.feeUsd), 'USD') : '$0'}
+                            moreInfoText={paidFee?.feeParts && usdFeePartsText(paidFee.feeParts)}
                         />
-                    )}
-                    {bankDetails.routingNumber && (
-                        <PaymentInfoRow
-                            label={t('bank.routingNumber')}
-                            value={bankDetails.routingNumber.toUpperCase()}
-                        />
-                    )}
-                    {/* a paid claim is dollars to dollars: its rate says nothing, and pushes the button down */}
-                    {!paidFee && <ExchangeRate accountType={accountType} />}
-                    <PaymentInfoRow
-                        hideBottomBorder={!paidFee}
-                        label={t('fee')}
-                        value={paidFee ? formatBankAmount(Number(paidFee.feeUsd), 'USD') : '$0'}
-                    />
-                    {paidFee && (
-                        <PaymentInfoRow
-                            hideBottomBorder
-                            label={tWithdraw('bank.bankReceives')}
-                            value={formatBankAmount(Number(paidFee.bankReceivesUsd), 'USD')}
-                        />
-                    )}
+                        {paidFee && (
+                            <DataRow
+                                label={tWithdraw('bank.bankReceives')}
+                                value={formatBankAmount(Number(paidFee.bankReceivesUsd), 'USD')}
+                            />
+                        )}
+                    </DataRowGroup>
                 </Card>
 
                 <div className="space-y-4">
+                    {/* above the button, to be read before a second tap accepts the new fee */}
+                    {error && isFeeChange && <Callout priority="info">{error}</Callout>}
+                    {/* a claim goes out by standard ACH, so any fee on it is the payout fee */}
+                    {paidFee && <UpdatedTermsLine />}
                     {error && onOtherMethod ? (
                         <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
                             {t('guestVerification.otherMethod')}
@@ -136,7 +148,7 @@ export function ConfirmBankClaimView({
                         <Button variant="primary" shadowSize="4" onClick={onAddBankAccountAgain} className="w-full">
                             {tWithdraw('withdrawToBank')}
                         </Button>
-                    ) : error ? (
+                    ) : error && !isFeeChange ? (
                         <Button
                             stationary
                             variant="primary"
@@ -164,7 +176,7 @@ export function ConfirmBankClaimView({
                         </Button>
                     )}
 
-                    {error && <Callout priority="error">{error}</Callout>}
+                    {error && !isFeeChange && <Callout priority="error">{error}</Callout>}
                 </div>
             </PageStack.Center>
         </PageStack>

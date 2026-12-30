@@ -55,6 +55,30 @@ const renderCard = (initial: SupportedExchangeCurrency, direction: RatesDirectio
     return onSelect
 }
 
+/** The lines of the fee row's tooltip. */
+const feeTooltip = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'More info' }))
+    return screen.getByRole('tooltip').textContent
+}
+
+describe('RateConverterCard labels', () => {
+    it.each([
+        ['withdraw', 'Send from Peanut', 'Receive in bank'],
+        ['add', 'Send from bank', 'Receive in Peanut'],
+    ] as const)('%s: say where the money leaves and where it arrives', (direction, from, to) => {
+        renderCard('EUR', direction)
+        expect(screen.getByText(from)).toBeInTheDocument()
+        expect(screen.getByText(to)).toBeInTheDocument()
+    })
+
+    it('reads as free while no fee is set, with the wire in the tooltip', () => {
+        renderCard('USD', 'withdraw')
+        expect(screen.getByText('Peanut fee').closest('.ds-data-row')).toHaveTextContent('$0')
+        expect(screen.queryByText(/Wire/)).toBeNull()
+        expect(feeTooltip()).toBe('To a US bank $0Wire +$20')
+    })
+})
+
 describe('RateConverterCard currency picker', () => {
     // Release 171 QA: tapping the EUR chip did nothing.
     it('opens the currency drawer from the chip and changes the currency on pick', async () => {
@@ -91,6 +115,70 @@ describe('RateConverterCard currency picker', () => {
 
         expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^EUR · / })).toBeInTheDocument()
     })
+})
+
+describe('RateConverterCard with the same-day ACH fee on (TASK-26216)', () => {
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: [
+            {
+                id: 'usd-ach-same-day-out',
+                currency: 'USD',
+                rails: ['ach_same_day'],
+                direction: 'withdraw',
+                flatFee: '5.00',
+                payer: 'peanut',
+            },
+            ...FALLBACK_FEE_SCHEDULE.bankTransfers,
+        ],
+    }
+    const renderUsd = (direction: 'add' | 'withdraw') =>
+        render(
+            <Harness initial="USD" direction={direction} onSelect={jest.fn()} feeSchedule={feeSchedule} amount="500" />,
+            { wrapper: IntlWrapper }
+        )
+
+    it('does not name the withdrawal fee when dollars are added', () => {
+        renderUsd('add')
+        expect(screen.queryByText('Peanut fee')).toBeNull()
+    })
+
+    it('names the price and never takes it off the estimate, whatever the order of the rows', () => {
+        renderUsd('withdraw')
+        expect(feeTooltip()).toBe('To a US bank $0Same day +$5Wire +$20')
+        expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('500')
+        expect(screen.queryByText('Flat fee')).toBeNull()
+    })
+})
+
+it('names all three prices with a percentage and a same-day fee, and takes off the percentage alone', () => {
+    const withdrawPctFee = '0.003'
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: [
+            ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.currency === 'USD' && row.direction === 'withdraw' ? { ...row, withdrawPctFee } : row
+            ),
+            {
+                id: 'usd-ach-same-day-out',
+                currency: 'USD',
+                rails: ['ach_same_day'],
+                direction: 'withdraw',
+                flatFee: '5.00',
+                withdrawPctFee,
+                payer: 'peanut',
+            },
+        ],
+    }
+    render(
+        <Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={feeSchedule} amount="1000" />,
+        {
+            wrapper: IntlWrapper,
+        }
+    )
+    expect(feeTooltip()).toBe('To a US bank 0.3%Same day +$5Wire +$20')
+    expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('997')
+    expect(screen.getByText('0.3% ($3)')).toBeInTheDocument()
 })
 
 describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
@@ -135,9 +223,7 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
 
         expect(screen.getByText(received)).toBeInTheDocument()
         expect(screen.getByText(fee)).toBeInTheDocument()
-        // one line for the wire, so the button stays above the bottom bar
-        expect(screen.getByText(/^Outgoing wire: \$\d+ more$/)).toBeInTheDocument()
-        expect(screen.queryByText('Wire fee')).toBeNull()
+        expect(feeTooltip()).toMatch(/Wire \+\$\d+USD withdrawals: no 0\.5% fee on the first \$1,000 a month\.$/)
     })
 
     it('names no withdrawal fee when dollars are added', () => {
@@ -145,7 +231,7 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
             wrapper: IntlWrapper,
         })
         expect(screen.queryByText(/0\.5%/)).toBeNull()
-        expect(screen.queryByText(/Outgoing wire/)).toBeNull()
+        expect(screen.queryByText('Peanut fee')).toBeNull()
     })
 
     it.each([

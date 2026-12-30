@@ -11,6 +11,7 @@
 
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
@@ -5601,12 +5602,39 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-26216: the same review with the fee on, 0.30% on every rail and
+    // $5 more by same-day ACH, as the API states it for $100. The Fee row has the total of the picked speed.
+    'withdraw-usd-same-day-fee': {
+        route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
+        about: 'USD withdrawal review with the fee on: it is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
+        balance: '500',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                currency: 'USD',
+                minimumAfterFeeUsd: '1.00',
+                rails: [
+                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'ach_same_day', feeUsd: '5.30', bankReceivesUsd: '94.70' },
+                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
+                ],
+                schedule: {
+                    active: true,
+                    effectiveFrom: '2027-01-01T00:00:00.000Z',
+                    bps: 30,
+                    flatUsd: '0.00',
+                    freeMonthlyUsd: '0.00',
+                    freeRemainingUsd: '0.00',
+                },
+            },
+        },
+    },
     // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
     // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
     // The fee is off in production until the terms change.
     'withdraw-usd-payout-fee': {
         route: '/withdraw',
-        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee, what the bank receives and how much of the free month is left.',
+        about: 'USD withdrawal review with the payout fee on: type 100, and the review shows the fee and what the bank receives, and the info icon at the fee how much of the free month is left.',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
             'GET /bridge/offramp/rail-fees': {
@@ -8742,12 +8770,43 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'get-paid-claim-closed-unused': {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
-        about: 'The last euro account closed because no money arrived: the step says so and offers a new one.',
+        about: 'The last euro account closed because it was not used: the step says so and offers a new one.',
         responses: {
             ...VA_READY_RESPONSE,
             'GET /users/deposit-accounts': {
                 depositAccounts: [],
                 claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z' }],
+            },
+        },
+    },
+    'get-paid-claim-reopen': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'The same closed euro account, offered back. Opening it answers with the same bank details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /users/deposit-accounts': {
+                outcome: 'opened',
+                depositAccount: { ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' },
+            },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [],
+                    claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z', reopens: true }],
+                },
+                { depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' }], claimable: [] },
+            ],
+        },
+    },
+    'get-paid-details-reopened-new': {
+        route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
+        about: 'A reopened euro account that came back with other bank details: its payers need the new ones.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'new-details' }],
             },
         },
     },
@@ -9867,6 +9926,29 @@ const USD_PAYOUT_FEE_SCHEDULE = {
             : row
     ),
 }
+// TASK-26216: 0.30% on every US withdrawal and $5 more by same-day ACH, as the API states them
+const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: [
+        ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.id === 'usd-ach-out'
+                ? { ...row, rails: ['ach'], withdrawPctFee: '0.003', minAmount: '1.00' }
+                : row.id === 'usd-wire-out'
+                  ? { ...row, withdrawPctFee: '0.003', minAmount: '21.06' }
+                  : row
+        ),
+        {
+            id: 'usd-ach-same-day-out',
+            currency: 'USD',
+            rails: ['ach_same_day'],
+            direction: 'withdraw',
+            flatFee: '5.00',
+            withdrawPctFee: '0.003',
+            minAmount: '6.02',
+            payer: 'peanut',
+        },
+    ],
+}
 // €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
 const EUR_FEE_DEPOSIT_ENTRY = {
     ...RECEIVED_DEPOSIT_ENTRY,
@@ -9963,9 +10045,22 @@ Object.assign(FIXTURES, {
         responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },
+    'profile-exchange-rate-fees-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with the fee on: 0.3% to a US bank, with same day +$5 and wire +$20 on top.',
+        responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
+        about: 'Withdrawing dollars with the fee on: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
+    },
     'profile-exchange-rate-fees-usd-payout-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab with the USD payout fee on: 0.5% on ACH and wire, and the note on the free $1,000 a month.',
+        about: 'The Fees tab with the USD payout fee on: 0.5% to a US bank, and the free $1,000 a month behind the info icon.',
         responses: { 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },

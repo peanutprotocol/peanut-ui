@@ -37202,6 +37202,12 @@
 													"railId": {
 														"type": "string"
 													},
+													"reopens": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"requirements": {
 														"properties": {
 															"issues": {
@@ -37597,6 +37603,22 @@
 													},
 													"railId": {
 														"type": "string"
+													},
+													"reopened": {
+														"anyOf": [
+															{
+																"enum": [
+																	"same-details"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"new-details"
+																],
+																"type": "string"
+															}
+														]
 													},
 													"rules": {
 														"properties": {
@@ -38029,6 +38051,26 @@
 									"properties": {
 										"depositAccount": {
 											"properties": {
+												"closing": {
+													"properties": {
+														"canKeep": {
+															"type": "boolean"
+														},
+														"closesAt": {
+															"format": "date-time",
+															"type": "string"
+														},
+														"kept": {
+															"type": "boolean"
+														}
+													},
+													"required": [
+														"closesAt",
+														"canKeep",
+														"kept"
+													],
+													"type": "object"
+												},
 												"country": {
 													"type": "string"
 												},
@@ -38159,6 +38201,22 @@
 												},
 												"railId": {
 													"type": "string"
+												},
+												"reopened": {
+													"anyOf": [
+														{
+															"enum": [
+																"same-details"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"new-details"
+															],
+															"type": "string"
+														}
+													]
 												},
 												"rules": {
 													"properties": {

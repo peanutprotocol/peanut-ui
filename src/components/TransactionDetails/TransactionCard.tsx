@@ -296,6 +296,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             isLinkTransaction={isLinkTx}
             transactionType={type}
             refundOf={transaction.extraDataForDrawer?.refundOf}
+            isPeanut={transaction.extraDataForDrawer?.isPeanutCharge}
             status={status}
             size="s"
             countryCode={
