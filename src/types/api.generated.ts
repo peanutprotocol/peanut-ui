@@ -60,8 +60,9 @@ export interface paths {
                 content: {
                     "application/json": {
                         accountIdentifier: string;
-                        /** @enum {string} */
-                        accountType: "peanut-wallet";
+                        accountType: "iban" | "us" | "evm-address" | "peanut-wallet" | "bridgeBankAccount" | "manteca" | "clabe" | "cbu" | "cvu" | "pix";
+                        bridgeAccountIdentifier?: string;
+                        chainId?: string;
                         signupPreferences?: {
                             fundingChannel: "bank" | "brlBank" | "arsBank" | "crypto" | "peanut";
                             paymentChannel: "bank" | "card" | "qr" | "crypto" | "peanut";
@@ -1172,8 +1173,6 @@ export interface paths {
                 query?: never;
                 header?: {
                     "api-key"?: string;
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
                 };
                 path: {
                     uuid: string;
@@ -1217,26 +1216,7 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            code: "STEP_UP_REQUIRED";
-                            error: string;
-                        } | {
-                            error: string;
-                        };
-                    };
+                    content?: never;
                 };
             };
         };
@@ -1434,11 +1414,8 @@ export interface paths {
                             flexibleAmount?: boolean;
                             staticTemplate?: boolean;
                         };
-                        idempotencyKey?: string;
                         onBehalfOf: string;
                         provider?: string;
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
-                        quotedFeeUsd?: string;
                         sendLinkPubKey?: string;
                         sendLinkSignature?: string;
                         source: {
@@ -1446,6 +1423,8 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1473,7 +1452,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code?: string;
                             error: string;
                         };
                     };
@@ -1568,8 +1546,6 @@ export interface paths {
                             wireMessage?: string;
                         };
                         provider?: string;
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
-                        quotedFeeUsd?: string;
                         sendLinkPubKey: string;
                         signature: string;
                         source: {
@@ -1577,6 +1553,8 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1655,11 +1633,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            bankReceivesUsd?: string;
                             code?: string;
                             error: string;
-                            feeUsd?: string;
                             userMessage?: string;
+                            bankReceivesUsd?: string;
+                            feeUsd?: string;
                         };
                     };
                 };
@@ -2636,7 +2614,7 @@ export interface paths {
                             disabledMantecaCurrencies?: string[];
                             disabledPaymentProviders?: string[];
                             emergencyGate?: {
-                                /** @enum {boolean} */
+                                /** @constant */
                                 active: true;
                                 body: string;
                                 ctaLabel?: string;
@@ -4544,7 +4522,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         applicationReason?: string;
-                        applicationStatus: "pending" | "needsVerification" | "needsInformation" | "approved" | "denied" | "locked" | "canceled" | "exempt" | "manualReview" | "notStarted" | "tosNotAccepted";
+                        applicationStatus: "pending" | "needsVerification" | "needsInformation" | "approved" | "denied" | "locked" | "canceled" | "exempt" | "manualReview" | "notStarted";
                         ensureRail?: boolean;
                         rainUserId?: string;
                         userId?: string;
@@ -5736,6 +5714,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/direct-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        chainId: string;
+                        hash: string;
+                        memo?: string;
+                        payerAddress: string;
+                        recipientAddress: string;
+                        tokenAddress: string;
+                        tokenAmount: string;
+                        tokenDecimals: number;
+                        tokenSymbol?: string;
+                        tokenType?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ens/reverse/{address}": {
         parameters: {
             query?: never;
@@ -6627,6 +6653,47 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/get-user-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "api-key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        accountIdentifier: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7875,7 +7942,9 @@ export interface paths {
                     asset: "USDT" | "USDC" | "ETH" | "BTC" | "ARS" | "USD" | "BRL" | "CLP";
                     against: "USDT" | "USDC" | "ETH" | "BTC" | "ARS" | "USD" | "BRL" | "CLP";
                 };
-                header?: never;
+                header?: {
+                    "api-key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -8821,7 +8890,7 @@ export interface paths {
                          *       "expiresAt": "2026-11-04T12:10:00.000Z",
                          *       "fixedFeeBrl": "0.75",
                          *       "intentId": "6f1c2a90-3b8e-4d5f-9a71-2c4e8b0d1f35",
-                         *       "payerCpfMasked": "***.456.789-**",
+                         *       "payerCpfMasked": "123.***.***-09",
                          *       "pixReceived": false,
                          *       "provider": "avenia",
                          *       "providerFeeBrl": "0.75",
@@ -9234,7 +9303,7 @@ export interface paths {
                          *       "expiresAt": "2026-11-04T12:10:00.000Z",
                          *       "fixedFeeBrl": "0.75",
                          *       "intentId": "6f1c2a90-3b8e-4d5f-9a71-2c4e8b0d1f35",
-                         *       "payerCpfMasked": "***.456.789-**",
+                         *       "payerCpfMasked": "123.***.***-09",
                          *       "pixReceived": false,
                          *       "provider": "avenia",
                          *       "providerFeeBrl": "0.75",
@@ -12532,8 +12601,6 @@ export interface paths {
                             balance: null | {
                                 balanceDue: number;
                                 creditLimit: number;
-                                inTransitToCollateralCents: number;
-                                inTransitWalletCents?: number;
                                 pendingCharges: number;
                                 postedCharges: number;
                                 spendingPower: number;
@@ -12726,7 +12793,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code: "occupation-not-accepted" | "application-refused";
+                            /** @enum {string} */
+                            code: "occupation-not-accepted";
                             message: string;
                             /** @enum {string} */
                             status: "error";
@@ -14695,10 +14763,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
-                };
+                header?: never;
                 path: {
                     cardId: string;
                 };
@@ -14720,21 +14785,6 @@ export interface paths {
                             last4: string;
                             network: string;
                             pan: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            code: "STEP_UP_REQUIRED";
-                            error: string;
-                        } | {
-                            error: string;
                         };
                     };
                 };
@@ -15105,10 +15155,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
-                };
+                header?: never;
                 path: {
                     cardId: string;
                 };
@@ -15124,21 +15171,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             pin: string | null;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            code: "STEP_UP_REQUIRED";
-                            error: string;
-                        } | {
-                            error: string;
                         };
                     };
                 };
@@ -15183,10 +15215,7 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
-                };
+                header?: never;
                 path: {
                     cardId: string;
                 };
@@ -15219,21 +15248,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             code?: string;
-                            error: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            code: "STEP_UP_REQUIRED";
-                            error: string;
-                        } | {
                             error: string;
                         };
                     };
@@ -15295,10 +15309,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description Peanut's internal card id. */
                     cardId: string;
@@ -15393,10 +15404,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
-                };
+                header?: never;
                 path: {
                     /** @description Peanut's internal card id. */
                     cardId: string;
@@ -16385,7 +16393,6 @@ export interface paths {
                          *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
-                         *           "eligibility": "ELIGIBLE",
                          *           "handle": "sam",
                          *           "id": "00000000-0000-4000-8000-000000000201",
                          *           "inReview": false,
@@ -16395,7 +16402,6 @@ export interface paths {
                          *             "progress": 0.5,
                          *             "spendUsd": 250
                          *           },
-                         *           "pendingSteps": [],
                          *           "spendBand": "FROM_100_TO_10K",
                          *           "status": "ACTIVE"
                          *         },
@@ -16403,7 +16409,6 @@ export interface paths {
                          *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
-                         *           "eligibility": "ELIGIBLE",
                          *           "handle": "mia",
                          *           "id": "00000000-0000-4000-8000-000000000202",
                          *           "inReview": true,
@@ -16413,7 +16418,6 @@ export interface paths {
                          *             "progress": 0.3,
                          *             "spendUsd": 250
                          *           },
-                         *           "pendingSteps": [],
                          *           "spendBand": "FROM_100_TO_10K",
                          *           "status": "ACTIVE"
                          *         },
@@ -16421,7 +16425,6 @@ export interface paths {
                          *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 0,
-                         *           "eligibility": "ELIGIBLE",
                          *           "handle": "tom",
                          *           "id": "00000000-0000-4000-8000-000000000203",
                          *           "inReview": false,
@@ -16431,7 +16434,6 @@ export interface paths {
                          *             "progress": 0,
                          *             "spendUsd": 100
                          *           },
-                         *           "pendingSteps": [],
                          *           "spendBand": "UNDER_100",
                          *           "status": "SIGNED_UP"
                          *         },
@@ -16439,20 +16441,17 @@ export interface paths {
                          *           "allStepsDone": true,
                          *           "avatarKey": null,
                          *           "earnedUsd": 30,
-                         *           "eligibility": "ALL_STEPS_DONE",
                          *           "handle": "ben",
                          *           "id": "00000000-0000-4000-8000-000000000204",
                          *           "inReview": false,
                          *           "invitedCount": 1,
                          *           "nextStep": null,
-                         *           "pendingSteps": [],
                          *           "spendBand": "FROM_10K",
                          *           "status": "DORMANT"
                          *         }
                          *       ],
                          *       "legacyEarnedUsd": 23.18,
                          *       "legacyPendingUsd": 12.4,
-                         *       "myFriendOffer": null,
                          *       "offerStopped": false,
                          *       "paybacks": [
                          *         {
@@ -16595,7 +16594,6 @@ export interface paths {
                          *         "id": "season-1",
                          *         "name": "Navidad",
                          *         "spendEndDate": "2027-02-06",
-                         *         "startDate": "2026-11-30",
                          *         "steps": [
                          *           {
                          *             "inviterRewardUsd": 20,
@@ -16645,8 +16643,6 @@ export interface paths {
                                 avatarKey: string | null;
                                 /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
                                 earnedUsd: number;
-                                /** @enum {string} */
-                                eligibility: "ELIGIBLE" | "ALL_STEPS_DONE" | "PRE_SEASON_PASSED" | "UNSUPPORTED_REGION" | "PAID_FRIEND_LIMIT" | "SPEND_WINDOW_CLOSED" | "NOT_ELIGIBLE";
                                 /** @description The friend's username. */
                                 handle: string;
                                 /** @description Stable id of the friend. Rewards point at it, and so does the edge with the same id in GET /invites/user-graph. */
@@ -16664,13 +16660,6 @@ export interface paths {
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
                                 } | null;
-                                /** @description Steps the friend has already crossed in this season whose inviter Reward has not been granted by the daily sweep yet. */
-                                pendingSteps: {
-                                    /** @description What the inviter gets at that step. */
-                                    inviterRewardUsd: number;
-                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
-                                    spendUsd: number;
-                                }[];
                                 /** @enum {string} */
                                 spendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
                                 /** @enum {string} */
@@ -16680,26 +16669,6 @@ export interface paths {
                             legacyEarnedUsd: number;
                             /** @description The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none. */
                             legacyPendingUsd?: number;
-                            /** @description The caller's own friend-side welcome offer ($10 back on first $100) when invited by a person and still in progress, locked or in review. Null otherwise. */
-                            myFriendOffer: {
-                                /** @description The direct inviter's username. */
-                                inviterHandle: string;
-                                /** @description The friend Reward amount granted once the target is reached. */
-                                rewardUsd: number;
-                                /**
-                                 * Format: date
-                                 * @description The last day card and QR spend counts toward this offer, inclusive, in Buenos Aires and São Paulo time (UTC-3).
-                                 */
-                                spendEndDate: string;
-                                /** @description The caller's counted card and QR spend toward the offer. */
-                                spentUsd: number;
-                                /** @enum {string} */
-                                state: "IN_PROGRESS" | "LOCKED" | "IN_REVIEW";
-                                /** @description The card and QR spend required to unlock the friend Reward. */
-                                targetUsd: number;
-                                /** @description When a LOCKED friend Reward becomes spendable. Null until granted or while in review. */
-                                unlocksAt: string | null;
-                            } | null;
                             /** @description True when Peanut stopped the referral offer by hand. */
                             offerStopped: boolean;
                             /** @description Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards. */
@@ -16765,11 +16734,6 @@ export interface paths {
                                  * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
                                  */
                                 spendEndDate: string;
-                                /**
-                                 * Format: date
-                                 * @description The first day a friend can sign up, inclusive, in Buenos Aires and São Paulo time (UTC-3).
-                                 */
-                                startDate: string;
                                 /** @description The inviter's steps in the season, lowest spend first. */
                                 steps: {
                                     /** @description What the inviter gets at that step. */
@@ -17735,30 +17699,8 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        /**
-                         * @example {
-                         *       "success": true,
-                         *       "user": {
-                         *         "avatarKey": "basic.frog",
-                         *         "email": "alice@example.com",
-                         *         "locale": "en",
-                         *         "showFullName": false,
-                         *         "userId": "11111111-1111-4111-8111-111111111111",
-                         *         "username": "alice"
-                         *       }
-                         *     }
-                         */
                         "application/json": {
-                            /** @enum {boolean} */
-                            success: true;
-                            user: {
-                                avatarKey?: string | null;
-                                email?: string | null;
-                                locale?: string | null;
-                                showFullName?: boolean;
-                                userId: string;
-                                username?: string | null;
-                            };
+                            [key: string]: unknown;
                         };
                     };
                 };
@@ -17905,8 +17847,6 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
-                    /** @description Passkey proof. Without a valid one the route answers 401 STEP_UP_REQUIRED. */
-                    "x-step-up-token"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -17948,26 +17888,7 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            code: "STEP_UP_REQUIRED";
-                            error: string;
-                        } | {
-                            error: string;
-                        };
-                    };
+                    content?: never;
                 };
             };
         };
@@ -17987,58 +17908,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "deleted": true
-                         *     }
-                         */
-                        "application/json": {
-                            /** @enum {boolean} */
-                            deleted: true;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                        };
-                    };
-                };
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch: {
@@ -19494,7 +19364,7 @@ export interface paths {
                             /** Format: uuid */
                             attemptId?: string;
                             levelName: string;
-                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "bridge_id_type_unsupported" | "identity_verification_required" | "card_id_not_accepted";
+                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "identity_verification_required" | "card_id_not_accepted";
                             /** @description The intent the server resolved for this restart. The caller must drive its SDK session from THIS value, not from what it asked for: the declared residence can overrule the request, and `levelName` alone cannot tell EU from NA or LATAM from ROW (each pair shares a level). */
                             regionIntent: string;
                             sdkConfig?: {
@@ -20103,75 +19973,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/kyc-gate/unlock-payment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "chargeId": "7d9f1f6a-1f0e-5a53-9c1b-0c9f3f2f6a10"
-                         *     }
-                         */
-                        "application/json": {
-                            /** Format: uuid */
-                            chargeId: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code: string;
-                            error: string;
-                            userMessage: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code: string;
-                            error: string;
-                            userMessage: string;
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users/kyc-gate/unlock-payment/hold": {
         parameters: {
             query?: never;
@@ -20246,54 +20047,6 @@ export interface paths {
             };
         };
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/kyc-gate/unlock-payment/hold/{holdId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    holdId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code: string;
-                            error: string;
-                            userMessage: string;
-                        };
-                    };
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -20877,19 +20630,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code: string;
-                            error: string;
-                            userMessage: string;
                         };
                     };
                 };
@@ -23102,197 +22842,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/manteca/limit-increase": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    geo?: string;
-                };
-                header: {
-                    Authorization: string;
-                    "api-key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "closeToLimit": false,
-                         *       "closeToLimitTimeframe": null,
-                         *       "eligible": true,
-                         *       "featureEnabled": true,
-                         *       "geo": "AR",
-                         *       "limits": {
-                         *         "availableMonthlyLimit": "500000",
-                         *         "availableYearlyLimit": "12000000",
-                         *         "currency": "ARS",
-                         *         "monthlyLimit": "8000000",
-                         *         "yearlyLimit": "20000000"
-                         *       },
-                         *       "request": {
-                         *         "approvedAmount": null,
-                         *         "approvedCurrency": null,
-                         *         "createdAt": "2026-12-18T12:00:00.000Z",
-                         *         "decidedAt": null,
-                         *         "failureCode": null,
-                         *         "id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
-                         *         "rejectionComment": null,
-                         *         "status": "PENDING_REVIEW"
-                         *       }
-                         *     }
-                         */
-                        "application/json": {
-                            closeToLimit: boolean;
-                            closeToLimitTimeframe: "MONTH" | "YEAR" | null;
-                            eligible: boolean;
-                            featureEnabled: boolean;
-                            geo: "AR" | "BR" | null;
-                            ineligibleReason?: "no_active_manteca_account" | "avenia_served" | "pep_support_only" | "provider_paused" | "feature_disabled";
-                            limits: {
-                                availableMonthlyLimit: string;
-                                availableYearlyLimit: string;
-                                currency: string;
-                                monthlyLimit: string;
-                                yearlyLimit: string;
-                            } | null;
-                            request: {
-                                approvedAmount: string | null;
-                                approvedCurrency: string | null;
-                                createdAt: string;
-                                decidedAt: string | null;
-                                failureCode: string | null;
-                                id: string;
-                                rejectionComment: string | null;
-                                status: "SENDING" | "UNCONFIRMED" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "UPLOAD_FAILED";
-                            } | null;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                            message: string;
-                            reason?: string;
-                            requestId?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    Authorization: string;
-                    "api-key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
-                         *       "status": "PENDING_REVIEW"
-                         *     }
-                         */
-                        "application/json": {
-                            id: string;
-                            status: "UNCONFIRMED" | "PENDING_REVIEW";
-                        };
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                            message: string;
-                            reason?: string;
-                            requestId?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                            message: string;
-                            reason?: string;
-                            requestId?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                            message: string;
-                            reason?: string;
-                            requestId?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            error: string;
-                            message: string;
-                            reason?: string;
-                            requestId?: string;
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -24769,79 +24318,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        token: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        /**
-                         * @example {
-                         *       "restored": true
-                         *     }
-                         */
-                        "application/json": {
-                            /** @enum {boolean} */
-                            restored: true;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users/saved-addresses": {
         parameters: {
             query?: never;
@@ -25684,13 +25160,9 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "BANK_PAYOUT_AMOUNT_REFUSED" | "BANK_PAYOUT_ACCOUNT_REFUSED" | "BANK_PAYOUT_REFUSED" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "FEE_QUOTE_STALE" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS";
+        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "BANK_PAYOUT_AMOUNT_REFUSED" | "BANK_PAYOUT_ACCOUNT_REFUSED" | "BANK_PAYOUT_REFUSED" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS" | "FEE_QUOTE_STALE";
         /** @enum {string} */
         BridgeKycStatus: "not_started" | "under_review" | "incomplete" | "approved" | "rejected";
-        /** @enum {string} */
-        FriendEligibility: "ELIGIBLE" | "ALL_STEPS_DONE" | "PRE_SEASON_PASSED" | "UNSUPPORTED_REGION" | "PAID_FRIEND_LIMIT" | "SPEND_WINDOW_CLOSED" | "NOT_ELIGIBLE";
-        /** @enum {string} */
-        FriendOfferState: "IN_PROGRESS" | "LOCKED" | "IN_REVIEW";
         /** @enum {string} */
         InvitedFriendStatus: "SIGNED_UP" | "ACTIVE" | "DORMANT";
         /** @enum {string} */
