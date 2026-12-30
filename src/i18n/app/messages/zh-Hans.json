@@ -1089,13 +1089,13 @@
             },
             "rows": {
                 "usdToBank": "转到美国的银行账户",
-                "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
+                "brlPixBr": "BRL · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
-                "eurSepaIn": "欧元 · SEPA（汇入）",
-                "eurSepaOut": "欧元 · SEPA（汇出）"
+                "eurSepaIn": "EUR · SEPA（汇入）",
+                "eurSepaOut": "EUR · SEPA（汇出）"
             },
             "notes": {
                 "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
@@ -2847,7 +2847,7 @@
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
-            "speedSameDayBelowMinimum": "当天到账至少需要 {amount}。",
+            "speedSameDayBelowMinimum": "至少需要 {amount}。",
             "acceptUpdatedTerms": "确认即表示你接受我们<terms>更新后的条款</terms>。",
             "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
             "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",

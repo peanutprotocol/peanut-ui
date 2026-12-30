@@ -2847,7 +2847,7 @@
             "speedWireBody": "Em poucas horas, em um dia útil",
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
-            "speedSameDayBelowMinimum": "O mínimo para o mesmo dia é {amount}.",
+            "speedSameDayBelowMinimum": "O mínimo é {amount}.",
             "acceptUpdatedTerms": "Ao confirmar, você aceita nossos <terms>termos atualizados</terms>.",
             "feeChanged": "A taxa agora é {fee}. Confira e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",

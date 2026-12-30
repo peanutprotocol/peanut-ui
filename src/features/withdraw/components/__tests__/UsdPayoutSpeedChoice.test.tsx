@@ -79,7 +79,7 @@ describe('UsdPayoutSpeedChoice', () => {
         it('cannot be switched on for an amount that does not cover it, and says what does', () => {
             renderWithIntl(<Harness initial="ach" options={priced('belowMinimum')} />)
             expect(screen.getByRole('switch', { name: 'Same day +$5' })).toBeDisabled()
-            expect(screen.getByText('Same day needs at least $6.02.')).toBeInTheDocument()
+            expect(screen.getByText('Needs at least $6.02.')).toBeInTheDocument()
         })
     })
 

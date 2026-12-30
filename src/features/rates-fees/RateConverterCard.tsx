@@ -116,14 +116,15 @@ export function RateConverterCard({
     const usdFeeInfo = isUsdWithdrawal && (
         <>
             {[
-                ['ACH', usdFees.ach],
+                [t('fees.rows.usdToBank'), usdFees.ach],
                 [tWithdraw('speedSameDayTitle'), usdFees.sameDayExtra],
                 [tWithdraw('speedWireTab'), usdFees.wireExtra],
             ].map(
-                ([label, fee]) =>
+                ([label, fee], index) =>
                     fee && (
                         <span key={label} className="flex justify-between gap-6">
-                            <span>{label} </span>
+                            {/* the two extras come on top of the first price */}
+                            <span className={index > 0 ? 'pl-4' : undefined}>{label} </span>
                             <span>{fee}</span>
                         </span>
                     )

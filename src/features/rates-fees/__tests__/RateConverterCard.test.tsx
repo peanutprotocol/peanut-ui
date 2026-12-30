@@ -75,7 +75,7 @@ describe('RateConverterCard labels', () => {
         renderCard('USD', 'withdraw')
         expect(screen.getByText('Peanut fee').closest('.ds-data-row')).toHaveTextContent('$0')
         expect(screen.queryByText(/Wire/)).toBeNull()
-        expect(feeTooltip()).toBe('ACH $0Wire +$20')
+        expect(feeTooltip()).toBe('To a US bank $0Wire +$20')
     })
 })
 
@@ -145,7 +145,7 @@ describe('RateConverterCard with the same-day ACH fee on (TASK-26216)', () => {
 
     it('names the price and never takes it off the estimate, whatever the order of the rows', () => {
         renderUsd('withdraw')
-        expect(feeTooltip()).toBe('ACH $0Same day +$5Wire +$20')
+        expect(feeTooltip()).toBe('To a US bank $0Same day +$5Wire +$20')
         expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('500')
         expect(screen.queryByText('Flat fee')).toBeNull()
     })
@@ -176,7 +176,7 @@ it('names all three prices with a percentage and a same-day fee, and takes off t
             wrapper: IntlWrapper,
         }
     )
-    expect(feeTooltip()).toBe('ACH 0.3%Same day +$5Wire +$20')
+    expect(feeTooltip()).toBe('To a US bank 0.3%Same day +$5Wire +$20')
     expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('997')
     expect(screen.getByText('0.3% ($3)')).toBeInTheDocument()
 })
