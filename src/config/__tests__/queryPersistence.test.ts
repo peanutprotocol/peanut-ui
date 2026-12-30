@@ -345,6 +345,53 @@ describe('bank details stay off the device', () => {
                 currency: { amount: '27.50', code: 'BRL' },
                 extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: false, pixKey: 'friend@pix.example' } },
             },
+            {
+                // Manteca: a bare key paid as a QR code. The row does not say whose key it is.
+                uuid: 'pix-looked-up',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T06:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                senderAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                recipientAccount: {
+                    identifier: '+5511987654321',
+                    fullName: 'MARIA DA SILVA',
+                    type: 'BANK_CBU',
+                    isUser: false,
+                },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'QR_PAY', provider: 'MANTECA', paymentMethod: 'PIX' },
+            },
+            {
+                uuid: 'pix-looked-up-refund',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T05:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'RECIPIENT',
+                senderAccount: {
+                    identifier: '+5511987654321',
+                    fullName: 'MARIA DA SILVA',
+                    type: 'BANK_CBU',
+                    isUser: false,
+                },
+                recipientAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'REFUND', provider: 'MANTECA', isRefund: true },
+            },
+            {
+                uuid: 'merchant-qr',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T04:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                senderAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                recipientAccount: { identifier: 'PADARIA REAL', type: 'BANK_CBU', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'QR_PAY', provider: 'MANTECA', paymentMethod: 'PIX' },
+            },
         ],
     }
     const REMOVED = [
@@ -359,6 +406,7 @@ describe('bank details stay off the device', () => {
         '1111222233',
         '101019644',
         '12345678909',
+        '5511987654321',
     ]
     const fill = (client: QueryClient) => {
         client.setQueryData([USER], bankProfile)
@@ -429,8 +477,11 @@ describe('bank details stay off the device', () => {
             'Bank Account',
             'Pix',
             'friend@pix.example',
+            'Maria Da Silva',
+            'Refund',
+            'Padaria Real',
         ])
-        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br'])
+        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br', 'br', 'br', 'br'])
         expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
         // no account number, so no account row on the receipt and no "Withdraw again" from the saved copy
         for (const entry of client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!.entries) {
