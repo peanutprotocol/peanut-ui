@@ -10,8 +10,8 @@ import { normalizeResidence } from '@/utils/residence-profile'
  * step is done.
  */
 import React from 'react'
-import { render, renderHook, screen, act } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, renderHook, screen, act, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { USER } from '@/constants/query.consts'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -192,7 +192,38 @@ describe('BridgeTosStep', () => {
         expect(mockResolveClose).toHaveBeenCalledTimes(2)
         expect(mockResolveClose).toHaveBeenLastCalledWith(expect.anything(), 'returned')
         expect(mockGetBridgeTosLink).not.toHaveBeenCalled()
-        expect(onComplete).toHaveBeenCalled()
+        await waitFor(() => expect(onComplete).toHaveBeenCalled())
+    })
+
+    // the caller resumes a withdrawal in onComplete, and must see the gate that the acceptance opened
+    it('completes with the callback that the refreshed profile rendered, not the one from before it', async () => {
+        const queryClient = new QueryClient()
+        let gate = 'accept-tos'
+        const seen: string[] = []
+        const Caller = () => {
+            const { data, refetch } = useQuery({ queryKey: ['profile'], queryFn: async () => gate })
+            mockResolveClose.mockImplementation(async () => {
+                await refetch()
+                return 'accepted'
+            })
+            return <BridgeTosStep visible onComplete={() => seen.push(data!)} onSkip={jest.fn()} />
+        }
+        render(
+            <QueryClientProvider client={queryClient}>
+                <IntlWrapper>
+                    <Caller />
+                </IntlWrapper>
+            </QueryClientProvider>
+        )
+        await waitFor(() => expect(queryClient.getQueryData(['profile'])).toBe('accept-tos'))
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        await screen.findByTestId('tos-iframe')
+
+        gate = 'ready'
+        // no act() here: it would hold back the render that the step waits for
+        closeIframe?.('tos_accepted')
+        await waitFor(() => expect(seen).toEqual(['ready']))
+        queryClient.clear()
     })
 
     // `tos_accepted`: the page reported a signature and Bridge still asks for terms (TASK-26090)

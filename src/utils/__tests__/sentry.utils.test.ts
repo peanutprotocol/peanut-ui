@@ -398,6 +398,21 @@ describe('fetchWithSentry — a failing read reports once per window', () => {
         await fetchWithSentry('https://api.peanut.me/rain/cards/funding')
         expect(Sentry.captureMessage).toHaveBeenCalledTimes(1)
     })
+
+    it('does not report a deposit address that has received nothing yet', async () => {
+        global.fetch = jest.fn().mockResolvedValue(failing(404, { error: 'No update found for given deposit address' }))
+        await fetchWithSentry('https://api.peanut.me/rhino/status/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')
+        expect(Sentry.captureMessage).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['any other 404', 404, 'Not Found'],
+        ['a gateway error', 502, 'No update found for given deposit address'],
+    ])('still reports %s on the deposit status route', async (_, status, error) => {
+        global.fetch = jest.fn().mockResolvedValue(failing(status, { error }))
+        await fetchWithSentry('https://api.peanut.me/rhino/status/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')
+        expect(Sentry.captureMessage).toHaveBeenCalledTimes(1)
+    })
 })
 
 describe('sanitizeRequestBody', () => {
@@ -923,6 +938,43 @@ describe('the step-up proof never reaches Sentry (TASK-24812)', () => {
         const extra = (Sentry.captureMessage as jest.Mock).mock.calls[0][1].extra
         expect(extra.requestHeaders).toEqual({ 'x-step-up-token': '[REDACTED]', 'content-type': 'application/json' })
         expect(extra.requestBody).toBe('[REDACTED: sensitive endpoint]')
+    })
+})
+
+describe('the owner of a bank account never reaches Sentry (TASK-24177)', () => {
+    it.each([
+        ['a company', { businessName: 'Acme Trading LLC' }],
+        ['a person', { firstName: 'Ada', lastName: 'Lovelace' }],
+    ])('a refused add of the account of %s is reported without the name', async (_, accountOwnerName) => {
+        jest.clearAllMocks()
+        jest.spyOn(console, 'info').mockImplementation(() => {})
+        const refusal = {
+            error: 'Some of your bank details could not be validated.',
+            accountOwnerName: 'Acme Lovelace',
+        }
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 422,
+            clone: () => ({ json: () => Promise.resolve(refusal), text: () => Promise.resolve('') }),
+        } as unknown as Response)
+
+        await fetchWithSentry('https://api.peanut.me/users/accounts', {
+            method: 'POST',
+            body: JSON.stringify({ accountType: 'us', accountOwnerName }),
+        })
+
+        const { calls } = (Sentry.captureMessage as jest.Mock).mock
+        expect(calls).toHaveLength(1)
+        expect(calls[0][1].extra.requestBody).toContain('"accountType":"us"')
+        expect(JSON.stringify(calls)).not.toMatch(/Acme|Ada|Lovelace/)
+    })
+
+    it('hides the company name wherever it is nested', () => {
+        expect(scrubObject({ owner: { businessName: 'Acme' }, business_name: 'Acme', bankName: 'Test Bank' })).toEqual({
+            owner: { businessName: '[REDACTED]' },
+            business_name: '[REDACTED]',
+            bankName: 'Test Bank',
+        })
     })
 })
 

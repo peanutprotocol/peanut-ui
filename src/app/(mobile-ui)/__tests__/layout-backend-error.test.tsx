@@ -35,8 +35,9 @@ jest.mock('@/context/authContext', () => ({
     useAuth: () => mockUseAuth(),
 }))
 
+let mockNetworkStatus = { isOnline: true, isInitialized: true }
 jest.mock('@/hooks/useNetworkStatus', () => ({
-    useNetworkStatus: () => ({ isOnline: true, isInitialized: true }),
+    useNetworkStatus: () => mockNetworkStatus,
 }))
 jest.mock('@/hooks/useAccountSetupRedirect', () => ({
     useAccountSetupRedirect: () => ({ needsRedirect: false, isCheckingAccount: false }),
@@ -53,10 +54,13 @@ jest.mock('@/utils/demo', () => ({ isDemoMode: () => false, enableDemoMode: jest
 // Child screens are stubbed: this spec is about which one the layout picks.
 jest.mock('@/components/Global/BackendErrorScreen', () => ({
     __esModule: true,
-    default: () => <div data-testid="backend-error-screen" />,
+    default: ({ reason }: { reason: string }) => <div data-testid="backend-error-screen" data-reason={reason} />,
 }))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => <div /> }))
-jest.mock('@/components/Global/OfflineScreen', () => ({ __esModule: true, default: () => <div /> }))
+jest.mock('@/components/Global/OfflineScreen', () => ({
+    __esModule: true,
+    default: () => <div data-testid="offline-screen" />,
+}))
 jest.mock('@/components/Global/Loading', () => ({ __esModule: true, default: () => <div data-testid="loading" /> }))
 jest.mock('@/components/Global/AppShell', () => ({
     AppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="app-shell">{children}</div>,
@@ -176,7 +180,7 @@ describe('(mobile-ui) layout — no user', () => {
 
         renderLayout()
 
-        expect(screen.getByTestId('backend-error-screen')).toBeInTheDocument()
+        expect(screen.getByTestId('backend-error-screen')).toHaveAttribute('data-reason', 'fetch_error')
         expect(mockRouterReplace).not.toHaveBeenCalled()
 
         // the redirect arms a 3s hard-nav fallback. it must never have been armed.
@@ -354,8 +358,22 @@ describe('(mobile-ui) layout — no user', () => {
                 jest.advanceTimersByTime(15000)
             })
 
-            expect(screen.getByTestId('backend-error-screen')).toBeInTheDocument()
+            expect(screen.getByTestId('backend-error-screen')).toHaveAttribute('data-reason', 'timeout')
             expect(screen.queryByTestId('loading')).not.toBeInTheDocument()
+        })
+
+        it('auth settling after the screen is up opens the app', () => {
+            mockUseAuth.mockReturnValue(authState({ isFetchingUser: true }))
+            const { rerender } = renderLayout()
+            act(() => {
+                jest.advanceTimersByTime(15000)
+            })
+
+            mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+            act(() => rerenderLayout(rerender))
+
+            expect(screen.queryByTestId('backend-error-screen')).not.toBeInTheDocument()
+            expect(screen.getByTestId('app-shell')).toBeInTheDocument()
         })
 
         it('auth settling before 15s disarms the watchdog', () => {
@@ -398,5 +416,37 @@ describe('(mobile-ui) layout — no user', () => {
 
         expect(screen.getByTestId('app-shell')).toBeInTheDocument()
         expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+})
+
+describe('(mobile-ui) layout — offline cold start', () => {
+    const setNavigatorOnline = (online: boolean) =>
+        jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(online)
+
+    afterEach(() => {
+        mockNetworkStatus = { isOnline: true, isInitialized: true }
+        jest.restoreAllMocks()
+    })
+
+    it('holds the mascot over a saved profile until the connectivity check answers', () => {
+        setNavigatorOnline(false)
+        mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+        mockNetworkStatus = { isOnline: true, isInitialized: false }
+        const { rerender } = renderLayout()
+        expect(screen.getByTestId('loading')).toBeInTheDocument()
+        expect(screen.queryByTestId('page')).toBeNull()
+
+        mockNetworkStatus = { isOnline: false, isInitialized: true }
+        rerenderLayout(rerender)
+        expect(screen.getByTestId('offline-screen')).toBeInTheDocument()
+        expect(screen.queryByTestId('page')).toBeNull()
+    })
+
+    it('paints the saved Home at once when the browser says it is online', () => {
+        setNavigatorOnline(true)
+        mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+        mockNetworkStatus = { isOnline: true, isInitialized: false }
+        renderLayout()
+        expect(screen.getByTestId('page')).toBeInTheDocument()
     })
 })

@@ -51,6 +51,7 @@ import { forgetAllInformationRequestDrafts } from '@/features/information-reques
 import { forgetAllMantecaLimitIncreaseDrafts } from '@/features/limits/mantecaLimitIncreaseDraft'
 import { forgetPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
 import { forgetWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
+import { clearSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
 import { forgetAllMantecaOpenDepositCaches } from '@/components/AddMoney/utils/mantecaOpenDepositCache'
 import { forgetLegacyMantecaWithdrawMarkers } from '@/features/payments/shared/utils/pending-charge-send'
 import { claimAndSettlePendingBadgeCampaigns, isConfirmedBadgeCampaignClaim } from '@/services/badge-campaigns'
@@ -64,6 +65,7 @@ import { flushPendingSignupAnswers } from '@/features/setup/saveSignupAnswers'
 import { discardSignupDraft } from '@/features/setup/signup-draft'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+import { clearPersistedQueries, isLiveProfileRead } from '@/config/queryPersistence'
 import { flushLedgerSync } from '@/features/attention/ledgerSync'
 
 interface AuthContextType {
@@ -96,6 +98,16 @@ interface AuthContextType {
         }
     }) => Promise<AccountSetupOutcome>
     isFetchingUser: boolean
+    /**
+     * `/users/me` has answered since the app opened. Until then `user` may be the
+     * profile saved on the device (queryPersistence), up to 24 h old.
+     */
+    isUserConfirmed: boolean
+    /**
+     * `/users/me` has answered successfully since the app opened. Unlike `isUserConfirmed`, a failed
+     * read does not set it. Routing decisions that act on the profile wait for it.
+     */
+    isUserLive: boolean
     userFetchError: Error | null
     logoutUser: (options?: { skipBackendCall?: boolean; allDevices?: boolean }) => Promise<void>
     isLoggingOut: boolean
@@ -125,9 +137,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const {
         data: user,
         isLoading: isFetchingUser,
+        isFetchedAfterMount: isUserConfirmed,
+        dataUpdatedAt: userUpdatedAt,
         refetch: fetchUser,
         error: userFetchError,
     } = useUserQuery(!appLocked)
+    const isUserLive = isLiveProfileRead(userUpdatedAt)
 
     const geoUserId = user?.user?.userId
     useEffect(() => {
@@ -413,6 +428,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } catch (e) {
             console.warn('failed to clear queries on logout:', e)
         }
+        // outside the try: the saved profile must go even when the cancel fails
+        clearPersistedQueries()
 
         // clear auth tokens (localStorage in capacitor, cookie on web)
         removeFromCookie(WEB_AUTHN_COOKIE_KEY)
@@ -449,6 +466,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         forgetAllMantecaOpenDepositCaches()
         // So does a Pix withdraw form not yet sent: it holds the Pix key.
         forgetPixWithdrawDraft(user?.user.userId)
+        // and the payee of a bill split that never opened
+        clearSplitPayee(user?.user.userId)
         // and a withdraw step kept for "Add $X": it holds an account or a destination address
         forgetWithdrawAddMoneyReturn()
         // A Manteca marker in an older key format names the CBU or Pix key, or a hash of it.
@@ -592,6 +611,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 hydrateLoginSession,
                 addAccount,
                 isFetchingUser,
+                isUserConfirmed,
+                isUserLive,
                 userFetchError: userFetchError ?? null,
                 logoutUser,
                 isLoggingOut,

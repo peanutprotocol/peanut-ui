@@ -17,7 +17,7 @@ interface RewardsSeasonRowProps {
     onOpen?: () => void
 }
 
-/** the row under the balance card: the running season and its last invite day, or the next season to come */
+/** the row under the balance card: the running season and the last day a friend can sign up, or the next season to come */
 export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeasonRowProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const { calendarDay } = useRewardsFormat()
@@ -39,6 +39,7 @@ export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeason
             leading={<Image src={SANTA_HAT} alt="" className="size-8 object-contain" />}
             title={t('seasonTitle', { name: season.name })}
             body={t('seasonRowBody', { day: calendarDay(season.endDate) })}
+            bodyWrap
             chevron={!!onOpen}
             onClick={onOpen}
         />

@@ -13,6 +13,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import NavHeader from '@/components/Global/NavHeader'
 import { SoundPlayer } from '@/components/Global/SoundPlayer'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import PointsCard from '@/components/Common/PointsCard'
 import { TransactionDetailsDrawer } from '@/components/TransactionDetails/TransactionDetailsDrawer'
@@ -24,7 +25,7 @@ import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-pay
 import { formatCurrency } from '@/utils/general.utils'
 import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { trackReceiptAction } from '@/components/TransactionDetails/receipt-action-analytics'
-import { buildSplitBillRequestUrl } from '@/components/TransactionDetails/splitBill.utils'
+import { startBillSplit } from '@/components/TransactionDetails/startBillSplit'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { useQrReceipt } from '../useQrReceipt'
 import { usePerkHoldToClaim } from '../usePerkHoldToClaim'
@@ -96,6 +97,7 @@ export function QrPaySuccessView() {
     return (
         <PageStack className={getShakeClass(isShaking, shakeIntensity)}>
             <SoundPlayer sound="success" />
+            <SuccessHaptic />
             <NavHeader title={tNav('pay')} />
             <PageStack.Center className="gap-4">
                 {/* Only show payment card if reward was not revealed */}
@@ -151,7 +153,7 @@ export function QrPaySuccessView() {
                                         splitNavigatedRef.current = true
                                         trackReceiptAction('split', 'qr_success', 'QR_PAY')
                                         router.push(
-                                            buildSplitBillRequestUrl({
+                                            startBillSplit(user?.user.userId, {
                                                 kind: 'QR_PAY',
                                                 amount: usdAmount ?? '',
                                                 payeeName: paidTo,

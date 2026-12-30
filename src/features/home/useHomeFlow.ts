@@ -1,5 +1,6 @@
 'use client'
 
+import { showWrappedEntry } from '@/features/wrapped/season'
 import { useAuth } from '@/context/authContext'
 import { useClaimBankFlow } from '@/context/ClaimBankFlowContext'
 import { useActivationStatus } from '@/hooks/useActivationStatus'
@@ -24,7 +25,7 @@ export function useHomeFlow() {
         isSpendableBalanceReady,
         retryBalance,
     } = useWallet()
-    const { user, isFetchingUser, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, isUserLive, fetchUser } = useAuth()
     const { isActivated, onboarding, isOnboardingComplete } = useActivationStatus()
     const { identityVerified: isIdentityVerified } = useVerification()
     const { resetFlow: resetClaimBankFlow } = useClaimBankFlow()
@@ -69,7 +70,10 @@ export function useHomeFlow() {
     return {
         address,
         isPageLoading,
+        isUserConfirmed,
+        isUserLive,
         username,
+        showWrapped: showWrappedEntry(user?.user.createdAt),
         isActivated,
         onboarding,
         isIdentityVerified,

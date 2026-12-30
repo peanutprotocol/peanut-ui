@@ -7,12 +7,14 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from 'r
 import { loadingStateContext } from '@/context/loadingStates.context'
 import { createGuestClaimExternalAccount } from '@/app/actions/external-accounts'
 import { confirmOfframp, createOfframp, createOfframpForGuest } from '@/app/actions/offramp'
-import { API_ERROR_CODES, ApiError } from '@/services/api-error'
+import { API_ERROR_CODES } from '@/services/api-error'
 import { type Address, formatUnits } from 'viem'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { formatTokenAmount } from '@/utils/general.utils'
 import * as Sentry from '@sentry/nextjs'
 import useClaimLink from '../../useClaimLink'
+import { useUsdClaimFee } from '../useUsdClaimFee'
+import { formatBankAmount } from '@/utils/currency'
 import { type AddBankAccountPayload } from '@/app/actions/types/users.types'
 import { useAuth } from '@/context/authContext'
 import {
@@ -27,6 +29,7 @@ import {
     getOfframpConfigFromAccount,
 } from '@/utils/bridge.utils'
 import { getBridgeChainName, getBridgeTokenName } from '@/utils/bridge-accounts.utils'
+import { bankPayoutCreateError } from '@/utils/bank-payout-error.utils'
 import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { generateKeysFromString, getParamsFromLink } from '@/utils/peanut-link.utils'
 import { getContractAddress } from '@/utils/peanut-claim.utils'
@@ -39,6 +42,7 @@ import { CountryListRouter } from '@/components/Common/CountryListRouter'
 import NavHeader from '@/components/Global/NavHeader'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
+import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { sendLinksApi } from '@/services/sendLinks'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
@@ -83,11 +87,14 @@ type BankAccountWithId = IBankAccountDetails &
  */
 export const BankFlowManager = (props: IClaimScreenProps) => {
     const t = useTranslations('claim')
+    const tWithdraw = useTranslations('withdraw')
     const toFriendlyError = useFriendlyError()
     // A refused guest claim has a stable code; show its copy, else the API's message.
     const guestClaimError = (response: { error?: string; code?: string; status?: number }) => {
         const kind = guestClaimErrorKind(response.code, response.status)
-        return kind ? t(`bank.guestErrors.${kind}`) : (response.error ?? t('bank.processAccountFailed'))
+        if (kind) return t(`bank.guestErrors.${kind}`)
+        const payoutError = bankPayoutCreateError(response)
+        return payoutError ? toFriendlyError(payoutError) : (response.error ?? t('bank.processAccountFailed'))
     }
     // props and basic setup
     const { onCustom, claimLinkData, setTransactionHash } = props
@@ -111,6 +118,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // hooks for business logic and data fetching
     const { claimType: bankClaimType } = useDetermineBankClaimType(claimLinkData.sender?.userId ?? '')
     const savedAccounts = useSavedAccounts()
+    // the steps after the methods screen, which waits for the list (SendLinkActionList); an unknown
+    // list never picks the saved-accounts screen as the way back
+    const hasSavedAccounts = savedAccounts.status === 'ready' && savedAccounts.accounts.length > 0
     const { isLoading, setLoadingState } = useContext(loadingStateContext)
     const { claimLink } = useClaimLink()
     // Provider-blind bank-rail gate via the canonical `useCapabilities().gateFor`
@@ -125,12 +135,30 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const [localBankDetails, setLocalBankDetails] = useState<BankAccountWithId | null>(null)
     const [receiverFullName, setReceiverFullName] = useState<string>('')
     const [error, setError] = useState<string | null>(null)
+    // No bank account can receive this link's amount: the confirm step offers the other claim methods, not Retry.
+    const [isAmountRefused, setIsAmountRefused] = useState(false)
+    // The error on the confirm step is news of a changed fee.
+    const [isFeeChange, setIsFeeChange] = useState(false)
+    // The bank refused this account, and refuses it again: the confirm step offers to add one, not Retry.
+    const [isAccountRefused, setIsAccountRefused] = useState(false)
     const formRef = useRef<{ handleSubmit: () => void }>(null)
     const [isProcessingKycSuccess, setIsProcessingKycSuccess] = useState(false)
     const [_offrampData, setOfframpData] = useState<TCreateOfframpResponse | null>(null)
+    // The shared loading state goes idle once the link is claimed, before the claim is confirmed.
+    const [isClaiming, setIsClaiming] = useState(false)
+    const claiming = useRef(false)
 
     const destinationAccount =
         localBankDetails ?? (selectedCountry ? { country: selectedCountry.iso2 ?? selectedCountry.id } : undefined)
+    const usdClaimFee = useUsdClaimFee({
+        enabled:
+            claimBankFlowStep === ClaimBankFlowStep.BankConfirmClaim &&
+            !!localBankDetails &&
+            getOfframpConfigFromAccount(localBankDetails).currency === 'usd',
+        isGuest: bankClaimType === BankClaimType.GuestBankClaim,
+        accountId: localBankDetails?.bridgeAccountId ?? localBankDetails?.id,
+        amountUsd: Number(formatUnits(claimLinkData.amount, claimLinkData.tokenDecimals)),
+    })
     const bankRailCountry = useMemo(
         () => (destinationAccount ? getBankRailCountryFromAccount(destinationAccount) : undefined),
         [destinationAccount]
@@ -146,7 +174,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
         () => gateFor('withdraw', { railId: bridgeRailId ?? 'bridge.unsupported_bank_rail' }),
         [bridgeRailId, gateFor]
     )
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
+    // what the claim showed at the tap that opened the terms step
+    const feeBeforeTos = useRef<string | undefined>(undefined)
     const [showKycModal, setShowKycModal] = useState(false)
     const [showProvideEmail, setShowProvideEmail] = useState(false)
     const pendingModal = useWaitingOnProviderModal(gate)
@@ -255,9 +285,15 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
      * @name handleCreateOfframpAndClaim
      * @description creates an off-ramp transfer for the user, either as a guest or a logged-in user.
      */
-    const handleCreateOfframpAndClaim = async (account: BankAccountWithId) => {
+    const handleCreateOfframpAndClaim = async (account: BankAccountWithId, { afterTos = false } = {}) => {
+        if (claiming.current) return
+        claiming.current = true
+        setIsClaiming(true)
         try {
             setError(null)
+            setIsFeeChange(false)
+            setIsAmountRefused(false)
+            setIsAccountRefused(false)
 
             // for logged-in users, check bank-rail readiness before proceeding
             const isGuestFlow = bankClaimType === BankClaimType.GuestBankClaim
@@ -276,9 +312,32 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     gate.informationRequestId
                 )
                     router.push(informationRequestHref(gate.informationRequestId))
-                else if (remedy === 'accept-tos') guardWithTos()
-                else if (remedy === 'provide-email') setShowProvideEmail(true)
+                else if (remedy === 'accept-tos') {
+                    // just accepted, and the account does not show it yet: the same terms again cannot help
+                    if (afterTos) return
+                    feeBeforeTos.current = usdClaimFee.fee?.feeUsd
+                    openTos()
+                } else if (remedy === 'provide-email') setShowProvideEmail(true)
                 else setShowKycModal(true)
+                return
+            }
+
+            // The claimer confirmed the screen from before the terms step: a fee read since then needs a new tap.
+            const feeNow = usdClaimFee.fee?.feeUsd
+            if (afterTos && feeNow && Number(feeNow) !== Number(feeBeforeTos.current ?? 0)) {
+                setIsFeeChange(true)
+                setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(feeNow), 'USD') }))
+                return
+            }
+
+            if (usdClaimFee.belowMinimumUsd) {
+                // a link's amount is fixed, so only another method helps
+                setIsAmountRefused(true)
+                setError(
+                    tWithdraw('errors.minimumWithdrawal', {
+                        amount: formatBankAmount(Number(usdClaimFee.belowMinimumUsd), 'USD'),
+                    })
+                )
                 return
             }
 
@@ -307,6 +366,13 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             const destination = { ...getOfframpConfigFromAccount(account), externalAccountId }
             const source = { paymentRail, currency, fromAddress: peanutContractAddress }
             const amount = formatUnits(claimLinkData.amount, claimLinkData.tokenDecimals)
+            // the fee on screen, for the backend to check
+            const quotedFee = usdClaimFee.fee ? { quotedFeeUsd: usdClaimFee.fee.feeUsd } : {}
+            const showFreshFee = (fee: UsdPayoutFeeQuote) => {
+                usdClaimFee.applyFreshFee(fee)
+                setIsFeeChange(true)
+                setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(fee.feeUsd), 'USD') }))
+            }
 
             let offrampResponse: Awaited<ReturnType<typeof createOfframpForGuest>>
             if (isGuestFlow) {
@@ -315,6 +381,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 // authorization, so the sender's identity never reaches this device.
                 const guestRequest: TCreateGuestOfframpRequest = {
                     amount,
+                    ...quotedFee,
                     sendLinkPubKey: pubKey,
                     signature: await signWithLinkKey(
                         claimLinkData.link,
@@ -337,10 +404,6 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                         }),
                 }
                 offrampResponse = await createOfframpForGuest(guestRequest)
-                if (offrampResponse.error || !offrampResponse.data) {
-                    setError(guestClaimError(offrampResponse))
-                    return
-                }
             } else {
                 const userForOfframp = user?.user
                 if (!userForOfframp) throw new Error('Failed to get user info')
@@ -348,6 +411,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 const offrampRequestParams: TCreateOfframpRequest = {
                     onBehalfOf: userForOfframp.bridgeCustomerId,
                     amount,
+                    ...quotedFee,
                     userId: userForOfframp.userId,
                     sendLinkPubKey: pubKey,
                     // The pubKey is public on chain; the link key's signature is
@@ -362,16 +426,27 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 }
                 offrampResponse = await createOfframp(offrampRequestParams)
             }
-
-            if (offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE) {
-                // The API switched the account off: refetch so the saved list drops
-                // it, and let the wire code pick the copy in toFriendlyError below.
-                void fetchUser()
-                throw new ApiError(offrampResponse.error ?? '', {
-                    status: offrampResponse.status ?? 409,
-                    code: offrampResponse.code,
-                })
+            if (offrampResponse.staleFee) {
+                showFreshFee(offrampResponse.staleFee)
+                return
             }
+
+            // the API switched the account off: refetch so the saved list drops it
+            if (offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE) void fetchUser()
+            // a link's amount is fixed, so "try another amount" does not help here
+            const amountRefused = offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED
+            setIsAmountRefused(amountRefused)
+            setIsAccountRefused(
+                offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE ||
+                    offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
+            )
+            if (amountRefused || (isGuestFlow && (offrampResponse.error || !offrampResponse.data))) {
+                setError(guestClaimError(offrampResponse))
+                return
+            }
+            // the wire code picks the copy in toFriendlyError below
+            const payoutError = bankPayoutCreateError(offrampResponse)
+            if (payoutError) throw payoutError
             if (offrampResponse.error || !offrampResponse.data) {
                 throw new Error(offrampResponse.error || 'Failed to create offramp')
             }
@@ -387,6 +462,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             setError(errorString)
             Sentry.captureException(e)
         } finally {
+            claiming.current = false
+            setIsClaiming(false)
             setLoadingState('Idle')
         }
     }
@@ -519,7 +596,11 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     }
                     setLocalBankDetails(bankDetails)
                     setBankDetails(bankDetails)
-                    setReceiverFullName(`${bankDetails.firstName} ${bankDetails.lastName}`)
+                    // A number saved before keeps its saved owner, whatever name was typed here.
+                    setReceiverFullName(
+                        addBankAccountResponse.data.details.accountOwnerName ||
+                            `${bankDetails.firstName} ${bankDetails.lastName}`
+                    )
                     setClaimBankFlowStep(ClaimBankFlowStep.BankConfirmClaim)
                 } else {
                     return { error: t('bank.processAccountFailed') }
@@ -606,9 +687,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 <SavedAccountsView
                     pageTitle={t('receive')}
                     onPrev={() => setClaimBankFlowStep(null)}
-                    savedAccounts={savedAccounts}
+                    savedAccounts={savedAccounts.status === 'ready' ? savedAccounts.accounts : []}
                     onAccountClick={async (account) => {
-                        // for saved accounts, use the user's full name (these are assumed to be user's own accounts)
+                        // A saved account can belong to someone else or to a company. `name` below holds its owner.
                         const fullNameToUse = user?.user.fullName || ''
                         const [firstName, ...lastNameParts] = fullNameToUse.split(' ')
                         const lastName = lastNameParts.join(' ')
@@ -643,7 +724,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                         if (resolvedCountry) setSelectedCountry(resolvedCountry)
 
                         if (bankClaimType !== BankClaimType.GuestBankClaim && user?.user) {
-                            setReceiverFullName(user.user.fullName ?? '')
+                            setReceiverFullName(bankDetails.name)
                         }
 
                         setClaimBankFlowStep(ClaimBankFlowStep.BankConfirmClaim)
@@ -661,7 +742,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     <NavHeader
                         title={t('receive')}
                         onPrev={() => {
-                            if (savedAccounts.length > 0) {
+                            if (hasSavedAccounts) {
                                 setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
                             } else {
                                 setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
@@ -699,14 +780,29 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                             onConfirm={() => handleCreateOfframpAndClaim(localBankDetails)}
                             onBack={() => {
                                 setClaimBankFlowStep(
-                                    savedAccounts.length > 0
+                                    hasSavedAccounts
                                         ? ClaimBankFlowStep.SavedAccountsList
                                         : ClaimBankFlowStep.BankDetailsForm
                                 )
                                 setError(null)
                             }}
-                            isProcessing={isLoading}
+                            onOtherMethod={isAmountRefused ? () => setClaimBankFlowStep(null) : undefined}
+                            onAddBankAccountAgain={
+                                isAccountRefused
+                                    ? () => {
+                                          setClaimBankFlowStep(
+                                              selectedCountry
+                                                  ? ClaimBankFlowStep.BankDetailsForm
+                                                  : ClaimBankFlowStep.BankCountryList
+                                          )
+                                          setError(null)
+                                      }
+                                    : undefined
+                            }
+                            isProcessing={isLoading || isClaiming || !usdClaimFee.isReady}
+                            fee={usdClaimFee.fee}
                             error={error}
+                            isFeeChange={isFeeChange}
                             bankDetails={localBankDetails}
                             fullName={receiverFullName}
                         />
@@ -721,7 +817,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                             })}
                             onComplete={() => {
                                 hideTos()
-                                handleCreateOfframpAndClaim(localBankDetails)
+                                handleCreateOfframpAndClaim(localBankDetails, { afterTos: true })
                             }}
                             onSkip={hideTos}
                         />

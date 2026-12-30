@@ -5,7 +5,11 @@ import { isOpenRequestDisplay, isTestTransaction, PENDING_AMOUNT_STATUSES } from
 import TransactionAvatarBadge from '@/components/TransactionDetails/TransactionAvatarBadge'
 import { MerchantLogoIcon } from '@/components/TransactionDetails/MerchantLogoIcon'
 import type { Person } from '@/lib/person/person.types'
-import { type TransactionDirection, type TransactionType } from '@/components/TransactionDetails/transaction-types'
+import {
+    type RefundedPayment,
+    type TransactionDirection,
+    type TransactionType,
+} from '@/components/TransactionDetails/transaction-types'
 import {
     IN_SENTENCE_NAME_KEYS,
     SELF_DESCRIBING_NAME_KEYS,
@@ -46,7 +50,10 @@ interface TransactionDetailsHeaderCardProps {
     isVerified?: boolean
     isLinkTransaction?: boolean
     transactionType?: TransactionType
+    refundOf?: RefundedPayment
     avatarUrl?: string
+    /** Peanut itself is the other side: its mark leads. */
+    isPeanut?: boolean
     /** Rain-enriched merchant brand logo for a card spend. Shown when there is
      *  no `avatarUrl`; the generic card badge is the fallback. */
     merchantLogo?: string | null
@@ -247,7 +254,9 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
     isVerified = false,
     isLinkTransaction = false,
     transactionType,
+    refundOf,
     avatarUrl,
+    isPeanut,
     merchantLogo,
     person,
     isPeer,
@@ -307,6 +316,8 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
             isPeer={isPeer}
             isLinkTransaction={isLinkTransaction}
             transactionType={typeForAvatar}
+            refundOf={refundOf}
+            isPeanut={isPeanut}
             status={status}
             size="xl"
             countryCode={countryCode}

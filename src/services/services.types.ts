@@ -136,6 +136,8 @@ export interface TRequestResponse {
         }
     }
     totalCollectedAmount: number
+    /** the requester's app language, for link previews; null when unknown. Absent before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
 }
 
 export interface ChargeEntry {
@@ -316,6 +318,8 @@ export interface TRequestChargeResponse {
         userId: string
         username: string
     }
+    /** the requester's app language, for link previews; null when unknown. Absent before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
     requestLink: {
         uuid: string
         recipientAddress: string
@@ -379,10 +383,14 @@ export type TRequestHistory = {
 
 // offramp service types
 export interface TCreateOfframpRequest {
+    /** The API answers a resend with the same key with the transfer it already made (see useSubmissionKey). */
+    idempotencyKey?: string
     developer_fee?: string
     onBehalfOf?: string
     userId?: string
     amount?: string
+    /** USD payouts: the total fee the review showed. The API refuses (409) when it is no longer that. */
+    quotedFeeUsd?: string
     source: {
         currency: string
         paymentRail: string
@@ -433,6 +441,8 @@ export interface TCreateGuestOfframpRequest {
     signature: string
     source: TCreateOfframpRequest['source']
     destination: TCreateOfframpRequest['destination']
+    /** USD payouts: the total fee the review showed. */
+    quotedFeeUsd?: string
     /** travel rule: the guest claimer is the beneficiary */
     beneficiaryName: string
     beneficiaryAddress?: TCreateOfframpRequest['beneficiaryAddress']

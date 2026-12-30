@@ -1,0 +1,1152 @@
+.stage,
+.preview,
+.feedback {
+    container-type: inline-size;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    color: var(--color-foreground-over-color-primary);
+    gap: 10px;
+}
+.stage,
+.preview {
+    min-height: 460px;
+    height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 48px);
+    max-height: 842px;
+    justify-content: space-between;
+}
+.stage {
+    border: 1px solid var(--color-border-default);
+    box-shadow: 4px 4px var(--color-border-default);
+    border-radius: 2px;
+    padding: 14px 14px 18px;
+}
+.stage,
+.poster {
+    background: var(--tone);
+}
+.stage[data-tone='sky'],
+.poster[data-tone='sky'] {
+    --tone: var(--color-background-marketing-sky);
+}
+.stage[data-tone='mint'],
+.poster[data-tone='mint'] {
+    --tone: var(--color-avatar-green);
+}
+.stage[data-tone='gold'],
+.poster[data-tone='gold'] {
+    --tone: var(--color-background-accent-yellow);
+}
+.stage[data-tone='pink'],
+.poster[data-tone='pink'] {
+    --tone: var(--color-avatar-pink);
+}
+.stage[data-tone='lilac'],
+.poster[data-tone='lilac'] {
+    --tone: var(--color-background-badge-accent);
+}
+.segments,
+.actions,
+.top,
+.mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+}
+.segments {
+    gap: 3px;
+}
+.segments span {
+    background: var(--color-background-default);
+    height: 3px;
+    flex: 1;
+}
+.segments span[data-active='true'] {
+    background: var(--color-foreground-over-color-primary);
+}
+.mark {
+    gap: 6px;
+    width: auto;
+    font-size: 4.2cqw;
+    letter-spacing: -0.04em;
+    font-weight: 850;
+    white-space: nowrap;
+    margin-right: auto;
+}
+.mark img {
+    width: 24cqw;
+    height: auto;
+}
+.top button {
+    min-width: 44px;
+    min-height: 44px;
+    flex: none;
+    width: auto;
+}
+.stage :global(.btn-square),
+.preview :global(.btn-square) {
+    flex: 0 0 44px;
+}
+.actions {
+    gap: 10px;
+}
+.actions > button:only-child,
+.actions > button:nth-child(2):last-child,
+.actions .pop,
+.preview .actions > button:last-child {
+    flex: 1;
+}
+.scene {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 8px;
+}
+/* Focus lands here only as a reading position for the next Tab, not as a control. */
+.scene:focus {
+    outline: none;
+}
+.scene h2,
+.poster h2 {
+    font-size: clamp(28px, min(13cqw, 7.8dvh), 58px);
+    line-height: 1;
+    font-weight: 950;
+    text-wrap: balance;
+    letter-spacing: -0.05em;
+    overflow-wrap: anywhere;
+}
+.stage button:focus-visible {
+    outline: 3px solid var(--color-action-focus);
+}
+/* no tab stop: it only has the focus while a pointer holds it, and Safari draws the ring for that */
+.stage .gift:focus-visible {
+    outline: none;
+}
+.scene p,
+.poster p,
+.scene strong {
+    font-weight: 780;
+    font-size: clamp(16px, 5.6cqw, 24px);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+.scene .number {
+    font-size: 30cqw;
+    line-height: 1;
+    letter-spacing: -0.08em;
+    transform: rotate(-6deg);
+}
+.portrait,
+.gift {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    max-height: 88cqw;
+}
+.portrait img,
+.gift img,
+.bananas img,
+.stamps img {
+    object-fit: contain;
+    user-select: none;
+}
+.hero {
+    position: absolute;
+    height: 92%;
+    width: 81%;
+    transform: rotate(-6deg);
+}
+.gift {
+    container-type: size;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.box {
+    position: relative;
+    width: min(81cqw, 88cqh);
+    aspect-ratio: 1;
+    pointer-events: none;
+}
+.box img {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 80%;
+}
+/* The draft art is softer than the palette. Scope the adjustment to these
+   stickers, including their poster copies, never the entire year. */
+.art[data-sticker='/wrapped/world.webp'] {
+    filter: saturate(1.55) contrast(1.04) brightness(1.04);
+}
+.art[data-sticker='/wrapped/tap.webp'] {
+    filter: saturate(1.32) hue-rotate(-16deg) brightness(1.07);
+}
+.art[data-sticker='/wrapped/gift.webp'] {
+    filter: brightness(1.12) saturate(1.1);
+}
+.art[data-sticker='/wrapped/crew.webp'],
+.art[data-sticker='/wrapped/new.webp'] {
+    filter: saturate(1.23) brightness(1.05);
+}
+.bars,
+.stamps,
+.bananas {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    justify-content: center;
+}
+.bars {
+    align-items: flex-end;
+    min-height: 110px;
+    height: 53%;
+    border-bottom: 2px solid currentColor;
+}
+.bars span {
+    flex: 1;
+    background: var(--color-background-default);
+    border: 1px solid currentColor;
+    border-radius: 4px 4px 0 0;
+    transform-origin: bottom;
+}
+.bars span[data-peak='true'] {
+    background: var(--color-background-brand);
+    box-shadow: 2px -2px currentColor;
+}
+.stamps,
+.bananas {
+    flex-wrap: wrap;
+    padding: 6px;
+}
+.stamps {
+    max-height: 60%;
+    overflow-y: auto;
+    font-weight: 800;
+}
+.stamps div {
+    width: 28%;
+}
+.bunch {
+    width: 100%;
+    display: grid;
+    gap: 4cqw;
+    justify-items: center;
+}
+.scene .bunch strong {
+    font-size: 8cqw;
+}
+.bananas:has(img:nth-child(2):last-child) img,
+.bananas:has(img:nth-child(3):last-child) img {
+    width: 30%;
+    height: 19cqw;
+}
+.bananas img {
+    width: 20%;
+    height: 13cqw;
+    max-height: 10dvh;
+}
+.bananas img:only-child {
+    width: 56%;
+    height: 25cqw;
+    max-height: 26dvh;
+}
+.feedback img {
+    width: 35%;
+    margin-top: 16vh;
+}
+.preview {
+    justify-content: center;
+    gap: 14px;
+}
+.poster {
+    display: flex;
+    container-type: inline-size;
+    flex-direction: column;
+    justify-content: space-evenly;
+    align-items: center;
+    aspect-ratio: 9/16;
+    width: min(94%, calc((100dvh - 200px - var(--safe-top, 0px) - var(--safe-bottom, 0px)) * 0.5625), 376px);
+    flex: none;
+    padding: 5%;
+}
+.poster h2 {
+    font-size: 11cqw;
+    line-height: 1.02;
+}
+.poster p {
+    font-size: 7cqw;
+}
+.poster .mark {
+    margin: 0 auto 6cqw;
+    font-size: 5.5cqw;
+}
+.poster .mark img {
+    width: 32cqw;
+}
+.poster .portrait {
+    max-height: 96cqw;
+}
+.site {
+    margin-top: 3cqw;
+    font-size: 5.5cqw;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-weight: 850;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .scene {
+        animation: enter 0.32s ease-out both;
+    }
+    .scene .hero,
+    .scene .stamps img,
+    .bananas img {
+        animation: land 0.49s cubic-bezier(0.15, 0.83, 0.31, 1.3) backwards;
+    }
+    .scene .stamps div:nth-child(2n) img,
+    .bananas img:nth-child(2n) {
+        animation-delay: 0.15s;
+    }
+    .scene .stamps div:nth-child(3n) img,
+    .bananas img:nth-child(3n) {
+        animation-delay: 0.29s;
+    }
+    .gift[data-rest='true'] .box img:first-child {
+        animation: hop 2.2s ease-in-out infinite;
+    }
+    .gift[data-rest='false'][data-open='false'] .box img {
+        scale: 1.07 0.94;
+    }
+    /* Follow the tilted seam below the bow on the square gift sticker. */
+    .gift[data-open='true'] img:first-child {
+        clip-path: polygon(0 43%, 59.5% 51%, 100% 34%, 100% 100%, 0 100%);
+        animation: drop 0.5s ease-in both;
+    }
+    .gift[data-open='true'] img:nth-child(2) {
+        clip-path: polygon(0 0, 100% 0, 100% 35%, 59.5% 52%, 0 44%);
+        animation: lid 0.5s cubic-bezier(0.13, 0.7, 0.3, 1) both;
+    }
+    .bars span {
+        animation: grow 0.64s ease-out backwards;
+    }
+    .actions .pop {
+        animation: invite 0.55s 0.86s ease-out backwards;
+    }
+}
+@keyframes enter {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+    }
+}
+@keyframes land {
+    from {
+        translate: 0 28%;
+        rotate: 24deg;
+        scale: 0.08;
+    }
+}
+@keyframes hop {
+    0%,
+    52%,
+    100% {
+        translate: 0;
+        rotate: 0deg;
+    }
+    15% {
+        translate: 0 -6%;
+        rotate: 8deg;
+    }
+    25% {
+        translate: 0;
+        rotate: -5deg;
+    }
+    34% {
+        rotate: 3deg;
+    }
+}
+@keyframes lid {
+    from {
+        transform: scale(1.07, 0.94);
+    }
+    55% {
+        opacity: 1;
+    }
+    to {
+        transform: translate(10%, -70%) rotate(26deg) scale(0.72);
+        opacity: 0;
+    }
+}
+@keyframes drop {
+    from {
+        transform: scale(1.07, 0.94);
+    }
+    31% {
+        transform: translateY(6%) scale(1.1, 0.9);
+    }
+    to {
+        transform: translateY(44%) rotate(-11deg) scale(0.46);
+        opacity: 0;
+    }
+}
+@keyframes grow {
+    from {
+        scale: 1 0;
+    }
+}
+@keyframes invite {
+    0% {
+        scale: 0.89;
+    }
+    30% {
+        scale: 1.06;
+        rotate: -3deg;
+    }
+    70% {
+        scale: 0.97;
+        rotate: 2deg;
+    }
+    100% {
+        scale: 1;
+    }
+}
+.stamps div {
+    display: grid;
+    place-items: center;
+    line-height: 1.05;
+}
+.stamps img {
+    width: 100%;
+    height: auto;
+    max-height: 23cqw;
+}
+.stamps[data-rows] div {
+    width: 44%;
+    font-size: 6cqw;
+}
+.stamps[data-rows='1'] img {
+    max-height: 44cqw;
+}
+.stamps[data-rows='2'] img {
+    max-height: min(33cqw, 14dvh);
+}
+.stamps[data-dense='true'] div {
+    width: 22%;
+    font-size: 4cqw;
+}
+.stamps[data-dense='true'] img {
+    max-height: 15cqw;
+}
+.poster .stamps {
+    font-size: 5cqw;
+    overflow: visible;
+    max-height: none;
+}
+.poster .stamps[data-dense='true'] img {
+    max-height: 12cqw;
+}
+
+@container (max-width: 306px) {
+    .top button {
+        padding-inline: 4px;
+    }
+    .preview .actions > button:nth-child(4) > div,
+    .stage .pop > div {
+        display: none;
+    }
+    .stage .pop {
+        padding-inline: 6px;
+    }
+    .stage .actions,
+    .preview .actions {
+        gap: 6px;
+    }
+    .preview .actions > button:last-child {
+        padding-inline: 8px;
+    }
+}
+
+.fragile,
+.roles button,
+.album button,
+.faces button,
+.pocket,
+.collage[data-print='true'] {
+    background: var(--color-background-default);
+    color: var(--color-foreground-primary);
+    border: 1px solid var(--color-border-default);
+    box-shadow: 3px 3px var(--color-border-default);
+    border-radius: 2px;
+}
+.fragile {
+    position: absolute;
+    right: 0;
+    bottom: 10%;
+    padding: 2cqw 4cqw;
+    font-weight: 900;
+    font-size: 5cqw;
+    rotate: -10deg;
+}
+.top {
+    justify-content: flex-end;
+}
+.top .pocket {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    min-width: 48px;
+    border-radius: 40px;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 2px 2px var(--color-border-default);
+}
+.pocket img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+.scene {
+    position: relative;
+}
+.scene h2 {
+    font-size: clamp(25px, min(11.5cqw, 7.1dvh), 50px);
+}
+.scene .answer {
+    font-size: clamp(40px, 19cqw, 86px);
+    font-weight: 990;
+    rotate: -6deg;
+}
+.scene .inlineArt {
+    object-fit: contain;
+    height: min(46cqw, 34%);
+    width: 80%;
+    min-height: 0;
+}
+.tools,
+.roles button,
+.weeks,
+.album,
+.faces {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+}
+.tools {
+    max-width: 100%;
+    flex: none;
+    padding-bottom: 4px;
+}
+.tools :global(.lucide),
+.top :global(.lucide) {
+    fill: none;
+}
+.tools :global(.btn-square) {
+    padding: 0;
+}
+.tools[data-win='true'] button {
+    background: var(--color-background-accent-yellow);
+}
+.roles {
+    width: 91%;
+    display: grid;
+    gap: 3cqw;
+}
+.roles button {
+    padding: 2cqw 4cqw;
+    justify-content: start;
+    gap: 3cqw;
+    font-size: clamp(14px, 4.7cqw, 19px);
+    line-height: 1.13;
+    text-align: left;
+    rotate: -3deg;
+}
+.roles button:nth-child(2) {
+    rotate: 2deg;
+}
+.roles button b {
+    display: block;
+    font-weight: 950;
+    font-size: 1.3em;
+}
+.roles img {
+    width: 18cqw;
+    height: 18cqw;
+    object-fit: contain;
+}
+.printer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    min-height: 0;
+}
+/* The paper runs over the whole page: over the printer and the title, under the
+   mascot, the number and the buttons. */
+.stage[data-printing='true'] {
+    position: relative;
+    overflow: hidden;
+}
+.stage[data-printing='true'] :is(.top button, .actions) {
+    position: relative;
+    z-index: 1;
+}
+/* The icons stay readable while the paper passes behind them. */
+.stage[data-printing='true'] .top button:not(.pocket) {
+    background: var(--tone);
+    border-radius: 50%;
+}
+.scene[data-scene='banana'] {
+    position: static;
+    isolation: isolate;
+}
+.scene[data-scene='banana'] h2 {
+    position: relative;
+    z-index: 4;
+}
+.scene[data-scene='banana'] .pushed {
+    transform: translateY(-170px) rotate(-14deg);
+    transition: transform 0.26s linear;
+}
+.rider {
+    position: relative;
+    flex: none;
+    z-index: 5;
+    height: min(104px, 15dvh);
+    aspect-ratio: 1.05;
+    margin-bottom: max(-11px, -1.6dvh);
+    transform-origin: 52.8% 94%;
+    pointer-events: none;
+}
+.rider > div {
+    position: absolute;
+    inset: 0;
+    transform-origin: inherit;
+}
+/* These two poses stand a little lower and higher in their canvas than the others. */
+.rider [data-mascot-pose='cheering'] {
+    translate: 0 -3.2%;
+}
+.rider [data-mascot-pose='too-cool'] {
+    translate: 0 2.1%;
+}
+.slot {
+    position: relative;
+    flex: none;
+    z-index: 2;
+    width: 88%;
+    height: 13px;
+    border-radius: 7px;
+    background: var(--color-border-default);
+}
+.lane {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+.lane:first-child {
+    z-index: 1;
+}
+.sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    border: 2px solid var(--color-border-default);
+    background: repeating-linear-gradient(
+            transparent 0 calc(var(--line) - 2px),
+            var(--color-border-disabled) calc(var(--line) - 1px),
+            transparent var(--line)
+        )
+        50% 100% / 78% 100% no-repeat var(--color-background-default);
+    will-change: transform;
+}
+/* A new run hides the bananas of the run below it. */
+.lane:not(:first-child) .sheet::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(100% + 2px - var(--shadow)) -9px calc(-0.52 * var(--banana));
+    background: var(--tone);
+}
+.sheet span {
+    position: absolute;
+    left: calc(-0.74 * var(--banana) - 2px);
+    width: var(--banana);
+    height: var(--banana);
+}
+.sheet img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    rotate: 276deg;
+}
+.sheet span:nth-child(2n) img {
+    rotate: 264deg;
+}
+.count,
+.bill {
+    border: 2px solid var(--color-border-default);
+    background: var(--color-background-default);
+    box-shadow: 5px 5px var(--color-border-default);
+    rotate: -4deg;
+}
+.scene .count,
+.bill strong {
+    font-size: min(68px, 9.6dvh, calc(128cqw / var(--digits)));
+    font-weight: 1000;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.055em;
+    line-height: 0.96;
+}
+.count {
+    position: absolute;
+    z-index: 6;
+    top: 62%;
+    left: 50%;
+    translate: -50%;
+    padding: 4px 20px 8px;
+    pointer-events: none;
+}
+.bill {
+    width: 78%;
+    display: grid;
+    justify-items: center;
+    margin-top: -6px;
+    padding: 14px 14px 9px;
+    border-top: 0;
+    translate: 0 6px;
+    transform-origin: 50% 0;
+}
+.bill > div {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    justify-content: center;
+    width: 100%;
+}
+.bill img {
+    width: calc(100% / var(--per-row));
+    height: auto;
+    max-height: 40px;
+    aspect-ratio: 1 / 0.56;
+    object-fit: contain;
+}
+.bill small {
+    width: 100%;
+    margin: 4px 0 6px;
+    padding: 6px 0;
+    border-block: 2px dashed var(--color-border-default);
+    font: 700 13px/1.35 var(--font-mono, ui-monospace, monospace);
+    text-transform: uppercase;
+}
+.bill b {
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+.poster .bananas img {
+    height: 16cqw;
+}
+.poster strong {
+    font-weight: 950;
+    font-size: 7cqw;
+}
+.weeks {
+    /* The rows share the height that the page has left. */
+    container-type: size;
+    width: 100%;
+    height: calc(var(--rows) * (15cqw + 16px) + 4px);
+    min-height: 0;
+    padding-top: 4px;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 0;
+    font-size: clamp(11px, 3.55cqw, 16px);
+    font-weight: 750;
+    line-height: 1.1;
+    overflow-y: auto;
+}
+.weeks > div {
+    width: calc(100cqw / var(--columns));
+    height: max(32px, 100cqh / var(--rows));
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 2px;
+    padding-bottom: min(10px, 1.5cqh);
+    /* The longest date, in Portuguese, is five times as wide as its font size. */
+    font-size: clamp(9px, 20cqw / var(--columns), 1em);
+}
+.weeks > div > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+}
+.weeks span span {
+    display: grid;
+    grid-template: 100% / 100%;
+    place-items: center;
+    width: 48%;
+    height: calc(100% / var(--lines));
+    /* Three or four stickers overlap a little, or they get too small. */
+    scale: calc(0.7 + 0.3 * var(--lines));
+}
+.weeks span span:only-child {
+    width: 88%;
+}
+.weeks img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+/* A flag gets the stickers' size, black line and white edge. Safari clips a
+   shadow in the saved image, so the edge is a border. */
+.art[data-sticker^='/flags/'] {
+    width: auto;
+    height: auto;
+    padding: 0.6cqw;
+    background: var(--color-border-default);
+    border: 0.8cqw solid var(--color-background-default);
+    border-radius: 50%;
+    scale: 0.88;
+}
+.weeks .art[data-sticker^='/flags/'] {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 0.35cqw;
+    border-width: 0.45cqw;
+}
+.album,
+.faces {
+    flex-wrap: wrap;
+    gap: 2cqw;
+}
+.album button,
+.faces button {
+    display: grid;
+    place-items: center;
+    width: min(21cqw, 15dvh);
+    height: min(21cqw, 15dvh);
+    padding: 1cqw;
+    box-shadow: none;
+    min-width: 44px;
+    min-height: 44px;
+}
+.album button[aria-pressed='true'],
+.faces button[aria-pressed='true'] {
+    rotate: -5deg;
+    background: var(--color-background-brand);
+    box-shadow: 3px 3px var(--color-border-default);
+}
+.album img,
+.faces img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+}
+.faces {
+    width: min(90cqw, 54dvh);
+}
+.faces button {
+    border-radius: 100%;
+    width: min(25cqw, 15dvh);
+    height: min(25cqw, 15dvh);
+}
+.collage {
+    position: relative;
+    width: 97%;
+    max-height: 84cqw;
+    flex: 1;
+    min-height: 0;
+    margin: 3cqw 0;
+}
+.collage[data-print='true'] {
+    rotate: 4deg;
+    width: 92%;
+}
+.collage button,
+.collage span,
+.face {
+    position: absolute;
+    translate: -50% -50%;
+    width: 20%;
+    height: 22%;
+    touch-action: none;
+    user-select: none;
+}
+.collage button {
+    min-width: 44px;
+    min-height: 44px;
+    cursor: grab;
+}
+.collage img {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+.collage .face {
+    width: 43%;
+    height: 44%;
+    top: 50%;
+    left: 50%;
+}
+.collage[data-sparse='true'] :is(button, span) {
+    width: 27%;
+    height: 27%;
+}
+.collage button:active {
+    z-index: 2;
+    cursor: grabbing;
+}
+.scene[data-scene='final'] p {
+    font-size: clamp(14px, 4.8cqw, 19px);
+}
+.scene .tap {
+    display: none;
+}
+.preview:has(.poster + button) .poster {
+    width: min(88%, calc((100dvh - 258px - var(--safe-top, 0px) - var(--safe-bottom, 0px)) * 0.5625), 376px);
+}
+@container (max-width:368px) {
+    .top .mark img {
+        width: 18cqw;
+    }
+    .top .mark {
+        font-size: 3.85cqw;
+        gap: 2px;
+        white-space: normal;
+        line-height: 1.05;
+    }
+    .top :global(.btn-square) {
+        padding: 0;
+    }
+    .top .pocket {
+        padding: 0 2px;
+        min-width: 44px;
+    }
+    .tools {
+        gap: 2.5cqw;
+    }
+    .roles button {
+        padding: 1.5cqw 3cqw;
+    }
+    .actions button {
+        padding-inline: 6px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .pocket img,
+    .album img,
+    .scene .collage button img,
+    .scene .collage span img,
+    .faces button img,
+    .weeks img,
+    .inlineArt {
+        animation: land var(--transition-duration-slow) var(--ease-spring) backwards;
+    }
+    .scene[data-scene='banana'] {
+        animation-name: appear;
+    }
+    .slot[data-fast='true'] {
+        animation: shake 0.08s linear infinite;
+    }
+    .printer[data-printed='true'] .slot {
+        animation: kick 0.3s ease-out;
+    }
+    .rider {
+        transition: transform 0.4s var(--ease-spring);
+    }
+    .printer[data-printed='false'] .rider {
+        transition: none;
+    }
+    .lift {
+        animation: lift 0.36s ease-out;
+    }
+    .count[data-phase='holding'] {
+        animation: total 0.3s ease-out;
+    }
+    .landed,
+    .bill strong {
+        animation: burst 0.35s var(--ease-spring) backwards;
+    }
+    .bill {
+        animation: unroll 0.42s var(--ease-spring) backwards;
+    }
+    .scene .collage button {
+        transition:
+            left var(--transition-duration-moderate) var(--ease-spring),
+            top var(--transition-duration-moderate) var(--ease-spring);
+    }
+    .scene .collage .face {
+        animation: smile 2.8s ease-in-out infinite;
+    }
+    .scene .roles button:nth-child(2) {
+        animation: land 0.4s var(--ease-spring) 0.12s backwards;
+    }
+    .scene .roles button:nth-child(3) {
+        animation: land 0.4s var(--ease-spring) 0.22s backwards;
+    }
+    .scene .bananas img {
+        animation-delay: calc(sibling-index() * 0.08s);
+    }
+    .poster .bananas img {
+        animation: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .scene .tap {
+        display: block;
+    }
+    .scene .aim {
+        display: none;
+    }
+}
+@keyframes smile {
+    0%,
+    55%,
+    100% {
+        rotate: 0deg;
+    }
+    65% {
+        rotate: -6deg;
+    }
+    80% {
+        rotate: 4deg;
+    }
+}
+@keyframes shake {
+    25% {
+        transform: translateX(0.9px);
+    }
+    75% {
+        transform: translateX(-0.9px);
+    }
+}
+@keyframes burst {
+    from {
+        opacity: 0;
+        transform: scale(0.7) rotate(-10deg);
+    }
+}
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes lift {
+    25% {
+        transform: scale(1.3, 0.6);
+    }
+    60% {
+        transform: scale(0.88, 1.16);
+    }
+}
+@keyframes total {
+    40% {
+        transform: scale(1.16);
+    }
+}
+@keyframes kick {
+    30% {
+        transform: translateY(6px);
+    }
+}
+/* The end of the strip, in the left lane, widens into the card. */
+@keyframes unroll {
+    from {
+        transform: translateX(-17.9cqw) scaleX(0.39);
+        rotate: 0deg;
+        translate: 0;
+    }
+}
+
+.wishes {
+    display: grid;
+    gap: min(5cqw, 2.5dvh);
+    width: 100%;
+}
+.wishes button {
+    height: auto;
+    min-height: 44px;
+    gap: 4cqw;
+    padding: 1cqw 5cqw 1cqw 3cqw;
+    font-weight: 850;
+    font-size: 6cqw;
+    line-height: 1.08;
+    text-align: left;
+}
+.wishes span {
+    flex: 1;
+}
+.wishes img {
+    width: 19cqw;
+    height: min(19cqw, 10dvh);
+    object-fit: contain;
+    rotate: -7deg;
+}
+.wishFace,
+.souvenir {
+    position: absolute;
+    bottom: 3%;
+    width: 30%;
+    height: 32%;
+    left: 0;
+    rotate: -12deg;
+}
+.souvenir {
+    left: auto;
+    right: 0;
+    rotate: 10deg;
+}
+.scene .wishLine,
+.poster .wishLine {
+    font-size: 7.5cqw;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .scene .wishFace,
+    .scene .souvenir {
+        animation: land 0.4s 0.24s var(--ease-spring) backwards;
+    }
+    .scene .souvenir {
+        animation-delay: 0.38s;
+    }
+}
+
+.spark {
+    position: absolute;
+    top: 16%;
+    right: 3%;
+    width: 7%;
+    height: auto;
+    rotate: 14deg;
+}
+.spark:first-child {
+    left: 3%;
+    top: 38%;
+    width: 9%;
+    rotate: -14deg;
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import Loading from '@/components/Global/Loading'
 import HomeHistory from '@/components/Home/HomeHistory'
@@ -8,6 +9,8 @@ import { HomeActionDrawers } from './components/HomeActionDrawers'
 import { HomeModals } from './components/HomeModals'
 import { useHomeFlow } from './useHomeFlow'
 import { BalanceSection } from './views/BalanceSection'
+import { WrappedGiftLink } from './views/WrappedGiftLink'
+import { useWrappedArrival } from '@/features/wrapped/useWrappedArrival'
 import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -24,8 +27,11 @@ import { useBankReadyReminder } from '@/features/add-money/verified/useBankReady
 export function HomePage() {
     const {
         isPageLoading,
+        isUserConfirmed,
+        isUserLive,
         address,
         username,
+        showWrapped,
         isActivated,
         isIdentityVerified,
         isOnboardingComplete,
@@ -42,6 +48,8 @@ export function HomePage() {
     } = useHomeFlow()
     const addMoney = useAddMoneyReadiness(!!address)
     useHomeViewAnalytics(isPageLoading)
+    useWrappedArrival(!isPageLoading)
+    const wrappedInvitedAt = useRef<number | null>(null)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(
         !isSpendableBalanceReady || totalBalance === undefined
@@ -71,8 +79,9 @@ export function HomePage() {
                     onToggleVisibility={toggleBalanceVisibility}
                 />
                 <div className="flex flex-col gap-2">
-                    <HomeAttention />
+                    <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
                     <HomeHistory
+                        activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
                         hideEmptyState={!isOnboardingComplete}

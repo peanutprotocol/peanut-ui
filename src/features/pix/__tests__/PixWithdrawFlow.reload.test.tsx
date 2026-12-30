@@ -21,16 +21,26 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 const mockFetchUser = jest.fn(() => Promise.resolve(null))
 let mockUserId = 'u1'
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ fetchUser: mockFetchUser, user: { user: { userId: mockUserId }, accounts: [] } }),
+    useAuth: () => ({
+        fetchUser: mockFetchUser,
+        isUserConfirmed: true,
+        isUserLive: true,
+        user: { user: { userId: mockUserId }, accounts: [] },
+    }),
 }))
 const mockSavePixKey = jest.fn((..._args: unknown[]) => Promise.resolve())
 jest.mock('@/services/manteca', () => ({
     mantecaApi: { savePixKey: (...args: unknown[]) => mockSavePixKey(...args) },
 }))
 const mockOpenSupport = jest.fn()
+const mockOpenSupportWithMessage = jest.fn()
 const mockOpenScanner = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
-    useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport, setIsQRScannerOpen: mockOpenScanner }),
+    useModalsContext: () => ({
+        setIsSupportModalOpen: mockOpenSupport,
+        openSupportWithMessage: mockOpenSupportWithMessage,
+        setIsQRScannerOpen: mockOpenScanner,
+    }),
     useModalsContextOptional: () => null,
 }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
@@ -75,19 +85,30 @@ jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
 }))
 const mockSendTransactions = jest.fn()
 // the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
-let mockBalanceUsd = 100
+// undefined: the balance is not read yet, or its read failed
+let mockBalanceUsd: number | undefined = 100
 let mockLiveUsd: number | undefined
+// with no balance: true once its read failed and nothing is running, false while it loads
+let mockBalanceReadFailed = false
+const mockRetryBalance = jest.fn()
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => {
-        const units = BigInt(Math.round(mockBalanceUsd * 1e6))
+        const units = mockBalanceUsd === undefined ? undefined : BigInt(Math.round(mockBalanceUsd * 1e6))
         return {
             spendableBalance: units,
-            formattedSpendableBalance: String(mockBalanceUsd),
+            formattedSpendableBalance: mockBalanceUsd === undefined ? '' : String(mockBalanceUsd),
             spendableBalanceDecimal: mockBalanceUsd,
             // the live total; a test splits it from the displayed one to model a refetch
             availableSpendableBalance: mockLiveUsd === undefined ? units : BigInt(Math.round(mockLiveUsd * 1e6)),
-            isSpendableBalanceReady: true,
-            isSpendableBalanceSettled: true,
+            isSpendableBalanceReady: units !== undefined,
+            isSpendableBalanceSettled: units !== undefined,
+            spendableBalanceState:
+                units !== undefined
+                    ? { status: 'ready', amount: units }
+                    : mockBalanceReadFailed
+                      ? { status: 'unavailable', isRetrying: false }
+                      : { status: 'loading' },
+            retryBalance: mockRetryBalance,
             sendTransactions: (...args: unknown[]) => mockSendTransactions(...args),
         }
     },
@@ -173,9 +194,10 @@ const renderAt = (
     onUrlUpdate?: (event: UrlUpdateEvent) => void,
     keepMountUpdates = false,
     at: CapabilityRoute = route
-) =>
-    renderWithIntl(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = () => (
+        <QueryClientProvider client={client}>
             <NuqsTestingAdapter
                 searchParams={searchParams}
                 onUrlUpdate={onUrlUpdate}
@@ -186,6 +208,10 @@ const renderAt = (
             </NuqsTestingAdapter>
         </QueryClientProvider>
     )
+    const view = renderWithIntl(tree())
+    // a new element of the same tree: the screen reads the wallet mock again
+    return { ...view, readWalletAgain: () => view.rerender(tree()) }
+}
 
 // The form lives in the account's draft in this tab's session, never in the URL (`pixWithdrawDraft`).
 const KEY = '11144477735'
@@ -203,6 +229,7 @@ beforeEach(() => {
     mockFromSend = false
     mockBalanceUsd = 100
     mockLiveUsd = undefined
+    mockBalanceReadFailed = false
     drawerProps = undefined
 })
 
@@ -298,7 +325,7 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(screen.queryByRole('button', { name: en.common.done })).toBeNull()
     })
 
-    it('shows the shared payment loader while Avenia pays, then "on its way" with Done after 90 seconds', () => {
+    it('shows the shared payment loader while Avenia pays, then "on its way" with Got it after 90 seconds', () => {
         jest.useFakeTimers()
         mockEntry.mockReturnValue(entry('PENDING', 'PROCESSING'))
         renderAt('?step=success&intentId=w1')
@@ -310,7 +337,7 @@ describe('PixWithdrawFlow after a reload', () => {
 
         expect(screen.queryByText(en.pix.withdraw.processingTitle)).toBeNull()
         expect(screen.getByText(en.pix.withdraw.sent)).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: en.common.done })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
         jest.useRealTimers()
     })
 
@@ -328,7 +355,7 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(screen.getByText(en.pix.withdraw.stuck)).toBeInTheDocument()
         expect(screen.queryByText(en.pix.withdraw.sent)).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: en.common.contactSupport }))
-        expect(mockOpenSupport).toHaveBeenCalledWith(true)
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(expect.stringContaining('w1'))
     })
 
     it('without an opened withdrawal, the success step falls back to the form', () => {
@@ -339,7 +366,7 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(screen.queryByText(en.pix.withdraw.unconfirmed)).toBeNull()
     })
 
-    it('puts the opened id in the URL at Confirm and keeps the review while the new quote waits', async () => {
+    it('puts the opened id in the URL at Confirm and keeps the review while the new quote waits, then signs it once', async () => {
         const display = {
             amountBrl: '503.00',
             pixKey: '11144477735',
@@ -370,7 +397,7 @@ describe('PixWithdrawFlow after a reload', () => {
         })
         const urls: string[] = []
         withForm(REVIEW_FORM)
-        renderAt('?step=review', (event) => urls.push(event.queryString))
+        const view = renderAt('?step=review', (event) => urls.push(event.queryString))
 
         const confirm = await screen.findByRole('button', { name: en.common.confirm })
         await waitFor(() => expect(confirm).toBeEnabled())
@@ -388,6 +415,19 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(storedForm()).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeEnabled()
         expect(screen.queryByText(en.pix.withdraw.unconfirmed)).toBeNull()
+
+        // the balance stops being readable: the opened withdrawal still signs, from its own numbers, and the
+        // wallet's own reads decide whether it pays (TASK-24350)
+        mockSendTransactions.mockReset().mockResolvedValue({
+            receipt: { transactionHash: '0x1', status: 'success', logs: [] },
+        })
+        mockBalanceUsd = undefined
+        view.readWalletAgain()
+        fireEvent.click(screen.getByRole('button', { name: en.common.confirm }))
+
+        await waitFor(() => expect(mockSendTransactions).toHaveBeenCalledTimes(1))
+        expect(mockSendTransactions.mock.calls[0][1]).toMatchObject({ requiredUsdcAmount: 93_100_000n })
+        expect(mockInit).toHaveBeenCalledTimes(1)
     })
 
     // the other sign kind: nothing opens until the API takes the signed transfer, and its answer names the withdrawal
@@ -932,6 +972,51 @@ describe('PixWithdrawFlow short balance', () => {
         renderAt('?step=review')
         expect(await screen.findByText(en.errors.insufficientBalance)).toBeInTheDocument()
         expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+    })
+
+    // TASK-24350: a balance not read yet, or a read that failed, is not a short one
+    it.each<[string, Partial<PixWithdrawDraft>]>([
+        ['reais', { amountBrl: '503' }],
+        ['USD', { amountUsd: '50' }],
+    ])(
+        'a failed balance read, an amount in %s: the error and Try again, no "Add money", Confirm off',
+        async (_, amount) => {
+            mockBalanceUsd = undefined
+            mockBalanceReadFailed = true
+            withForm({ destination: KEY, ...amount })
+            renderAt('?step=review')
+            // the quote is in hand, so only the unread balance holds Confirm
+            expect(await screen.findByText('$92.50')).toBeInTheDocument()
+            expect(screen.getByText(en.home.balanceUnavailable)).toBeInTheDocument()
+            expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
+            expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+            expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+
+            // Try again reads the balance again and sends nothing
+            fireEvent.click(screen.getByRole('button', { name: en.common.tryAgain }))
+            expect(mockRetryBalance).toHaveBeenCalledTimes(1)
+            expect(mockInit).not.toHaveBeenCalled()
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+        }
+    )
+
+    it('a balance still loading, an amount typed: no error, no Try again, Confirm waits', async () => {
+        mockBalanceUsd = undefined
+        withForm({ destination: KEY, amountBrl: '503' })
+        renderAt('?step=review')
+        expect(await screen.findByText('$92.50')).toBeInTheDocument()
+        expect(screen.queryByText(en.home.balanceUnavailable)).toBeNull()
+        expect(screen.queryByRole('button', { name: en.common.tryAgain })).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+    })
+
+    it('an unread balance and no amount: no message at all, Confirm off', () => {
+        mockBalanceUsd = undefined
+        withForm({ destination: KEY })
+        renderAt('?step=review')
+        expect(screen.queryByText(en.home.balanceUnavailable)).toBeNull()
+        expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
     })
 

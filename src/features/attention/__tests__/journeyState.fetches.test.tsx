@@ -11,13 +11,16 @@ let mockPathname = '/home'
 jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 
 const mockQueryOptions: { queryKey: unknown[]; enabled?: boolean }[] = []
+let mockRewardsResult: { isPending: boolean; isError: boolean; data?: unknown } | undefined
 jest.mock('@tanstack/react-query', () => ({
     // the shared GET /rewards options pass through as written
     queryOptions: (options: unknown) => options,
     useQuery: (options: { queryKey: unknown[]; enabled?: boolean }) => {
         mockQueryOptions.push(options)
+        const result = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() }
+        if (options.queryKey[0] === 'rewards' && mockRewardsResult) return { ...result, ...mockRewardsResult }
         // the rewards gate re-renders once after mount, which can refetch the attention query
-        return { data: undefined, isLoading: false, isError: false, refetch: jest.fn() }
+        return result
     },
 }))
 
@@ -78,6 +81,7 @@ jest.mock('@/features/kill-switches/useKillSwitches', () => ({
 jest.mock('@/hooks/useNotifications', () => ({
     useNotifications: () => ({
         oneSignalInitialized: true,
+        pushStatusRead: true,
         isPermissionGranted: true,
         isPermissionDenied: false,
         isPushOptedIn: true,
@@ -99,6 +103,7 @@ const enabledFor = (key: unknown) => mockQueryOptions.findLast((options) => opti
 beforeEach(() => {
     mockPromoteQr = true
     mockFeatures = undefined
+    mockRewardsResult = undefined
     mockQueryOptions.length = 0
     jest.clearAllMocks()
 })
@@ -164,3 +169,19 @@ test.each(['/card', '/card/', '/card/add-to-wallet/'])(
         expect(enabledFor(DEPOSIT_ACCOUNTS_QUERY_KEY[0])).toBe(false)
     }
 )
+
+test('a failed GET /rewards leaves the friend offer unknown, so Home keeps its saved card', () => {
+    mockPathname = '/home'
+    mockRewardsResult = { isPending: false, isError: true }
+    expect(renderHook(() => useJourneyState()).result.current.myFriendOffer).toBeUndefined()
+    // an answer without an offer is a confirmed "no card", which clears the saved one
+    mockRewardsResult = { isPending: false, isError: false }
+    expect(renderHook(() => useJourneyState()).result.current.myFriendOffer).toBeNull()
+})
+
+test('a failed refetch keeps the friend offer this session already confirmed', () => {
+    mockPathname = '/home'
+    const offer = { spentUsd: 5, targetUsd: 20, rewardUsd: 5, spendEndDate: null, state: 'active', unlocksAt: null }
+    mockRewardsResult = { isPending: false, isError: true, data: { myFriendOffer: offer, offerStopped: false } }
+    expect(renderHook(() => useJourneyState()).result.current.myFriendOffer).not.toBeUndefined()
+})

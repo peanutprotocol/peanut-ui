@@ -53,6 +53,23 @@ describe('sanitizeUrl — fetch-failure fingerprints', () => {
         ).toBe('https://api.peanut.me/send-links/claim/{hash}/associate-user')
     })
 
+    // Base58, so the hex rule missed them and each address opened its own issue.
+    it.each(['status', 'reset-status'])('collapses Tron and Solana deposit addresses on /rhino/%s', (route) => {
+        const base = `https://api.peanut.me/rhino/${route}`
+
+        expect(sanitizeUrl(`${base}/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t`)).toBe(`${base}/{address}`)
+        expect(sanitizeUrl(`${base}/TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA?chargeId=abc`)).toBe(
+            `${base}/{address}?chargeId={value}`
+        )
+        expect(sanitizeUrl(`${base}/0x0f7823487c7974c53191874a92e777470fd8e77a`)).toBe(`${base}/{hash}`)
+    })
+
+    it('leaves a long base58-looking segment on another route alone', () => {
+        const url = 'https://api.peanut.me/invites/TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
+
+        expect(sanitizeUrl(url)).toBe(url)
+    })
+
     it('leaves short hex-looking slugs alone', () => {
         expect(sanitizeUrl('https://api.peanut.me/tokens/usdc')).toBe('https://api.peanut.me/tokens/usdc')
         expect(sanitizeUrl('https://api.peanut.me/fx/card-markup')).toBe('https://api.peanut.me/fx/card-markup')

@@ -44,6 +44,7 @@ import {
     History,
     Hourglass,
     HouseHeart,
+    Image as ImageIcon,
     Info,
     Landmark,
     Link as LinkIcon,
@@ -179,6 +180,7 @@ export type IconName =
     | 'google-play'
     | 'undo'
     | 'upload-cloud'
+    | 'image'
     | 'alert-filled'
     | 'paste'
     | 'credit-card'
@@ -355,6 +357,7 @@ const iconComponents: Record<IconName, ComponentType<SVGProps<SVGSVGElement>>> =
     'google-play': GooglePlayIcon,
     undo: (props) => <LucideWrapper Icon={Undo} {...props} />,
     'upload-cloud': (props) => <LucideWrapper Icon={UploadCloud} {...props} />,
+    image: (props) => <LucideWrapper Icon={ImageIcon} {...props} />,
     'invite-heart': InviteHeartIcon,
     'alert-filled': (props) => <LucideWrapper Icon={AlertTriangle} {...props} filled />,
     paste: (props) => <LucideWrapper Icon={Clipboard} {...props} />,

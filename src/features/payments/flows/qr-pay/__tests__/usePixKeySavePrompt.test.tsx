@@ -7,8 +7,14 @@ const mockFetchUser = jest.fn()
 let mockAccounts:
     | Array<{ type: string; identifier: string; label?: string | null; details?: { countryName: string } }>
     | undefined = []
+// false: the profile is the copy saved on the device, which holds no bank accounts
+let mockLive = true
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: mockAccounts ? { accounts: mockAccounts } : null, fetchUser: mockFetchUser }),
+    useAuth: () => ({
+        user: mockAccounts ? { accounts: mockAccounts } : null,
+        isUserLive: mockLive,
+        fetchUser: mockFetchUser,
+    }),
 }))
 
 const mockSavePixKey = mantecaApi.savePixKey as jest.Mock
@@ -17,6 +23,7 @@ const KEY = 'maria@silva.com.br'
 beforeEach(() => {
     jest.clearAllMocks()
     mockAccounts = []
+    mockLive = true
     mockSavePixKey.mockResolvedValue(undefined)
 })
 
@@ -72,6 +79,19 @@ describe('usePixKeySavePrompt', () => {
     it('is not offered until the account list has loaded', () => {
         mockAccounts = undefined
         expect(renderHook(() => usePixKeySavePrompt(KEY, 'MARIA DA SILVA')).result.current.isOffered).toBe(false)
+    })
+
+    it('waits for the live profile: the saved copy has no bank accounts, so a saved key is never offered again', () => {
+        mockLive = false
+        const { result, rerender } = renderHook(() => usePixKeySavePrompt(KEY, 'MARIA DA SILVA'))
+        expect(result.current.isOffered).toBe(false)
+        expect(result.current.blocksPay).toBe(false)
+
+        mockLive = true
+        mockAccounts = [{ type: 'manteca', identifier: KEY, label: 'Maria', details: { countryName: 'brazil' } }]
+        rerender()
+        expect(result.current.isOffered).toBe(false)
+        expect(result.current.savedName).toBe('Maria')
     })
 
     it('saves once, however often a success is reported', () => {

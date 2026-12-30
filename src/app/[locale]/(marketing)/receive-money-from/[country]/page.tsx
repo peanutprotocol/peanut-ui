@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { type Metadata } from 'next'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { RECEIVE_SOURCES, getCountryName } from '@/data/seo'
+import { RECEIVE_SOURCES, getCountryName, localCountryName } from '@/data/seo'
 import { SUPPORTED_LOCALES, getAlternatesFor, isValidLocale } from '@/i18n/config'
 import type { Locale } from '@/i18n/types'
 import { getTranslations, t } from '@/i18n'
@@ -49,6 +49,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
                     ? description
                     : t(i18n.receiveMoneyFromDesc, { country: countryName }),
             canonical: `/${contentLocale}/receive-money-from/${country}`,
+            // the text card, as on every sibling route (bug 9)
+            dynamicOg: true,
+            card: { entity: localCountryName(country, locale as Locale) },
         }),
         alternates: {
             canonical: `/${contentLocale}/receive-money-from/${country}`,

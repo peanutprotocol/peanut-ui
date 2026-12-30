@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { RETRY_STRATEGIES } from '@/utils/retry.utils'
+import { setupQueryPersistence } from '@/config/queryPersistence'
 
 // Shared by every route. Lives here rather than in wagmi.config so the
 // marketing site can mount a query client without pulling in wagmi.
@@ -21,3 +22,5 @@ export const queryClient = new QueryClient({
         },
     },
 })
+
+setupQueryPersistence(queryClient)

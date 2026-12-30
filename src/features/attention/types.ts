@@ -260,7 +260,7 @@ export interface JourneyState {
     hasFullName: boolean
     /** undefined while loading; the query only runs for activated users */
     rewardsPendingUsd: number | undefined
-    /** the signed-in user's own invited-friend $10 back progress from GET /rewards; null/absent when none */
+    /** the signed-in user's own invited-friend $10 back progress from GET /rewards; null when none, undefined until it answers */
     myFriendOffer?: import('@/services/rewards').MyFriendOffer | null
     /** true when peanut stopped the referral v3 offer (api or config stand-in) */
     rewardsOfferStopped?: boolean

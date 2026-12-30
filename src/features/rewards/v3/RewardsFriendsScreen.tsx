@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
+import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
-import Loading from '@/components/Global/Loading'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
@@ -18,11 +18,20 @@ import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
+import { CircleInfo } from './CircleLegend'
+import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
+import { RewardsFriendsSkeleton } from './RewardsFriendsSkeleton'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import { earnedFromFriendsUsd, rewardsOfferStopped, rewardsShowMoney, sortInvitedFriends } from './rewardsView'
+import {
+    earnedFromFriendsUsd,
+    friendFacts,
+    rewardsOfferStopped,
+    rewardsShowMoney,
+    sortInvitedFriends,
+} from './rewardsView'
 import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -46,8 +55,8 @@ export function RewardsFriendsScreen() {
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
-    if (isPending) return <Loading variant="mascot" />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
+    if (isPending) return <RewardsFriendsSkeleton title={t('peopleInvited')} showMoney={showMoney} onPrev={onBack} />
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0
@@ -56,16 +65,27 @@ export function RewardsFriendsScreen() {
 
     return (
         <PageContainer>
-            <PageStack>
-                <NavHeader title={t('peopleInvited')} onPrev={onBack} />
-                {hasFriends && (
+            <PageStack className="@container">
+                <NavHeader
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
+                    title={t('peopleInvited')}
+                    onPrev={onBack}
+                    rightElement={
+                        <CircleInfo friends={data.friends} showsRing={friendFacts(showMoney, offerStopped).nextStep} />
+                    }
+                />
+                {!hasFriends ? (
+                    <Card className="items-center p-6 text-center">
+                        <TitleBlock align="center" title={t('noInvitesTitle')} description={t('noInvitesBody')} />
+                    </Card>
+                ) : (
                     <div className="flex flex-col gap-6">
                         {showMoney && (
                             <Card
-                                className="items-center gap-1 p-6 text-center"
+                                className="items-center gap-1 p-6 text-center @max-[15rem]:px-2"
                                 data-testid="rewards-earned-from-friends"
                             >
-                                <p className="text-heading-xl text-foreground-primary">
+                                <p className="text-heading-xl text-foreground-primary @max-[15rem]:text-heading-m">
                                     {money(earnedFromFriendsUsd(data.rewards))}
                                 </p>
                                 <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>
@@ -95,7 +115,7 @@ export function RewardsFriendsScreen() {
                             </Card>
                             <CircleNewest friends={data.friends} />
                         </div>
-                        <Section title={t('allFriends')}>
+                        <Section title={t('allFriends', { count: data.friends.length })}>
                             <InvitedFriendsList
                                 friends={sortedFriends}
                                 rewards={data.rewards}
@@ -107,6 +127,9 @@ export function RewardsFriendsScreen() {
                         </Section>
                     </div>
                 )}
+                <Button variant="primary" className="w-full" href="/rewards?invite=true">
+                    {t('inviteFriends')}
+                </Button>
             </PageStack>
             <FriendSheet
                 friend={friend}

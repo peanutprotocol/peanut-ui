@@ -28,8 +28,12 @@ import {
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
+import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
+import { usdFeePartsText } from '@/features/withdraw/fee-text'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
@@ -55,6 +59,8 @@ interface WithdrawBankReviewViewProps {
     /** false while the spendable balance or the rail-minimum FX rate loads — submit stays disabled (Chip rounds 3+5). */
     isSubmitReady: boolean
     error: { showError: boolean; errorMessage: string }
+    /** the error says that the fee changed: the user confirms the new amounts, nothing failed */
+    isFeeChange?: boolean
     balanceErrorMessage: string | null
     /** The limits of the rail's reference field; null when the rail takes none. */
     referenceSpec: BankReferenceSpec | null
@@ -68,6 +74,8 @@ interface WithdrawBankReviewViewProps {
     onSubmit: () => void
     /** Set while the quote's last refresh failed: the amounts stay, submit waits for a fresh quote. */
     onRetryQuote?: () => void
+    /** Set when the provider refused this amount: Retry would send the same one, so changing it replaces Retry. */
+    onChangeAmount?: () => void
     /** Set when the provider refused the saved account for good: add it again replaces Retry. */
     onAddBankAccountAgain?: () => void
     /** The Bridge entity that makes the payout; the Provider row names it. */
@@ -77,8 +85,13 @@ interface WithdrawBankReviewViewProps {
         options: UsdPayoutSpeedOption[]
         selected: UsdPayoutSpeed
         onSelect: (speed: UsdPayoutSpeed) => void
-        feeUsd: string
-        receivedUsd: string
+        /** null while the fee is unknown: it loads, or its read failed */
+        feeUsd: string | null
+        receivedUsd: string | null
+        isFeeLoading: boolean
+        /** the fee the updated terms introduce is charged, not the wire's own fee alone */
+        hasPayoutFee: boolean
+        monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
     addMoney: ReturnType<typeof useAddMoneyAction>
@@ -98,6 +111,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     isLoading,
     isSubmitReady,
     error,
+    isFeeChange = false,
     balanceErrorMessage,
     referenceSpec,
     payoutNoteKey,
@@ -107,6 +121,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     onReferenceChange,
     onSubmit,
     onRetryQuote,
+    onChangeAmount,
     onAddBankAccountAgain,
     usdSpeed,
     providerId,
@@ -120,6 +135,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
     const tRate = useTranslations('exchangeRate.row')
+    const tManteca = useTranslations('addMoney.manteca')
 
     // The flag is the account's own country, read off the IBAN, not the one
     // picked upstream (QA round 3, W1). The country never picks the currency:
@@ -131,6 +147,21 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     ).toLowerCase()
 
     const { headline, secondary } = payoutAmounts(amount, payout)
+    // who the bank shows as the sender is a fact about the provider: its sheet says it
+    const senderNoteKey = payoutNoteKey === 'payoutReferenceReplacesDefaultSepa' ? null : payoutNoteKey
+    const usdFeeParts = usdSpeed?.options.find(({ speed }) => speed === usdSpeed.selected)?.feeParts
+    const allowance = usdSpeed?.monthlyAllowance
+    const usdFeeInfo = [
+        usdFeeParts && usdFeePartsText(usdFeeParts),
+        allowance &&
+            t(Number(allowance.freeRemainingUsd) > 0 ? 'bank.freeMonthly' : 'bank.freeMonthlyUsed', {
+                free: formatBankAmount(Number(allowance.freeMonthlyUsd), 'USD'),
+                percent: formatFeePercent(allowance.percent),
+                left: formatBankAmount(Number(allowance.freeRemainingUsd), 'USD'),
+            }),
+    ]
+        .filter(Boolean)
+        .join('. ')
     const convertsCurrency = payout.currency.toLowerCase() !== 'usd'
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
@@ -174,7 +205,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
 
             <AttentionSlot id="bank-transfer" context={{ advisoryDeadline: verificationDeadline ?? null }} />
 
-            {usdSpeed && (
+            {!!usdSpeed?.options.length && (
                 <UsdPayoutSpeedChoice
                     options={usdSpeed.options}
                     selected={usdSpeed.selected}
@@ -224,7 +255,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     ) : (
                         <>
                             <DataRow label={t('bank.accountNumber')} value={bankAccount?.identifier} />
-                            <DataRow label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
+                            <DataRow wrapLabel label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
                         </>
                     )}
                 </DataRowGroup>
@@ -247,28 +278,42 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                         />
                     )}
                     {usdSpeed ? (
-                        <>
+                        // the tabs carry no price, so a screen reader hears the new one after a pick
+                        <div aria-live="polite" aria-atomic="true">
                             <DataRow
+                                loading={usdSpeed.isFeeLoading}
                                 label={t('bank.fee')}
+                                moreInfoText={usdFeeInfo || undefined}
                                 value={
-                                    Number(usdSpeed.feeUsd) > 0
-                                        ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
-                                        : t('bank.speedFree')
+                                    usdSpeed.feeUsd === null
+                                        ? '-'
+                                        : Number(usdSpeed.feeUsd) > 0
+                                          ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
+                                          : t('bank.speedFree')
                                 }
                             />
                             <DataRow
+                                loading={usdSpeed.isFeeLoading}
                                 label={t('bank.bankReceives')}
-                                value={formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')}
+                                value={
+                                    usdSpeed.receivedUsd === null
+                                        ? '-'
+                                        : formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')
+                                }
                             />
-                        </>
+                        </div>
                     ) : (
                         <DataRow label={t('bank.fee')} value="$0" />
                     )}
-                    <ProviderRow providerId={providerId} />
+                    <ProviderRow providerId={providerId}>
+                        {senderNoteKey && (
+                            <p className="text-body-s text-foreground-secondary">{t(`bank.${senderNoteKey}`)}</p>
+                        )}
+                    </ProviderRow>
                 </DataRowGroup>
             </Card>
 
-            {payoutNoteKey && (
+            {payoutNoteKey && !senderNoteKey && (
                 <p className="text-body-xs text-foreground-secondary">
                     {t(`bank.${payoutNoteKey}`)}
                     {/* The default reference carries the user's name, and a
@@ -306,12 +351,19 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
+            {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
+            {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
+            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}
                 </Button>
-            ) : error.showError ? (
+            ) : error.showError && onChangeAmount ? (
+                <Button shadowSize="4" className="w-full" onClick={onChangeAmount}>
+                    {tManteca('changeAmount')}
+                </Button>
+            ) : error.showError && !isFeeChange ? (
                 <Button
                     // Same guards as the normal submit below: the flow hook
                     // returns early on a reference problem or a quote that is
@@ -322,7 +374,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     shadowSize="4"
                     className="w-full"
                     icon="retry"
-                    iconSize={14}
                 >
                     {tCommon('retry')}
                 </Button>
@@ -338,7 +389,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     <Button
                         icon="arrow-up"
                         loading={isLoading}
-                        iconSize={12}
                         shadowSize="4"
                         onClick={onSubmit}
                         disabled={
@@ -350,7 +400,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     </Button>
                 </WithdrawAddMoneyActions>
             )}
-            {error.showError && (
+            {error.showError && !isFeeChange && (
                 <Callout priority="error">
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>

@@ -56,6 +56,34 @@ test('external paid-request keeps unknown endpoints and unsupported methods stri
     }
 })
 
+test('no sample user reads as an unfinished sign-up, which the app sends to /setup', () => {
+    const output = execFileSync(
+        process.execPath,
+        [
+            '--import',
+            'tsx',
+            '--input-type=module',
+            '-e',
+            `
+ import adapter from './scripts/screens/adapter.ts'; import registry from './src/dev/fixtures/registry.ts';
+ import signup from './src/features/setup/unfinished-signup.ts';
+ const sent=[]; let read=0;
+ for(const [name,fixture] of Object.entries(registry.FIXTURES)) {
+ if(fixture.fails?.includes('GET /users/me')||fixture.rejects?.['GET /users/me']) continue;
+ const profile=await (await adapter.answer(name,'/users/me','GET')).json();
+ if(!profile?.user) continue;
+ read++; if(signup.unfinishedSignupRoute(profile)) sent.push(name);
+ }
+ console.log('RESULT:'+JSON.stringify({sent,read}));
+ `,
+        ],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
+    )
+    const { sent, read } = JSON.parse(output.split('RESULT:')[1])
+    assert.ok(read > 500)
+    assert.deepEqual(sent, [])
+})
+
 test('strict synthetic transport answers shared config and legacy rates without live requests', () => {
     const output = execFileSync(
         process.execPath,
@@ -351,4 +379,42 @@ test('a named fixture overrides existing capture defaults', () => {
             body: { success: true, attributionResolved: true, onboardingResolved: true, username: 'fulano' },
         },
     ])
+})
+
+test('each capture starts before the claim and keeps the opened account on subsequent reads', () => {
+    const output = execFileSync(
+        process.execPath,
+        [
+            '--import',
+            'tsx',
+            '--input-type=module',
+            '-e',
+            `
+            import adapter from './scripts/screens/adapter.ts'
+            const read = async (send) => (await send('/users/deposit-accounts', 'GET')).json()
+            const results = []
+            for (const variant of ['eur', 'eur-fee', 'usd', 'cop']) {
+                const fixture = 'get-paid-opened-' + variant
+                const first = adapter.answerForScreen(fixture)
+                const second = adapter.answerForScreen(fixture)
+                const before = await read(first)
+                const claim = await (await first('/users/deposit-accounts', 'POST')).json()
+                const after = await read(first)
+                results.push({ before, claim, after, again: await read(first), fresh: await read(second) })
+            }
+            console.log('RESULT:' + JSON.stringify(results))
+            `,
+        ],
+        { encoding: 'utf8' }
+    )
+    const results = JSON.parse(output.split('RESULT:')[1])
+    assert.equal(results.length, 4)
+    for (const { before, claim, after, again, fresh } of results) {
+        assert.deepEqual(before.depositAccounts, [])
+        assert.equal(before.claimable.length, 1)
+        assert.equal(claim.outcome, 'opened')
+        assert.deepEqual(after.depositAccounts, [claim.depositAccount])
+        assert.deepEqual(again, after)
+        assert.deepEqual(fresh, before)
+    }
 })

@@ -74,6 +74,9 @@ export type DepositMatching = DepositAccount['matching']
  */
 export type ClaimableCorridor = DepositAccountsResponse['claimable'][number]
 
+/** The user's one account that a swap closes. */
+export type SwapFrom = NonNullable<ClaimableCorridor['swapFrom']>
+
 /**
  * A corridor the backend is NOT offering this user, and why. It answers for
  * every corridor in the catalogue, so a corridor sits in exactly one of

@@ -271,7 +271,7 @@ describe('offer share text (TASK-25478)', () => {
             mockUser.residence = { verified: null, declared: { country } }
             const { unmount } = renderDrawer()
             expect(sharedText()).toBe(
-                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.'
+                'Join me on Peanut. In eligible countries, get $10 on your first $100 spent with the Peanut Card or QR.'
             )
             unmount()
         }

@@ -1,7 +1,7 @@
 /**
- * TASK-23245: a bank's verification micro-deposit and a deposit under the rail
- * minimum never reach the balance. The row and the receipt show the exact
- * amount the bank sent, and a verification deposit is never struck through.
+ * TASK-23245, TASK-25496: a bank's verification micro-deposit never reaches the
+ * balance, and a deposit under the rail minimum reaches it with a later one. The
+ * row and the receipt show the exact amount the bank sent, never struck through.
  * Each case starts from a wire entry and goes through the real transformer.
  */
 import React from 'react'
@@ -33,8 +33,13 @@ jest.mock('next/image', () => ({
     default: (props: Record<string, unknown>) => React.createElement('img', props as Record<string, string>),
 }))
 
-const deposit = (status: EHistoryStatus, extraData: HistoryEntry['extraData']): TransactionDetails =>
+const deposit = (
+    status: EHistoryStatus,
+    extraData: HistoryEntry['extraData'],
+    currency?: HistoryEntry['currency']
+): TransactionDetails =>
     mapTransactionDataForDrawer({
+        currency,
         uuid: 'deposit-1',
         type: 'TRANSACTION_INTENT',
         timestamp: new Date('2026-10-15T12:00:00Z'),
@@ -58,6 +63,14 @@ const verification = deposit(EHistoryStatus.CANCELED, {
 
 const belowMinimum = deposit(EHistoryStatus.PAYMENT_SUBMITTED, {
     depositKind: 'below_minimum',
+    depositAmount: '0.05',
+    depositCurrency: 'EUR',
+    minimumAmount: '1',
+})
+
+// The API closes it as cancelled: the later deposit holds the credit.
+const addedToNext = deposit(EHistoryStatus.CANCELED, {
+    depositKind: 'added_to_next_deposit',
     depositAmount: '0.05',
     depositCurrency: 'EUR',
     minimumAmount: '1',
@@ -103,6 +116,12 @@ describe('history row', () => {
         expect(screen.getByText('€0.05')).toBeInTheDocument()
         expect(screen.queryByText(/\$0\.0/)).not.toBeInTheDocument()
     })
+
+    it('shows a small deposit added to the next one as done: native amount, unsigned, not struck', () => {
+        renderRow(addedToNext)
+        expect(screen.getByText('€0.05')).not.toHaveClass('line-through')
+        expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
+    })
 })
 
 describe('receipt', () => {
@@ -116,18 +135,43 @@ describe('receipt', () => {
         expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
     })
 
-    it('says a deposit under the minimum can neither be added nor returned, with the rail minimum', () => {
+    it('says a deposit under the minimum is added with the next one, with the rail minimum', () => {
         renderReceipt(belowMinimum)
         expect(screen.getByRole('heading', { name: '€0.05' })).toBeInTheDocument()
-        expect(
-            screen.getByText("This deposit was below the €1 minimum, so it can't be added or returned.")
-        ).toBeInTheDocument()
+        expect(screen.getByText('Arrives once bank deposits to this account reach €1.')).toBeInTheDocument()
     })
 
-    it('offers no PDF, share or public link for a verification deposit', () => {
-        const { result } = renderHook(() => useReceiptViewModel(verification, { isPublic: false, surface: 'drawer' }))
+    it('says a small deposit was added with the next one, with no badge, like any completed receipt', () => {
+        renderReceipt(addedToNext)
+        expect(screen.getByRole('heading', { name: '€0.05' })).not.toHaveClass('line-through')
+        expect(screen.getByText('Added to your balance with a later bank deposit.')).toBeInTheDocument()
+        expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['a verification deposit', verification],
+        ['a small deposit added to the next one', addedToNext],
+    ])('offers no PDF, share or public link for %s', (_name, tx) => {
+        const { result } = renderHook(() => useReceiptViewModel(tx, { isPublic: false, surface: 'drawer' }))
         expect(result.current.shouldShowShareReceipt).toBe(false)
         expect(result.current.shouldShowDownloadPdf).toBe(false)
+    })
+
+    // the euro headline already states the amount; a row "≈ EUR 0.05" converts nothing
+    it('hides the conversion row when the deposit is headed in the currency it would convert to', () => {
+        const eur = { amount: '0.05', code: 'EUR' }
+        const held = deposit(
+            EHistoryStatus.PAYMENT_SUBMITTED,
+            { depositKind: 'below_minimum', depositAmount: '0.05', depositCurrency: 'EUR', minimumAmount: '1' },
+            eur
+        )
+        const plain = deposit(EHistoryStatus.PAYMENT_SUBMITTED, {}, eur)
+        const conversion = (tx: TransactionDetails) =>
+            renderHook(() => useReceiptViewModel(tx, { isPublic: false, surface: 'drawer' })).result.current
+                .rowVisibilityConfig.conversion
+        expect(conversion(held)).toBe(false)
+        // a dollar headline still shows what the euros convert to
+        expect(conversion(plain)).toBe(true)
     })
 
     it('keeps the payer row for the sender name', () => {

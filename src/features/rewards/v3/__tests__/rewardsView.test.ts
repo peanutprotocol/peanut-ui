@@ -606,10 +606,8 @@ describe('copy', () => {
         '%s uses warm On the way / Ready copy with zero locked or unlock words in rendered values',
         (_locale, messages) => {
             const rest = (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
-            // seasonRewardLife keeps the locked prod Season sheet wording ("Rewards unlock after ...")
-            const values = Object.entries(rest)
-                .filter(([key]) => key !== 'seasonRewardLife')
-                .flatMap(([, v]) => (typeof v === 'string' ? [v] : Object.values(v as Record<string, string>)))
+            const values = Object.values(rest)
+                .flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v as Record<string, string>)))
                 .join('\n')
             expect(values).not.toMatch(/\b(locked|unlock\w*|bloquead\w*|desbloque\w*)\b|解锁|锁定/i)
         }
@@ -1255,7 +1253,6 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(
             friendOfferProgress(
                 {
-                    inviterHandle: 'kush',
                     spentUsd: 64,
                     targetUsd: 100,
                     rewardUsd: 10,
@@ -1270,7 +1267,6 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(
             friendOfferProgress(
                 {
-                    inviterHandle: 'kush',
                     spentUsd: 100,
                     targetUsd: 100,
                     rewardUsd: 10,

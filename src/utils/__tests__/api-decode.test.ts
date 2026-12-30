@@ -160,6 +160,34 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
         expect(mockReportApiContractError).toHaveBeenCalledWith('/test', 'GET', 'invalid_json:/', 200)
     })
 
+    it.each([
+        ['an aborted body read', new DOMException('The operation was aborted.', 'AbortError')],
+        ['a connection dropped mid-body', new TypeError('network error')],
+    ])('fails a read and a mutation without a contract report on %s', async (_, error) => {
+        const decoder = customDecoder('test', (v) => (typeof v === 'string' ? v : null))
+        for (const method of ['GET', 'POST']) {
+            const response = { ok: true, status: 200, json: () => Promise.reject(error) } as unknown as Response
+            const result = await decodeApiResponse(response, decoder, {
+                route: '/test',
+                method,
+                fallbackMessage: 'Could not read response',
+            })
+
+            expect(result).toEqual({ ok: false, kind: 'invalid_json', status: 200, error: 'Could not read response' })
+        }
+        expect(mockReportApiContractError).not.toHaveBeenCalled()
+    })
+
+    it('reports a body that is not JSON when the engine throws it as a DOMException', async () => {
+        const decoder = customDecoder('test', (v) => (typeof v === 'string' ? v : null))
+        const error = new DOMException('The string did not match the expected pattern.', 'SyntaxError')
+        const response = { ok: true, status: 200, json: () => Promise.reject(error) } as unknown as Response
+
+        await decodeApiResponse(response, decoder, { route: '/test', fallbackMessage: 'Could not read response' })
+
+        expect(mockReportApiContractError).toHaveBeenCalledWith('/test', 'GET', 'invalid_json:/', 200)
+    })
+
     it('returns http error without contract error report when response is non-2xx', async () => {
         const decoder = openApiDecoder('GET /badge/catalog')
         const result = await decodeApiResponse(

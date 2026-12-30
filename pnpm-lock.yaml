@@ -22,6 +22,9 @@ patchedDependencies:
   '@capacitor/clipboard':
     hash: 9f44785cca88b2ad8bbee92a2ca1f24d7b8a8ccadc7948993a8202a65a915f85
     path: patches/@capacitor__clipboard.patch
+  '@capacitor/share':
+    hash: 4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909
+    path: patches/@capacitor__share.patch
   '@capgo/capacitor-passkey@8.2.2':
     hash: c837b9b3399546f50969e3d2bf5c14995c14121c6bcdb1530c28a90baa55349b
     path: patches/@capgo__capacitor-passkey.patch
@@ -31,6 +34,9 @@ patchedDependencies:
   '@zerodev/webauthn-key':
     hash: 3f804e69010dc492b5ee9e0508aa8a01e194083ce82a879e343844203486ec22
     path: patches/@zerodev__webauthn-key.patch
+  nuqs@2.8.6:
+    hash: e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228
+    path: patches/nuqs@2.8.6.patch
 
 importers:
 
@@ -80,7 +86,7 @@ importers:
         version: 8.0.1(@capacitor/core@8.2.0)
       '@capacitor/share':
         specifier: 8.0.2
-        version: 8.0.2(@capacitor/core@8.2.0)
+        version: 8.0.2(patch_hash=4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909)(@capacitor/core@8.2.0)
       '@capacitor/splash-screen':
         specifier: ^8.0.1
         version: 8.0.1(@capacitor/core@8.2.0)
@@ -147,6 +153,12 @@ importers:
       '@sumsub/cordova-idensic-mobile-sdk-plugin':
         specifier: 1.46.1
         version: 1.46.1(patch_hash=99bf773fb00dd270133db0f9253b0546a612bd16228e97e4cf28d1e9514450e6)
+      '@tanstack/query-persist-client-core':
+        specifier: 5.8.3
+        version: 5.8.3
+      '@tanstack/query-sync-storage-persister':
+        specifier: 5.8.3
+        version: 5.8.3
       '@tanstack/react-query':
         specifier: 5.8.4
         version: 5.8.4(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -221,7 +233,7 @@ importers:
         version: 6.0.0(@types/react@18.3.31)(react@19.2.4)
       nuqs:
         specifier: ^2.8.6
-        version: 2.8.6(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 2.8.6(patch_hash=e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228)(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       p2-es:
         specifier: 1.2.3
         version: 1.2.3
@@ -3295,6 +3307,12 @@ packages:
 
   '@tanstack/query-core@5.8.3':
     resolution: {integrity: sha512-SWFMFtcHfttLYif6pevnnMYnBvxKf3C+MHMH7bevyYfpXpTMsLB9O6nNGBdWSoPwnZRXFNyNeVZOw25Wmdasow==}
+
+  '@tanstack/query-persist-client-core@5.8.3':
+    resolution: {integrity: sha512-q9FR1HHMWWvL0R2XRTZ5jikXTrj6O7WmXqlouelhxc73ODMg5IiESav9MFKfWXbxHt1C8aKtu3OWYwdbI4K7xw==}
+
+  '@tanstack/query-sync-storage-persister@5.8.3':
+    resolution: {integrity: sha512-RLkrF0QiMITg33agfXJALXyXrYNE4WxKbxczTQlkmsFSdE/NXgHBXvlz+38AQ1UaibzQNF8bhLMEKFx07qraug==}
 
   '@tanstack/react-query@5.8.4':
     resolution: {integrity: sha512-CD+AkXzg8J72JrE6ocmuBEJfGzEzu/bzkD6sFXFDDB5yji9N20JofXZlN6n0+CaPJuIi+e4YLCbGsyPFKkfNQA==}
@@ -8996,7 +9014,7 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.2.0
 
-  '@capacitor/share@8.0.2(@capacitor/core@8.2.0)':
+  '@capacitor/share@8.0.2(patch_hash=4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909)(@capacitor/core@8.2.0)':
     dependencies:
       '@capacitor/core': 8.2.0
 
@@ -10058,7 +10076,7 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
       lodash: 4.18.1
       pony-cause: 2.1.11
-      semver: 7.8.5
+      semver: 7.8.6
       uuid: 9.0.1
     transitivePeerDependencies:
       - supports-color
@@ -10068,7 +10086,7 @@ snapshots:
       '@ethereumjs/tx': 4.2.0
       '@types/debug': 4.1.12
       debug: 4.4.3(supports-color@10.2.2)
-      semver: 7.8.5
+      semver: 7.8.6
       superstruct: 1.0.4
     transitivePeerDependencies:
       - supports-color
@@ -10082,7 +10100,7 @@ snapshots:
       '@types/debug': 4.1.12
       debug: 4.4.3(supports-color@10.2.2)
       pony-cause: 2.1.11
-      semver: 7.8.5
+      semver: 7.8.6
       uuid: 9.0.1
     transitivePeerDependencies:
       - supports-color
@@ -10096,7 +10114,7 @@ snapshots:
       '@types/debug': 4.1.12
       debug: 4.4.3(supports-color@10.2.2)
       pony-cause: 2.1.11
-      semver: 7.8.5
+      semver: 7.8.6
       uuid: 9.0.1
     transitivePeerDependencies:
       - supports-color
@@ -10498,7 +10516,7 @@ snapshots:
       '@types/shimmer': 1.2.0
       import-in-the-middle: 1.15.0
       require-in-the-middle: 7.5.2
-      semver: 7.8.5
+      semver: 7.8.6
       shimmer: 1.2.1
     transitivePeerDependencies:
       - supports-color
@@ -10510,7 +10528,7 @@ snapshots:
       '@types/shimmer': 1.2.0
       import-in-the-middle: 1.15.0
       require-in-the-middle: 7.5.2
-      semver: 7.8.5
+      semver: 7.8.6
       shimmer: 1.2.1
     transitivePeerDependencies:
       - supports-color
@@ -10726,7 +10744,7 @@ snapshots:
       extract-zip: 2.0.1
       progress: 2.0.3
       proxy-agent: 6.5.0
-      semver: 7.8.5
+      semver: 7.8.6
       tar-fs: 3.1.1
       yargs: 17.7.2
     transitivePeerDependencies:
@@ -12076,6 +12094,15 @@ snapshots:
       tailwindcss: 4.3.3
 
   '@tanstack/query-core@5.8.3': {}
+
+  '@tanstack/query-persist-client-core@5.8.3':
+    dependencies:
+      '@tanstack/query-core': 5.8.3
+
+  '@tanstack/query-sync-storage-persister@5.8.3':
+    dependencies:
+      '@tanstack/query-core': 5.8.3
+      '@tanstack/query-persist-client-core': 5.8.3
 
   '@tanstack/react-query@5.8.4(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
     dependencies:
@@ -16039,7 +16066,7 @@ snapshots:
 
   make-dir@4.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   make-error@1.3.6: {}
 
@@ -16707,7 +16734,7 @@ snapshots:
       bn.js: 4.11.6
       strip-hex-prefix: 1.0.0
 
-  nuqs@2.8.6(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
+  nuqs@2.8.6(patch_hash=e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228)(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
     dependencies:
       '@standard-schema/spec': 1.0.0
       react: 19.2.4
@@ -17615,8 +17642,7 @@ snapshots:
 
   semver@7.8.5: {}
 
-  semver@7.8.6:
-    optional: true
+  semver@7.8.6: {}
 
   serialize-javascript@7.0.5: {}
 

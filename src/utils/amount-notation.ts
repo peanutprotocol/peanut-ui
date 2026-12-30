@@ -57,11 +57,13 @@ export function readDecimalCommaEdit(
     after: string,
     mark: DecimalMark
 ): { text: string; mark: DecimalMark } {
+    const typedDot = after === `${before}.`
+    // the typed dot marks the decimals already: a second dot changes nothing, and a comma takes its place
+    // ("50.50," is 50,50), so the next digits are decimals too and never extend the amount
+    if (mark === '.' && typedDot) return readDecimalCommaEdit(before, before, mark)
+    if (mark === '.' && after === `${before},`) return { ...readDecimalCommaEdit(before, before, mark), mark: ',' }
     const pasted = pastedDot(before, after)
     if (pasted || after.includes(',')) return { text: fromDecimalCommaText(after, pasted), mark: ',' }
-    const typedDot = after === `${before}.`
-    // a second decimal dot changes nothing
-    if (typedDot && mark === '.') return readDecimalCommaEdit(before, before, mark)
     const lastDot = after.lastIndexOf('.')
     if ((typedDot || mark === '.') && lastDot !== -1 && /^\d{0,2}$/.test(after.slice(lastDot + 1)))
         return { text: `${after.slice(0, lastDot).replace(/\./g, '')}.${after.slice(lastDot + 1)}`, mark: '.' }

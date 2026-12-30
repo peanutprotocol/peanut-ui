@@ -125,7 +125,7 @@ it.each([LINK_DESTINATION, 'not-an-address'])(
         openRecoveryPage(linkWithDestination(to))
 
         const recoverButton = await screen.findByRole('button', { name: 'Recover funds' })
-        expect(screen.getByPlaceholderText('Address to receive the funds')).toHaveValue('')
+        expect(screen.getByPlaceholderText('Wallet address')).toHaveValue('')
         expect(recoverButton).toBeDisabled()
     }
 )
@@ -135,7 +135,7 @@ it('sends the whole balance to the address the user typed, not to the one in the
     openRecoveryPage(linkWithDestination(LINK_DESTINATION))
 
     const recoverButton = await screen.findByRole('button', { name: 'Recover funds' })
-    fireEvent.change(screen.getByPlaceholderText('Address to receive the funds'), {
+    fireEvent.change(screen.getByPlaceholderText('Wallet address'), {
         target: { value: TYPED_DESTINATION },
     })
     await waitFor(() => expect(recoverButton).toBeEnabled(), { timeout: 3000 })

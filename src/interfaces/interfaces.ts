@@ -127,15 +127,6 @@ export interface IBridgeAccount {
     active?: boolean
 }
 
-export type LinkStatus = 'loading' | 'unclaimed' | 'claimed' | 'expired' | 'cancelled'
-
-export interface PaymentLink {
-    type: 'send' | 'request'
-    amount: number
-    username: string // creator or requester
-    status: LinkStatus
-}
-
 export interface User {
     userId: string
     email: string
@@ -145,6 +136,7 @@ export interface User {
     avatarKey?: string | null
     username: string | null
     bridgeCustomerId: string | null
+    mantecaUserId?: string | null
     fullName: string
     telegram: string | null
     /** Self-reported offramp.xyz username/email — collected once on the

@@ -78,6 +78,11 @@ export type Fixture = {
      * state that only shows inside a dated window, such as the referral offer line.
      */
     now?: string
+    /**
+     * Milliseconds each `METHOD /path` waits before it answers, for the frames a cold start
+     * shows before a slow answer: open Home once, reload, then shoot while the answer waits.
+     */
+    delays?: Record<string, number>
     /** `METHOD /path` keys that answer 500, for error-state screens. */
     fails?: string[]
     /**

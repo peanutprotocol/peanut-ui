@@ -1,4 +1,172 @@
 {
+    "wrapped": {
+        "forYou": "送给你",
+        "welcome": "欢迎加入！",
+        "welcomeLine": "一起迎接 2027年！",
+        "firstPayment": "首笔支付",
+        "wish": "2027年…",
+        "pickWish": "选个愿望",
+        "trips": "多去旅行",
+        "tacos": "多吃塔可",
+        "coffee": "多喝咖啡",
+        "catchWish": "接住心愿",
+        "hello": "你好，2027！",
+        "tripsLine": "多去旅行，少倒时差。",
+        "tacosLine": "多吃塔可，少开会。",
+        "coffeeLine": "咖啡多一点，起床晚一点。",
+        "helloLine": "真高兴你来了。",
+        "entry": "年度回顾",
+        "year": "Peanut 2026 年度回顾",
+        "cover": "你的 2026",
+        "unwrap": "按住摇一摇",
+        "next": "下一步",
+        "back": "返回",
+        "exit": "关闭年度回顾",
+        "play": "播放",
+        "pause": "暂停",
+        "again": "重播",
+        "preview": "预览",
+        "share": "分享",
+        "save": "保存图片",
+        "saved": "已保存",
+        "retry": "重试",
+        "error": "你的年度回顾没有加载出来。请检查网络连接后重试。",
+        "exportError": "没有成功。请重试，或直接截屏。",
+        "tooLong": "你的活动太多，无法生成年度回顾。",
+        "preparing": "正在生成海报…",
+        "count": "完成的交易",
+        "days": "{count, plural, other {# 个活跃日}}",
+        "months": "高峰月份",
+        "peak": "{month} · {count, plural, other {# 笔交易}}",
+        "stamps": "支付护照",
+        "merchants": "我付款的商户所在国家/地区",
+        "flick": "弹贴纸",
+        "place": "轻点或弹一下贴纸",
+        "undo": "撤销",
+        "style": "换颜色",
+        "roll": "随机换贴纸",
+        "final": "你的年度纪念册",
+        "privacy": "只会分享这张图片。",
+        "onProfile": "已经出现在你的个人资料里了。",
+        "titleOnProfile": "“{title}”已经出现在你的个人资料里了。",
+        "screenshot": "截屏保存这张图片。",
+        "later": "你在 2026 年之后才加入。",
+        "choice": "选择海报",
+        "range": "{start} – {end}",
+        "bananas": "{count} × 18 笔交易",
+        "joinCount": "{count, plural, other {# 人已加入}}",
+        "stickerNumber": "贴纸 {number}",
+        "loading": "正在寻找你的高光时刻…",
+        "fragile": "请勿摇晃",
+        "mute": "静音",
+        "unmute": "开启声音",
+        "album": "我的贴纸",
+        "toss": "扔 Peanut",
+        "aim": "把 Peanut 扔向贴纸",
+        "tapTargets": "点按贴纸",
+        "catchSticker": "接住贴纸 {number}",
+        "allCaught": "全部接住！",
+        "makePoster": "制作海报",
+        "swap": "轻弹交换位置",
+        "avatar": "选择头像",
+        "caption": "换个高光时刻",
+        "nextFace": "更多头像",
+        "quiz": "几个国家？",
+        "quizLine": "2026 年你付款的商户都在哪里？",
+        "reveal": "揭晓",
+        "correct": "答对了！",
+        "challenge": "猜猜有几个",
+        "answer": "显示答案",
+        "weeks": "每周足迹",
+        "weekLine": "每张贴纸代表你付款的一家商户所在的国家/地区。",
+        "dualWeeks": "有 {count, plural, other {# 周}} 比索和美元都用过",
+        "currencies": "比索还是美元？",
+        "both": "都要。",
+        "countryReason": "付款国家/地区 · {country}",
+        "receipt": "你的收据",
+        "fruitCount": "{count, plural, other {# 根香蕉}}",
+        "bananasLong": "有 {count, number} 根香蕉那么长",
+        "cardCount": "{count, plural, other {# 笔 Peanut Card 付款}}",
+        "qrCount": "{count, plural, other {# 笔扫码付款}}",
+        "cryptoCount": "{count, plural, other {# 笔加密货币转入}}",
+        "visits": "在同一家店消费了 {count, plural, other {# 天}}",
+        "sent": "已发送",
+        "received": "已收到",
+        "badgeCount": "{count, plural, other {# 枚徽章}}",
+        "countries": "{count, plural, other {# 个国家}}",
+        "role": "选择角色",
+        "skip": "跳过",
+        "awards": "群聊颁奖礼",
+        "another": "换个奖项",
+        "trophy": "分享奖杯",
+        "prompt": "发到群里",
+        "question": {
+            "late": "谁还躺在床上就说“5 分钟到”？",
+            "planner": "谁总在计划旅行，却从没出发？",
+            "ghost": "谁总在群里已读不回？",
+            "podcast": "谁的语音长到能分好几章？",
+            "snacks": "谁给全桌点薯条？",
+            "optimist": "谁总说“走着去就行”？"
+        },
+        "line": {
+            "relay": "收到邀请，再邀请别人。",
+            "host": "朋友们都是我拉来的。",
+            "passport": "我的付款跨越了国界。",
+            "switch": "刷卡还是扫码？都要。",
+            "tap": "我的卡一刻没闲着。",
+            "qr": "码再小，我也找得到。",
+            "debut": "浅尝一口。",
+            "routes": "我的钱总爱绕点风景路。",
+            "move": "我让钱动起来了。",
+            "guest": "有人给我留了位子。",
+            "collector": "我是冲着贴纸来的。",
+            "class": "我的 Peanut 时代从这里开始。",
+            "encore": "我依然在场。",
+            "mutual": "我们互相转了钱。",
+            "banana": "连我的收据都需要收据了。",
+            "crypto": "我的钱包认得路。",
+            "thanks": "谢谢你的邀请。",
+            "mate": "我的小票上有阿根廷。",
+            "dual": "比索还是美元？都要。",
+            "regular": "我还没开口，他们就知道我要点什么。",
+            "late": "还在床上。",
+            "planner": "开了 11 个标签页，一张票也没买。",
+            "ghost": "抱歉，刚看到。",
+            "podcast": "只播给一个人听的播客。",
+            "snacks": "我给大家点了薯条。",
+            "optimist": "走着去就行。",
+            "coupon": "下次我请。"
+        },
+        "title": {
+            "relay": "邀请接力",
+            "host": "气氛担当",
+            "passport": "环球通行",
+            "switch": "双管齐下",
+            "tap": "卡不离手",
+            "qr": "扫码快手",
+            "debut": "第一口",
+            "routes": "路线规划师",
+            "move": "动个不停",
+            "guest": "受邀而来",
+            "collector": "贴纸收藏家",
+            "class": "2026 届",
+            "encore": "再续一年",
+            "mutual": "轮到你了",
+            "banana": "停不下来",
+            "crypto": "数字美元常客",
+            "thanks": "我的入场券",
+            "mate": "马黛茶模式",
+            "dual": "经济部长",
+            "regular": "常客",
+            "late": "在路上",
+            "planner": "行程规划师",
+            "ghost": "9:42 已读",
+            "podcast": "语音消息",
+            "snacks": "餐桌英雄",
+            "optimist": "乐观派",
+            "coupon": "咖啡之约"
+        }
+    },
     "rateGate": {
         "title": "汇率不可用"
     },
@@ -31,6 +199,7 @@
         "confirm": "确认",
         "retry": "重试",
         "close": "关闭",
+        "moreInfo": "更多信息",
         "loading": "加载中...",
         "inEnglish": "英文",
         "somethingWentWrong": "出了点问题",
@@ -143,7 +312,8 @@
             "selfieRetake": "自拍需要重拍",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} 账户已就绪 · 复制账户信息",
-            "addMoneyOpenAccounts": "账户已就绪 · 复制账户信息"
+            "addMoneyOpenAccounts": "账户已就绪 · 复制账户信息",
+            "verifyIdentityUnlockFirst": "请先付款或充值"
         },
         "fundingSetup": {
             "updateTitle": "卡支付更新",
@@ -175,8 +345,8 @@
             "latestTransactions": "最新交易",
             "networkErrorTitle": "无法加载交易记录",
             "networkErrorDescription": "请检查网络连接后重试。",
-            "errorTitle": "加载交易记录时出错",
-            "errorDescription": "请联系客服。",
+            "errorTitle": "无法加载交易记录",
+            "errorDescription": "请稍后再试。",
             "noActivityTitle": "暂无交易记录",
             "noTransactionsTitle": "暂无交易！",
             "emptyDescription": "试试转账或收款吧"
@@ -272,11 +442,10 @@
                 "description": "添加你的姓名，这样朋友收到你的付款时就能认出你。"
             },
             "friendOffer": {
-                "title": "累计消费满 {target} 拿回 {reward}",
-                "desc": "用卡或扫码付款 · 截止至 {day}",
+                "title": "消费满 {target} 获得 {reward}",
                 "rewardTitle": "{reward} 奖励",
-                "inReviewTitle": "{reward} 审核中",
-                "inReviewDesc": "我们正在审核这笔奖励。"
+                "inReviewDesc": "我们正在审核这笔奖励。",
+                "desc": "消费截止日期为{day}。"
             }
         },
         "pendingTasks": {
@@ -316,7 +485,8 @@
         "hideBalance": "隐藏余额",
         "balanceUpdating": "更新中…",
         "balanceRefreshFailed": "无法刷新",
-        "balanceUnavailable": "暂时无法显示余额，正在重试",
+        "balanceUnavailable": "无法加载余额",
+        "balanceLoading": "正在加载余额…",
         "drawers": {
             "sendToFriends": "转账给朋友",
             "sendToFriendsDescription": "链接、联系人、银行和加密货币",
@@ -865,18 +1035,14 @@
             "withdrawQrShort": "提现 / 二维码"
         },
         "converter": {
-            "youSendLocal": "你发送（{currency}）",
-            "youSendUsd": "你从余额发送（USD）",
-            "youReceiveUsd": "你收到款项至余额",
-            "youReceiveLocal": "你收到款项至银行账户（{currency}）",
+            "sendFromPeanut": "从 Peanut 转出",
+            "receiveInBank": "转入银行",
+            "sendFromBank": "从银行转出",
+            "receiveInPeanut": "转入 Peanut",
             "amountAria": "金额",
             "changeCurrencyAria": "更改货币，{currency}",
-            "usdSubline": "ACH：{achFee} · 电汇转出：{wireFee}",
-            "updatedAt": "更新于 {time}",
             "providerFee": "服务商手续费",
-            "flatFee": "固定手续费",
-            "wireFee": "电汇手续费",
-            "achFee": "ACH：{fee}"
+            "flatFee": "固定手续费"
         },
         "compare": {
             "title": "比较其他美元汇率",
@@ -885,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "所有货币",
-            "subtitle": "ARS、EUR、BRL、USD、GBP、MXN 和 COP",
-            "pageTitle": "所有货币",
+            "pageTitle": "货币",
             "currencyCol": "货币（每 1 USD）",
             "buySellCol": "充值 / 提现"
         },
@@ -923,17 +1088,18 @@
                 "crypto": "加密货币提现"
             },
             "rows": {
-                "usdWireOut": "美元 · 电汇（汇出）",
-                "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
+                "usdToBank": "转到美国的银行账户",
+                "brlPixBr": "BRL · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
-                "eurSepaIn": "欧元 · SEPA（汇入）",
-                "eurSepaOut": "欧元 · SEPA（汇出）"
+                "eurSepaIn": "EUR · SEPA（汇入）",
+                "eurSepaOut": "EUR · SEPA（汇出）"
             },
             "notes": {
-                "bankTransfers": "美元电汇（{wireFee}）和巴西居民 Pix（{pixFee}）为服务商手续费。",
+                "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
+                "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
             },
@@ -1427,11 +1593,25 @@
                 "retry": "重试",
                 "payFailed": "付款失败，请重试。",
                 "terminalFailed": "付款失败，请联系客服。",
-                "sendAtLeast": "扣除手续费后，Peanut 至少要收到 {amount}。",
-                "processingTitle": "正在处理付款",
-                "processingBody": "正在确认付款。"
+                "sendAtLeast": "扣除手续费后需正好到账 {amount}。",
+                "processingTitle": "正在确认付款"
             },
-            "notNow": "稍后再说"
+            "notNow": "稍后再说",
+            "choice": {
+                "title": "选择开始方式",
+                "sub": "之后是 3 分钟的身份验证。",
+                "pay": "支付 {amount}",
+                "payMore": "再支付 {amount}",
+                "payBody": "仅付一次。如果我们无法提供你注册时申请的功能，会退还给你。",
+                "deposit": "充值 {amount}",
+                "depositMore": "再充值 {amount}",
+                "depositBody": "仍归你所有，随时可用。",
+                "reviewTitle": "付款正在审核",
+                "reviewBody": "联系客服",
+                "arrived": "已到账 {amount}。",
+                "depositArrived": "已到账 {amount}，仍归你所有。",
+                "depositTitle": "充值 {amount} 即可开始"
+            }
         },
         "iosCopy": {
             "invite": {
@@ -1814,6 +1994,7 @@
         "actions": {
             "claimOn": "领取至",
             "createAccount": "创建 Peanut 账户",
+            "alreadyHaveApp": "已有应用？请返回并再次点按领取链接。",
             "continueWith": "继续使用",
             "devconnectApp": "Devconnect 应用",
             "devconnectLogoAlt": "Devconnect 标志",
@@ -1853,10 +2034,11 @@
             "countryNotSelected": "未选择国家/地区",
             "processAccountFailed": "无法处理银行账户。请重试。",
             "guestErrors": {
-                "overLimit": "此链接超过银行领取的 $100,000 限额。请改为领取到钱包。",
+                "overLimit": "此链接超过银行领取的 $100,000 限额。请改用其他方式领取。",
                 "alreadyClaimed": "此链接已被领取到银行账户。",
                 "notClaimable": "此链接已无法领取。",
-                "unsupported": "此链接无法领取到银行账户。请改为领取到钱包。",
+                "unsupported": "此链接无法领取到银行账户。请改用其他方式领取。",
+                "amountNotPayable": "此链接的金额无法发送到银行账户。请改用其他方式领取。",
                 "linkInvalid": "我们无法验证此链接。请重新打开链接再试一次。",
                 "inProgress": "此链接正在被领取。请稍候再试。",
                 "accountLimit": "为此链接添加的银行账户过多。请联系客服人员领取。"
@@ -2251,7 +2433,7 @@
             "movePending": "卡内余额转移尚未确认。请稍后再查看。",
             "moveWait": "你的卡内余额暂时无法转移。请稍后再试。",
             "moveBalanceUnavailable": "无法读取你的卡内余额。请重试。",
-            "balanceUnavailable": "卡内余额不可用，正在重试。",
+            "balanceUnavailable": "无法加载卡内余额。",
             "balanceUpdating": "更新中…",
             "moveBusy": "另一项卡片操作正在进行。请稍后再试。",
             "balanceDueTitle": "卡上未结清金额 {amount}",
@@ -2341,7 +2523,7 @@
             "lookingUpBody": "正在检查你的徽章。",
             "availableTitle": "你符合资格。还差最后一步。",
             "fundingBody": "你的 Peanut 余额至少要有 $10 才能申请卡片。卡片免费，这笔钱仍然归你，可随时用卡消费。",
-            "balanceUnavailable": "暂时无法获取余额，正在重试。",
+            "balanceUnavailable": "无法加载余额。",
             "fundedBody": "你的余额足够。继续申请卡片。",
             "addFunds": "充值",
             "issuedTitle": "认识你的 Peanut Card。",
@@ -2576,7 +2758,7 @@
             "doubleCheckSenderName": "汇款人：请使用你本人名下的银行账户（姓名不符会导致转账退回）",
             "doubleCheckRecipientName": "收款人：请按上方显示的名称准确填写",
             "etaAch": "通常1个工作日到账，有时最长3个工作日。",
-            "etaSepa": "通常1个工作日内到账。",
+            "etaSepa": "通常同一工作日到账，或在两个工作日内到账。",
             "etaSpei": "通常几分钟内到账。",
             "etaFps": "通常几分钟内到账。"
         },
@@ -2657,15 +2839,19 @@
             "routingNumber": "路由号码",
             "fee": "手续费",
             "sendByLabel": "发送方式",
-            "speedAchTab": "ACH（{fee}）",
-            "speedWireTab": "电汇（{fee}）",
-            "speedTabFree": "免费",
+            "speedAchTab": "ACH",
+            "speedWireTab": "电汇",
             "speedSameDayTitle": "当天",
             "speedAchBody": "1–3 个工作日",
-            "speedSameDayHelper": "通常当天到账，否则下一个工作日",
+            "speedSameDayHelper": "当天或下一个工作日到账",
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
+            "speedSameDayBelowMinimum": "至少需要 {amount}。",
+            "acceptUpdatedTerms": "确认即表示你接受我们<terms>更新后的条款</terms>。",
+            "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
+            "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",
+            "freeMonthlyUsed": "你已用完本月 {free} 的免费额度。手续费为 {percent}。",
             "speedAccountCannotTake": "此账户无法接收电汇",
             "arrives": "到账时间",
             "bankReceives": "银行到账",
@@ -2702,6 +2888,15 @@
             "accountOwnerName": "账户持有人姓名",
             "accountOwnerNameRequired": "账户持有人姓名为必填项",
             "accountOwnerNameFull": "请输入名字和姓氏",
+            "ownerPerson": "个人",
+            "ownerCompany": "公司",
+            "companyName": "公司名称",
+            "companyNameRequired": "公司名称为必填项",
+            "companyNameHelper": "银行账户上登记的公司法定全称。",
+            "companyNameShort": "请输入完整的法定名称，例如带上 Inc. 或 LLC。",
+            "companyNameLong": "美国银行最多接受 {max} 个字符。请缩写单词，例如将 International 写作 Intl。",
+            "companySavedOtherName": "此账户已以 {name} 的名称保存。请使用该名称，或联系客服。",
+            "companyUnavailable": "此处只支持个人账户，不支持公司账户。",
             "email": "电子邮箱",
             "emailRequired": "电子邮箱为必填项",
             "clabe": "CLABE",
@@ -2829,7 +3024,7 @@
             "reviewing": "我们的支付合作方正在审核你的身份验证。",
             "verifyCta": "验证身份",
             "title": "设置Pix",
-            "notAvailable": "无法设置Pix。请联系客服。",
+            "notAvailable": "无法设置Pix。",
             "slowTitle": "耗时比平时长",
             "slowDescription": "我们的支付合作方尚未回复。请重试，如果问题持续，请联系客服。"
         },
@@ -2847,7 +3042,9 @@
             "returnedBody": "请从你 CPF 名下的账户重新支付。"
         },
         "withdraw": {
-            "stuck": "这笔提现未完成。请联系客服。",
+            "stuck": "这笔提现未完成。重试前请先联系客服。",
+            "stuckSupportMessage": "Pix 提现未完成（{amount}）：{id}",
+            "stuckSupportMessageNoAmount": "Pix 提现未完成：{id}",
             "fee": "服务商手续费",
             "notACode": "请输入 Pix 收款标识，而非 Pix 付款码。",
             "lookupFailed": "无法核验此 Pix 收款标识。请重试。",
@@ -2861,13 +3058,13 @@
             "withdrawnToKey": "你的 Pix 收款标识 {key}",
             "refunded": "银行拒绝了这笔付款。资金已退回你的余额。",
             "quoteMoved": "汇率已变动。请查看新金额并再次确认。",
-            "unconfirmed": "尚未确认。重试前请先查看历史记录。",
+            "unconfirmed": "尚未确认。重试前请先查看交易记录。",
             "notSent": "这笔提现未成功。你的余额没有变化。",
             "errors": {
                 "limitExceeded": "这笔提现超出了 Pix 每月限额。",
                 "inProgress": "仍有过多 Pix 提现正在处理中。请稍后再试。",
                 "quoteExpired": "报价超时。请重试。",
-                "afterInit": "重试前请先查看历史记录。",
+                "afterInit": "重试前请先查看交易记录。",
                 "quoteChanged": "报价期间金额已变动。请重试。",
                 "noRecord": "此浏览器无法保存这笔提现的记录，因此未发送。请更换浏览器。",
                 "notConfirmed": "我们无法确认这笔提现。未发送任何资金。请点击“确认”重试。"
@@ -2968,7 +3165,9 @@
             "transaction": "交易",
             "failedQrPayment": "二维码支付尝试失败",
             "depositOrderExpired": "充值订单已过期",
-            "verificationDeposit": "验证充值"
+            "verificationDeposit": "验证充值",
+            "accountUnlock": "账户解锁",
+            "accountUnlockRefund": "账户解锁退款"
         },
         "nameInSentence": {
             "merchant": "商户",
@@ -3013,6 +3212,7 @@
             "recipientReceives": "收款方收到",
             "senderNote": "付款人备注",
             "paymentReference": "我们发送的参考号",
+            "returnReference": "退款参考号",
             "pointsEarned": "已获得积分",
             "networkFee": "网络手续费",
             "attachment": "附件",
@@ -3027,13 +3227,15 @@
             "pixPayerNote": "由 {legalName}（{taxId}）通过其银行 {bank} 经 Pix 发送。"
         },
         "returnedReason": "银行退回了这笔付款。",
-        "returnedReasonThirdParty": "这笔钱来自他人的账户，此账户不接受。",
-        "returnedReasonTooManyRecent": "短时间内入账过多。请等待后再发送下一笔，如再次发生请联系客服。",
-        "returnedReasonNameMismatch": "转账上的姓名与此账户不符。请使用银行详情中的准确姓名重新发送。",
+        "returnedReasonThirdParty": "此账户不接受来自他人账户的转账。",
+        "returnedReasonTooManyRecent": "短时间内入账过多。请稍后再发送。如再次发生，请联系客服。",
+        "returnedReasonNameMismatch": "转账上的姓名与此账户不符。请使用银行详情中的准确姓名。",
+        "returnedTiming": "{reason}付款人的银行可以凭退款参考号追踪这笔款项。",
         "returnedStatus": "已退回",
         "awaitingTransferNote": "发送银行转账时请附上以下入账信息。如果不打算发送，请点击更多操作，然后取消入账。",
         "verificationDepositNote": "用于确认你的账户。不会添加到余额中。",
-        "belowMinimumNote": "这笔入账低于 {min} 的最低限额，因此无法添加或退回。",
+        "belowMinimumNote": "转入此账户的银行存款累计达到 {min} 后到账。",
+        "addedToNextDepositNote": "已随之后的一笔银行存款计入你的余额。",
         "perkBanner": {
             "title": "你获得了奖励！",
             "capped": "${amount} 奖励。活动上限已达！",
@@ -3175,7 +3377,6 @@
         "errorTitle": "无法加载交易记录",
         "errorDescription": "请检查网络连接后重试。",
         "empty": "暂无交易",
-        "loadingMore": "正在加载更多...",
         "today": "今天",
         "yesterday": "昨天"
     },
@@ -4304,6 +4505,7 @@
                 "settingUpAccount": "我们正在为你设置{currency}账户",
                 "settingUpWait": "请保持此页面开启。",
                 "settingUpTitle": "正在设置{currency}账户",
+                "settingUpNotice": "准备好后，我们会通知你。",
                 "title": {
                     "bank": "设置银行账户",
                     "card": "设置你的 Peanut Card",
@@ -4433,7 +4635,7 @@
             "manteca_action_incomplete": "你的银行设置尚未完成。请完成简短的验证，以便通过银行转账充值和提现比索。",
             "manteca_action_expired": "你的银行账户设置已超时。请完成简短的验证，以解锁本地充值和提现。",
             "manteca_action_correction_required": "请更正你的银行账户验证信息。",
-            "tax_id_unresolved": "我们未能读取本地充值和提现所需的税号。你可以重新进行身份验证并提交税号。扫码付款不受影响。",
+            "tax_id_unresolved": "我们未能读取本地充值和提现所需的税号。你可以重新进行身份验证并提交税号。验证期间可能会暂停扫码付款。",
             "uk_resident_blocked": "根据英国法规，英国居民无法使用银行转账。你的资金安全无虞，随时可以加密货币形式提现。",
             "residence_bank_restricted": "暂不向你所居住国家的居民提供银行转账服务。你的资金是安全的，随时可以以加密货币形式提现。",
             "identity_region_restricted": "身份验证合作方不接受你所在国家或地区签发的证件。重新上传也无法通过验证。",
@@ -4506,9 +4708,13 @@
         },
         "qrScanner": {
             "scanToPay": "扫码支付",
+            "switchCamera": "切换摄像头",
             "paste": "粘贴",
             "pastePixCode": "粘贴 Pix 码",
             "pasteAddress": "粘贴地址",
+            "photos": "相册",
+            "noQrInImage": "这张照片中没有二维码。请换一张试试。",
+            "photosAccessDenied": "Peanut 无法打开你的照片。请在“设置”中允许访问照片。",
             "supportedQrCodes": "支持的二维码",
             "clipboardEmpty": "剪贴板为空",
             "clipboardUnavailable": "无法访问剪贴板",
@@ -4555,7 +4761,7 @@
             "externalUrlIntro": "Peanut 不支持此二维码，但你可以用浏览器打开它。",
             "externalUrlTrust": "请确保你信任此网站！",
             "openLink": "打开链接",
-            "unrecognized": "抱歉，无法识别此二维码。",
+            "unrecognized": "请重试，或换一个二维码。",
             "pixRecurringIntro": "此二维码用于定期付款（PIX Automático）。",
             "pixRecurringBody": "Peanut 不支持 PIX 定期付款。请向对方索取普通 PIX 二维码。",
             "argentinaAliasIntro": "这看起来像是一个阿根廷付款别名。",
@@ -4733,6 +4939,8 @@
         "backendErrorScreen": {
             "title": "出了点问题",
             "description": "我们连接服务器时遇到问题。",
+            "slowTitle": "耗时比平时长",
+            "slowDescription": "请检查你的网络连接后重试。",
             "tryAgain": "重试",
             "loggingOut": "正在退出登录…",
             "logOut": "退出登录"
@@ -4821,9 +5029,6 @@
             "inviteNetwork": "邀请网络",
             "nodes": "{count, plural, one {# 个节点} other {# 个节点}}",
             "edges": "{count, plural, one {# 条边} other {# 条边}}"
-        },
-        "contactsList": {
-            "title": "联系人"
         },
         "countryList": {
             "searchPlaceholder": "搜索国家",
@@ -4969,6 +5174,9 @@
         "mantecaAccountRejectedForCountry": "你无法在{country}充值或提现。QR 支付仍然可用。",
         "mantecaFundOriginRequired": "此金额需要提供资金来源证明。请尝试更小的金额，或联系客服以提高限额。",
         "bankAccountNotUsable": "此银行账户已无法使用。请重新添加。",
+        "bankPayoutAmountRefused": "银行无法接收此金额。没有资金变动。请换一个金额。",
+        "bankPayoutAccountRefused": "这些银行信息被拒绝。没有资金变动。请检查后重新添加账户，或联系客服。",
+        "bankPayoutRefused": "此银行转账被拒绝，资金未发生变动。请检查信息或联系客服。",
         "belowMinBridgeAmount": "此金额低于该网络的最低限额。请尝试更大的金额或选择其他网络。",
         "cardRateLimited": "银行卡请求过于频繁。请稍等片刻后重试。",
         "linkTransactionHashFetch": "我们无法加载此链接的交易。请刷新后重试。",
@@ -5202,8 +5410,34 @@
         },
         "opened": {
             "heading": "{currency} 账户已就绪",
-            "body": "你的银行账户信息已准备好，可用于下一笔付款。",
-            "cta": "查看银行账户信息"
+            "body": "查看转账说明以及可向此账户付款的对象。",
+            "trial": "尝试转账 {amount}",
+            "iban": "复制 IBAN。",
+            "ibanCopied": "IBAN 已复制",
+            "sepa": "从你本人的银行账户，通过 SEPA 向此 IBAN 发送 {amount}。",
+            "numbers": "找到路由号码和账号。",
+            "ach": "从你本人的银行账户，使用这两个号码通过 ACH 发送 {amount}。",
+            "wireTitle": "发送电汇",
+            "wireDetails": "核对收款人和电汇说明。",
+            "wire": "在银行应用中输入收款信息，发送前确认是否有手续费。",
+            "instantTitle": "通过 FedNow 或 RTP 发送",
+            "instant": "在银行应用中输入两个号码。如有即时转账，请选择。",
+            "gbpTitle": "发送英镑",
+            "gbpDetails": "核对收款人姓名、银行分行代码（Sort code）和账号。",
+            "gbp": "使用这些信息从你的银行进行 Faster Payments 转账。",
+            "mxnTitle": "通过 SPEI 发送比索",
+            "mxnDetails": "核对 CLABE 和转账限额。",
+            "mxn": "在银行应用中粘贴 CLABE，并通过 SPEI 发送比索。",
+            "copTitle": "使用 Bre-B 发送比索",
+            "copDetails": "找到 Bre-B 密钥并核对限额。",
+            "cop": "在银行应用中选择 Bre-B，并向该密钥发送比索。",
+            "copReferenceDetails": "找到 Bre-B 密钥和参考号。",
+            "copReference": "在银行应用中使用密钥，每次付款都需填写参考号。",
+            "copyIban": "复制 IBAN",
+            "cta": "查看银行账户信息",
+            "reopened": "{currency} 账户已重新开通",
+            "sameDetails": "你的银行账户信息没有变化。",
+            "newDetails": "你有新的银行账户信息，请发给向你付款的人。"
         },
         "title": "银行账户信息",
         "list": {
@@ -5238,7 +5472,9 @@
             "errorBody": "你的账户没有问题。检查一下连接，然后再试一次。",
             "errorRetry": "重试",
             "badgeUnderReview": "审核中",
-            "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}"
+            "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}",
+            "closesOn": "{day}关闭",
+            "switchRow": "将替换 {from} 账户"
         },
         "claim": {
             "heading": "以{currency}收款",
@@ -5247,15 +5483,32 @@
             "subheadingOwnAccounts": "用于接收来自你本人名下账户付款的银行账户信息。",
             "statePending": "开户时会确认各州的规定。",
             "benefitStable": "分享一次，每次收款都能用",
-            "benefitBalance": "以美元到账 Peanut 余额",
+            "benefitBalance": "以美元存入 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
             "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
             "errorTitle": "无法开通账户",
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
-            "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
-            "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。"
+            "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
+            "closedUnused": "因为你一直没有使用，之前的 {currency} 账户已关闭。新账户会有新的银行账户信息。",
+            "swapTitle": "切换到 {currency}",
+            "swapBody": "免费，仅限一次。",
+            "swapCloses": "汇入该账户的款项会退回给付款人。",
+            "closesIfUnused": "如不使用，账户将会关闭",
+            "swapClosed": "你的 {from} 账户已关闭。",
+            "swapNoticeTitle": "你的 {from} 账户将关闭",
+            "swapConfirmTitle": "切换到 {currency}？",
+            "swapConfirmBody": "你的 {from} 账户将关闭。仅可切换一次。",
+            "swapKeep": "保留 {from} 账户",
+            "swapTopUp": "一次性 {currency} 转账",
+            "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
+            "closesIfUnusedBody": "我们会提前 30 天发邮件通知你。",
+            "reopenTitle": "重新开通 {currency} 账户",
+            "closedUnusedReopen": "因为你一直没有使用，该账户已于{day}关闭。",
+            "notReopenedYet": "账户尚未重新开通",
+            "notOpenedYet": "账户尚未开通",
+            "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5277,7 +5530,11 @@
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",
             "qrPayCta": "扫二维码付款",
-            "residenceChangeCta": "更改居住地"
+            "residenceChangeCta": "更改居住地",
+            "closingKeep": "免费再保留 30 天",
+            "closingKeepError": "无法保留该账户，请重试。",
+            "closingKept": "已保留至{day}",
+            "arrives": "到账时间"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5322,23 +5579,27 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "SEPA 转账通常在同一工作日到账，最迟两个工作日。",
-                "arrivalShort": "通常同一工作日到账（SEPA）",
-                "railName": "SEPA"
+                "arrivalShort": "通常同一工作日到账",
+                "railName": "SEPA",
+                "arrivalRow": "通常当天"
             },
             "FASTER_PAYMENTS_GB": {
                 "arrivalDetail": "Faster Payments 通常几分钟内到账。",
                 "arrivalShort": "通常几分钟内到账（Faster Payments）",
-                "railName": "Faster Payments"
+                "railName": "Faster Payments",
+                "arrivalRow": "几分钟内"
             },
             "ACH_US": {
                 "arrivalDetail": "ACH 需要一到三个工作日到账。电汇当天到账。",
                 "arrivalShort": "ACH 一到三个工作日，电汇当天到账",
-                "railName": "ACH、FedNow、RTP 或电汇"
+                "railName": "ACH、FedNow、RTP 或电汇",
+                "arrivalRow": "1 至 3 个工作日"
             },
             "SPEI_MX": {
                 "arrivalDetail": "SPEI 转账通常几分钟内到账。",
                 "arrivalShort": "通常几分钟内到账（SPEI）",
-                "railName": "SPEI"
+                "railName": "SPEI",
+                "arrivalRow": "几分钟内"
             },
             "PIX_BR": {
                 "arrivalDetail": "Pix 转账通常几分钟内到账。",
@@ -5346,7 +5607,8 @@
                 "railName": "Pix",
                 "residenceTitle": "居住地要求",
                 "residenceRequired": "只有巴西合法居民才能通过这种方式充值。与国籍无关，取决于你的居住地。",
-                "qrPay": "你仍然可以用余额支付巴西的任何 Pix 收款标识或 Pix 二维码。"
+                "qrPay": "你仍然可以用余额支付巴西的任何 Pix 收款标识或 Pix 二维码。",
+                "arrivalRow": "几分钟内"
             },
             "BANK_TRANSFER_AR": {
                 "arrivalDetail": "阿根廷转账通常几分钟内到账。",
@@ -5354,12 +5616,14 @@
                 "railName": "银行或 Mercado Pago",
                 "residenceTitle": "居住地要求",
                 "residenceRequired": "只有阿根廷合法居民才能通过这种方式充值。与国籍无关，取决于你的居住地。",
-                "qrPay": "你仍然可以用余额支付阿根廷的 Mercado Pago 二维码。"
+                "qrPay": "你仍然可以用余额支付阿根廷的 Mercado Pago 二维码。",
+                "arrivalRow": "几分钟内"
             },
             "BANK_TRANSFER_CO": {
                 "railName": "Bre-B",
                 "arrivalDetail": "Bre-B 转账通常几分钟内到账。",
-                "arrivalShort": "通常几分钟内到账（Bre-B）"
+                "arrivalShort": "通常几分钟内到账（Bre-B）",
+                "arrivalRow": "几分钟内"
             }
         },
         "gate": {
@@ -5416,108 +5680,141 @@
             }
         },
         "rules": {
+            "youAndBusinesses": {
+                "label": "谁可以付款给你",
+                "value": "你本人和企业",
+                "why": "其他人的转账可能会被退回。发送超过 100,000 美元前，请联系客服。"
+            },
             "providerHeld": {
-                "line": "该账户为你代持，并非以你本人名义开立。",
+                "label": "账户在你本人名下",
+                "value": "否",
                 "why": "存入的钱仍会进入你的 Peanut 余额。账户户名并非你本人，因此若工资单需要核对户名，请填写上方显示的账户持有人。"
             },
             "anyoneAny": {
-                "line": "任何人：任意金额",
+                "label": "谁可以付款给你",
+                "value": "任何人",
                 "why": "此币种接受任何人的付款，金额不限。发送超过 100,000 美元前，请联系客服。"
             },
             "ownOrBusinessAny": {
-                "line": "本人账户或企业：任意金额",
+                "label": "你本人和企业",
+                "value": "任意金额",
                 "why": "来自你本人银行账户的转账和企业付款均无金额限制，工资和发票款项可原样入账。发送超过 100,000 美元前，请联系客服。"
             },
             "ownAccount": {
-                "line": "本人账户：支持",
+                "label": "本人账户",
+                "value": "是",
                 "why": "支持来自你本人银行账户的转账。发送超过 100,000 美元前，请联系客服。"
             },
             "ownAccountMax": {
-                "line": "本人账户：最高 {max}",
+                "label": "本人账户",
+                "value": "最高 {max}",
                 "why": "你转给自己的钱属于充值，而非他人付款。此币种接受你本人账户的转账，最高 {max}。若你本人更大金额的转账被退回，请联系客服。"
             },
             "ownAccountNo": {
-                "line": "本人账户：暂不支持",
+                "label": "本人账户",
+                "value": "暂不支持",
                 "why": "此币种暂不接受来自你本人银行账户的转账。如有变化，我们会在此处说明。"
             },
             "businessAny": {
-                "line": "企业：任意金额",
+                "label": "企业",
+                "value": "任意金额",
                 "why": "企业付款无金额限制。工资和发票款项可原样入账。"
             },
             "businessNotYet": {
-                "line": "企业：暂不支持",
+                "label": "企业",
+                "value": "暂不支持",
                 "why": "此币种暂不支持企业付款。如有变化，我们会在此处说明。"
             },
             "businessUnconfirmed": {
-                "line": "企业：未确认",
+                "label": "企业",
+                "value": "未确认",
                 "why": "此币种的企业付款尚未确认。账户信息可用；若付款被退回，请告诉我们，我们会处理。"
             },
             "individualAny": {
-                "line": "他人：任意金额",
+                "label": "其他人",
+                "value": "任意金额",
                 "why": "此币种接受他人付款，你可以将这些账户信息提供给任何付款给你的人。"
             },
             "individualCap": {
-                "line": "他人：每笔低于 {cap}",
+                "label": "其他人",
+                "value": "每笔低于 {cap}",
                 "why": "他人单笔付款上限为 {cap}。企业可支付任意金额。如需单笔接收超过 {cap} 的他人付款，请联系客服。"
             },
             "individualCapFamily": {
-                "line": "同姓家人：任意金额",
+                "label": "同姓家人",
+                "value": "任意金额",
                 "why": "与你同姓的家人可在此币种下支付任意金额；其他人受单笔付款上限约束。"
             },
             "individualVolume": {
-                "line": "他人：总计最高 {limit}",
+                "label": "其他人",
+                "value": "总计最高 {limit}",
                 "why": "其他人可向此账户支付的总金额上限为 {limit}。该总金额对应的周期未公布，因此大额付款前请联系客服。企业可以支付任意金额。"
             },
             "individualNotYet": {
-                "line": "他人：暂不支持",
+                "label": "其他人",
+                "value": "暂不支持",
                 "why": "此账户目前尚不支持接收其他人的付款。"
             },
             "individualUnconfirmed": {
-                "line": "其他人：未确认",
+                "label": "其他人",
+                "value": "未确认",
                 "why": "此币种下其他人付款尚未确认。账户信息可用；如果付款被退回，请告诉我们，我们会处理。"
             },
             "minimum": {
-                "line": "最低金额：{min}",
+                "label": "最低金额",
+                "value": "{min}",
                 "why": "存款金额必须至少为 {min}，包括测试付款。"
             },
             "stateRestricted": {
-                "line": "只能从你本人名下的银行账户充值",
+                "label": "谁可以付款给你",
+                "value": "仅限你本人",
                 "why": "你地址所在州不允许除你本人以外的任何人向此类账户付款。你本人的转账不受影响，账户信息仍然有效。"
             },
             "ownName": {
-                "line": "从你本人名下的银行账户充值",
+                "label": "谁可以付款给你",
+                "value": "仅限你本人",
                 "why": "仅接受来自你本人名下账户的转账。其他人的付款将退回给付款人。"
             },
             "businessAllowed": {
-                "line": "企业：可以",
+                "label": "企业",
+                "value": "是",
                 "why": "注册企业可以向你付款。此处显示的限额仍然适用。"
             },
             "maximum": {
-                "line": "单笔最高付款：{max}",
+                "label": "单笔最高付款",
+                "value": "{max}",
                 "why": "这是单笔银行转账可接受的最高金额。"
             },
             "monthlyLimit": {
-                "line": "每月限额：等值 {limit}",
+                "label": "每月额度",
+                "value": "等值 {limit}",
                 "why": "此限额适用于向你账户的所有付款。如需更高限额，请联系客服。"
             },
             "depositFee": {
-                "line": "Peanut 手续费：每笔入账的 {percent}",
+                "label": "Peanut 手续费",
+                "value": "每笔入账的 {percent}",
                 "why": "Peanut 会从每笔入账的欧元付款中收取 {percent}。其余部分按汇率兑换为美元并计入你的余额。"
             }
         },
         "errors": {
-            "generic": "无法开通账户。请稍后再试。",
+            "generic": "请稍后再试。",
             "notAvailable": "你的账户目前尚不支持银行账户信息。",
             "residenceRestricted": "你所在地区不支持银行账户信息。如果你已搬家，请联系客服。",
             "accountLimit": "账户数量已达上限，暂时无法增开银行账户。",
-            "refused": "目前无法开通此账户。请几分钟后再试。如果仍然失败，请联系客服。",
-            "providerRefused": "无法开通此账户，重试也无法改变结果。请联系客服，我们会为你查看。",
+            "refused": "请几分钟后再试。",
+            "providerRefused": "我们的团队可以帮你查看。",
             "tooManyAttempts": "尝试次数过多。请等一分钟后再试。"
         },
         "fees": {
-            "noFee": "Peanut 不收取手续费。",
-            "converted": "入账时将按汇率兑换为美元，并收取兑换手续费。",
-            "seeRates": "查看汇率"
+            "converted": "兑换为美元",
+            "seeRates": "查看汇率",
+            "free": "免费"
+        },
+        "payers": {
+            "onlyYou": "仅限你本人付款",
+            "onlyYouAndBusinesses": "仅限你本人和企业付款",
+            "onlyYouAndBusinessesFrom": "仅限你本人和企业付款，最低 {min}",
+            "from": "最低金额：{min}"
         }
     },
     "provider": {
@@ -5649,7 +5946,7 @@
     },
     "referralRewards": {
         "title": "奖励",
-        "toSpend": "用于刷卡或扫码支付",
+        "toSpend": "可用奖励",
         "expires": "{part, select, all {将于{day}到期} other {{amount}将于{day}到期}}",
         "earnedSoFar": "截至目前已赚取",
         "earnedLastSeason": "上个赛季已赚取",
@@ -5696,15 +5993,14 @@
         "offerNoneHeading": "邀请你的朋友",
         "rewardAmount": "{amount} 奖励",
         "howTitle": "奖励如何运作",
-        "howStep1Title": "朋友消费。",
-        "howStep1Body": "他们用卡或 QR 付款。",
-        "howStep2Title": "处理中。",
-        "howStep2Body": "Peanut 会逐笔审核奖励，大约需要 {days, plural, one {# 天} other {# 天}}。",
-        "howStep3Title": "可用。",
-        "howStep3Body": "请在 {months, plural, one {# 个月} other {# 个月}}内用卡或扫码消费，使用这笔奖励。",
-        "howStep4Title": "已使用或已过期。",
-        "howStep4Body": "未使用的奖励会过期。历史记录会显示每一笔。",
-        "howReviewBody": "部分奖励需要进一步审核。没有固定时间，无需操作。",
+        "howStep1Title": "哪些计入？",
+        "howStep1Body": "刷卡消费和商户扫码支付，扣除退款。转账和提现不计入。",
+        "howStep2Title": "何时可用",
+        "howStep2Body": "通常需要 {days, plural, one {# 天} other {# 天}}。显示“{status}”表示需要更长时间。",
+        "howStep3Title": "有效期",
+        "howStep3Body": "邀请奖励可用后，你有 {months, plural, one {# 个月} other {# 个月}}的使用时间。",
+        "howStep4Title": "自动返还",
+        "howStep4Body": "每笔符合条件的付款后，Peanut 会将付款金额返还至钱包，最多不超过你的可用奖励。",
         "notApprovedTitle": "{amount} 未通过",
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
@@ -5713,20 +6009,20 @@
             "underReviewBody": "Peanut 正在审核。暂时无需操作。",
             "loadFailed": "此页面未能加载。",
             "paidBackFromRewards": "从 Peanut 支出",
-            "seasonFriendGets": "分享你的链接，让好友加入 Peanut。",
-            "emptyOffer": "分享你的链接，让好友加入 Peanut。",
-            "emptyInvitedOffer": "{inviter} 邀请了你。分享你的链接，让朋友也能加入 Peanut。",
             "paidBackAmount": "{amount}",
             "earnedFromFriends": "你的人脉",
-            "seasonEarlierFriends": "此前加入的好友也会包含在内。",
-            "historyInviteReward": "邀请"
+            "historyInviteReward": "邀请",
+            "howStep3Body": "余额可用后，请在 {months, plural, one {# 个月} other {# 个月}}内使用。",
+            "friendFirstTargetBody": "查看 {handle} 的进度。",
+            "seasonFirstStep": "你和好友可以一起使用 Peanut。",
+            "circleProgressHelp": "粉色圆环表示达到下一个消费目标的进度。"
         },
         "circleTitle": "朋友圈",
         "circleShowing": "显示 {shown} / {total} 位好友",
         "circleNotActive": "未激活",
         "circleInvitedByFriend": "由好友邀请",
         "circleProgress": "下一奖励进度",
-        "allFriends": "全部好友",
+        "allFriends": "全部好友（{count}）",
         "yourCircle": "你的圈子",
         "earnedFromFriends": "来自好友的奖励",
         "circleExpand": "打开你的圈子",
@@ -5734,36 +6030,27 @@
         "circleFriends": "{count, plural, one {# 位好友} other {# 位好友}}",
         "circleActive": "{count} 人活跃",
         "seasonTitle": "{name} 季",
-        "seasonRowBody": "邀请截止至 {day}",
-        "seasonSheetBody": "邀请好友，截止至 {day}。",
-        "seasonStepsTitle": "好友消费时",
+        "seasonRowBody": "好友注册截止至 {day}",
+        "seasonSheetBody": "好友注册截止至 {day}。",
+        "seasonStepsTitle": "好友累计消费",
+        "spendRule": "用卡或扫码付款 · 截止至 {day}",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "好友用卡或扫码累计消费满 {spend}，可获 {reward} 奖励。",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",
-        "seasonRewardLife": "奖励在 {days, plural, one {# 天} other {# 天}}后解锁，并在 {months, plural, one {# 个月} other {# 个月}}后过期。",
         "nextSeasonTitle": "下一季",
         "nextSeasonBody": "即将推出",
         "friendNotEligibleThisSeason": "本季不符合条件",
         "friendAllStepsDone": "所有步骤已完成",
         "friendNextProgress": "距下一步的进度为 {percent}%",
-        "emptyTitle": "和朋友一起更好",
-        "emptyOffer": "{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
-        "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
-        "chainYou": "你",
-        "chainYourFriend": "你的朋友",
         "unlocksTomorrowPeriod": "明天可用。",
         "unlocksOnDayPeriod": "将于 {day} 可用。",
         "unlocksSoonPeriod": "即将可用。",
-        "seasonEarlierFriends": "你在本季前邀请的好友同样可计入奖励。",
         "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
         "stepMilestoneForSpent": "消费满 {spend} 得 {reward}",
         "friendLaterStepHelper": "用卡或扫码付款均计入。",
         "earnedThisSeasonLabel": "本季已获得",
-        "shareFriendOfferCta": "分享 {reward} 优惠",
-        "shareFriendOfferText": "嗨！别忘了截至 {day} 用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
-        "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
-        "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费",
+        "shareFriendOfferCta": "提醒 {handle}",
+        "shareFriendOfferText": "嗨！如果符合条件，在 {day} 前用 Peanut Card 或扫码消费满 {spend}，即可获得 {reward}。",
         "historyWaiting": "等待中",
         "historyInviteReward": "邀请奖励",
         "historyReward": "奖励",
@@ -5776,8 +6063,22 @@
         "friendAmountOnTheWay": "{amount} 即将到账",
         "friendTargetReached": "已达成 {spend} 目标",
         "friendAmountEarned": "已赚取 {amount}",
-        "friendFirstTargetTitle": "赚取 {reward}",
-        "friendFirstTargetBody": "{handle} 用卡或扫码累计消费满 {spend} 可拿回 {friendReward}。"
+        "friendFirstTargetBody": "{handle} 消费满 <b>{spend}</b> 时，对方获得 <b>{friendReward}</b>，你获得 <b>{reward}</b>。",
+        "seasonFirstStep": "好友获得 <b>{friendReward}</b>，你获得 <b>{reward}</b>。",
+        "seasonMore": "你再获得 <b>{reward}</b>。",
+        "seasonBase": "你获得 <b>{reward}</b>。",
+        "peopleInvitedCount": "已邀请（{count}）",
+        "offerSpendTitle": "好友消费满 {spend} 时",
+        "youGet": "你收到",
+        "friendGets": "好友获得",
+        "shareInvite": "分享邀请",
+        "inviteHowTitle": "邀请规则",
+        "seeTargets": "查看所有目标",
+        "remainingToSpend": "还差 {amount}",
+        "seasonEligibility": "仅限符合条件的国家或地区。",
+        "noInvitesTitle": "还没有邀请好友",
+        "noInvitesBody": "好友注册后就会出现在这里。",
+        "circleProgressHelp": "粉色圆环表示好友距离下一个消费目标还有多远。点按好友即可查看目标和你可以获得的奖励。"
     },
     "verification": {
         "screen": {
@@ -5812,7 +6113,7 @@
             "otherWays": "其他充值方式",
             "limits": "限额",
             "notNow": "稍后再说",
-            "limitBody": "默认最多可开通两个银行账户。目前暂停增开账户。",
+            "limitBody": "{limit, plural, other {你最多可开通 # 个银行账户。}}目前暂停增开账户。",
             "providerAccounts": "账户",
             "providerTransfers": "转账",
             "settingUp": "我们的服务商正在设置。",
@@ -5822,6 +6123,9 @@
             "stepBody": "还需要一步才能开通此账户。",
             "stepCta": "继续",
             "refusedBody": "我们的服务商未批准此账户。",
+            "refusedManyBody": "我们的服务商未批准这些账户。",
+            "refusedSupportBody": "我们无法完成设置。请联系客服。",
+            "closedBody": "{count, plural, =1 {此账户已关闭。} other {这些账户已关闭。}}",
             "qrBody": "在阿根廷支付 Mercado Pago 二维码，或在巴西支付 Pix 二维码。",
             "cardBody": "用卡在商店和线上支付。",
             "cardReviewing": "发卡机构正在审核请求。暂时无需操作。",
@@ -5834,7 +6138,9 @@
             "afterIdCheck": "身份验证通过后即可使用。",
             "afterIdRefused": "文件未被接受，因此无法设置。",
             "sharedStepBody": "一步即可解锁这些账户。",
-            "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。"
+            "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。",
+            "switchCta": "切换",
+            "limitBodySwitch": "{limit, plural, other {你最多可开通 # 个银行账户。}}在你使用账户之前，可以免费切换一次币种。"
         },
         "actionSummary": {
             "answerQuestions": "回答问题",

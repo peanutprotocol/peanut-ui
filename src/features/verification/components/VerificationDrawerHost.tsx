@@ -43,7 +43,7 @@ import { providerIdFor } from '@/utils/provider.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { corridorOf } from '../accountsDrawerModel'
+import { corridorOf, refusalReasonKey } from '../accountsDrawerModel'
 import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
 import { useIdCheckGate } from '../useIdCheckGate'
 import {
@@ -205,7 +205,7 @@ function VerificationDrawers() {
             idCheck={idCheck.gate}
             submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
-            onIdCheck={() => void close().then(idCheck.open)}
+            onIdCheck={() => void close().then(what === 'qr' ? idCheck.openForQr : idCheck.open)}
         />
     )
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
@@ -370,6 +370,7 @@ function VerificationDrawers() {
                         postalStep={isBankPostalCodeStep(entry)}
                         actionSummary={actionSummaryKey(entry, resolvedNextActions)}
                         reasonCode={entry.reason}
+                        refusalKey={refusalReasonKey(entry)}
                         since={entry.since}
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onStep={() => step(subject)}
@@ -427,15 +428,14 @@ function VerificationDrawers() {
                             else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
-                            else if (link === 'paused') {
+                            else {
                                 close()
                                 setClosedRow({
                                     kind: 'paused',
                                     corridor: row.corridor,
                                     pauseReason: pauseReasonOf(deposit.unavailable?.[row.corridor]),
                                 })
-                            } else
-                                support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
+                            }
                         }}
                         nestedDrawer={
                             bankSetup && (
@@ -454,6 +454,7 @@ function VerificationDrawers() {
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        onSupportCase={() => support(model.supportCase?.about ?? 'accounts')}
                         mantecaHelp={(() => {
                             const useInAppFeature = inAppLimitIncrease.featureEnabled
                             const useInAppNudge = useInAppFeature && inAppLimitIncrease.eligible

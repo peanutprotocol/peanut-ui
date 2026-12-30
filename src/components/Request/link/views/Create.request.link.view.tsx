@@ -1,5 +1,5 @@
 'use client'
-import BaseInput from '@/components/0_Bruddle/BaseInput'
+import NoteInput from '@/components/Global/NoteInput'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import NavHeader from '@/components/Global/NavHeader'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
@@ -11,7 +11,7 @@ import { useRef } from 'react'
 import { minorUnitDigits } from '@/features/deposit-accounts/payerAmount'
 import type { AmountInputSides } from '../requestCurrency'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
-import { useRequestBack } from '@/components/Request/useRequestBack'
+import { useRequestBack, useRequestOrigin } from '@/components/Request/useRequestBack'
 import { BankInstructionsToggle } from './BankInstructionsToggle'
 import { CreateRequestLinkCta } from './CreateRequestLinkCta'
 import { formatCurrency } from '@/utils/general.utils'
@@ -24,6 +24,8 @@ export const CreateRequestLinkView = () => {
     const tCommon = useTranslations('common')
     const t = useTranslations('request')
     const onBack = useRequestBack()
+    // "Go to home" only where Done leads home; another origin keeps the plain Done
+    const doneGoesHome = useRequestOrigin().split(/[?#]/)[0] === '/home'
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const {
         requestAmount,
@@ -79,6 +81,7 @@ export const CreateRequestLinkView = () => {
                 currency={currency}
                 bankPayable={bankInstructionsShared}
                 onDone={onBack}
+                doneGoesHome={doneGoesHome}
             />
         )
     }
@@ -160,11 +163,10 @@ export const CreateRequestLinkView = () => {
                     isLoading={isCreatingLink || isUpdatingRequest}
                 />
 
-                <BaseInput
+                <NoteInput
                     placeholder={tCommon('comment')}
                     value={attachmentOptions.message}
-                    maxLength={140}
-                    onChange={(e) => handleAttachmentOptionsChange({ ...attachmentOptions, message: e.target.value })}
+                    onChange={(message) => handleAttachmentOptionsChange({ ...attachmentOptions, message })}
                 />
 
                 {/* The opt-in belongs before Create: it is what the request is

@@ -1,6 +1,7 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { Button } from '@/components/0_Bruddle/Button'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
@@ -9,6 +10,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
+import ActionModal from '@/components/Global/ActionModal'
 import DocsLink from '@/components/Global/DocsLink'
 import NavHeader from '@/components/Global/NavHeader'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
@@ -16,10 +18,10 @@ import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { corridorNeedsReference } from '../instructionRows'
-import type { ClaimableCorridor, DepositRail } from '../types'
+import { payersSubheadingKey } from '../payersSubheading'
+import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
-import { DepositFeeLine } from './DepositFeeLine'
-import { DepositRuleList } from './DepositRuleList'
+import { DepositLimitsAccordionItem } from './DepositLimitsAccordionItem'
 
 /** Section 8A of the terms; DocsLink retargets it at the reader's locale. */
 const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
@@ -33,8 +35,8 @@ const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
  * the CTA rather than stacked into the page.
  *
  * Who may pay in is stated here, behind one closed toggle in the details
- * screen's card style, in the lines the details screen uses and through the
- * same resolver and `DepositRuleList`: the backend runs it before an account
+ * screen's card style, in the rows the details screen uses and through the
+ * same resolver and `DepositLimitsAccordionItem`: the backend runs it before an account
  * exists and returns the terms as `claimable`. A user who reads
  * "anyone can pay you" only AFTER opening the account was deciding blind, and
  * on the corridors where a stranger's payment is sent back that is the one
@@ -51,8 +53,11 @@ export function ClaimAccountContent({
     isClaiming,
     error,
     onContactSupport,
+    isWaiting = false,
+    isRefused = false,
     isUnavailable = false,
     isPaused = false,
+    onTopUp,
     onClaim,
     onBack,
 }: {
@@ -65,11 +70,18 @@ export function ClaimAccountContent({
     error?: string
     /** set where a retry alone may never clear the error, so the error also offers a person */
     onContactSupport?: () => void
+    /** the provider has not answered yet, so nothing failed */
+    isWaiting?: boolean
+    /** the provider refuses every retry: support is the only way on */
+    isRefused?: boolean
     /** the backend refused to open an account for this user at all */
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
     isPaused?: boolean
-    onClaim: () => void
+    /** a swap only: one transfer in this currency, which needs no swap */
+    onTopUp?: () => void
+    /** with the account the user confirmed to close, when this is a swap */
+    onClaim: (confirmedSwap?: SwapFrom) => void
     onBack: () => void
 }) {
     const { t, arrivalShort, ruleLines } = useDepositAccountCopy()
@@ -78,12 +90,18 @@ export function ClaimAccountContent({
     // catalog does not carry two English strings with two translations.
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
+    const format = useFormatter()
+    // the user's one account, never used, which this one replaces
+    const swapFrom = terms?.swapFrom
+    // we closed their last account here, and the API asks our provider for that one before it opens a new one
+    const reopens = !swapFrom && !!terms?.reopens
+    const [confirmsSwap, setConfirmsSwap] = useState(false)
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
     const providerId = rail.provider === 'bridge' ? bridgeProviderId : null
 
     // The floor is one of these lines, and the screen states each rule once.
-    const rules = terms ? ruleLines(terms.matching, terms.rules, userName) : undefined
+    const rules = terms ? ruleLines(terms.matching, terms.rules, userName) : []
     // The terms were resolved without one input, and only the dollar rail
     // reads it: the state on the user's residence can forbid a third-party
     // payment outright. The lines below are the rail's published terms without
@@ -91,22 +109,42 @@ export function ClaimAccountContent({
     // implying there is none.
     const statePending = terms?.preview === true && rail.currency === 'USD'
 
+    const goodToKnow = [
+        // A euro account is a shared SEPA one, so the IBAN can
+        // be issued in another EU country — said plainly here so
+        // a user who reached it by picking, say, France is not
+        // surprised by a non-French IBAN.
+        ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
+        // Colombian details can carry a reference, and then
+        // every transfer needs it. Nobody knows before the
+        // account is open, so that sentence is conditional.
+        corridorNeedsReference(rail.corridor) ? t('claim.conditionReference') : t('claim.conditionNoReference'),
+    ]
+
     return (
         <PageStack>
             <NavHeader title={t('title')} onPrev={onBack} />
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"
-                    title={t('claim.heading', { currency: rail.currency })}
-                    description={t(
-                        // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
-                        // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
-                        terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
-                            ? terms.rules.thirdPartyBusiness === 'unavailable'
-                                ? 'claim.subheadingOwnAccounts'
-                                : 'claim.subheadingBusinessPayers'
-                            : 'claim.subheading'
-                    )}
+                    title={t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.heading', {
+                        currency: rail.currency,
+                    })}
+                    description={
+                        // we closed the last account here because it was not used: say so before offering a new one
+                        swapFrom
+                            ? t('claim.swapBody', { from: swapFrom.currency })
+                            : terms?.closedUnusedAt
+                              ? t(reopens ? 'claim.closedUnusedReopen' : 'claim.closedUnused', {
+                                    currency: rail.currency,
+                                    day: format.dateTime(new Date(terms.closedUnusedAt), {
+                                        month: 'long',
+                                        day: 'numeric',
+                                        timeZone: 'UTC',
+                                    }),
+                                })
+                              : t(payersSubheadingKey(terms?.rules))
+                    }
                 />
 
                 <ListGroup>
@@ -135,21 +173,37 @@ export function ClaimAccountContent({
                         leading={<IconBubble icon="link" size="s" color="blue" className="self-start" />}
                         title={t('claim.benefitStable')}
                     />
+                    {/* a condition, not a benefit: gray, and with the time it takes */}
+                    {terms?.closesIfUnused && (
+                        <ListItem
+                            leading={<IconBubble icon="info" size="s" color="gray" className="self-start" />}
+                            title={t('claim.closesIfUnused')}
+                            body={t('claim.closesIfUnusedBody')}
+                            bodyWrap
+                        />
+                    )}
                 </ListGroup>
 
-                {rules && (
-                    <Accordion type="single" collapsible>
-                        <Accordion.Item value="who-can-pay">
-                            <Accordion.Trigger>{t('claim.whoCanPay')}</Accordion.Trigger>
+                <Accordion type="single" collapsible>
+                    <DepositLimitsAccordionItem rail={rail} rules={rules}>
+                        {statePending && (
+                            <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
+                        )}
+                    </DepositLimitsAccordionItem>
+                    {/* a swap keeps the one Callout for what it closes */}
+                    {swapFrom && (
+                        <Accordion.Item value="good-to-know">
+                            <Accordion.Trigger title={tGlobal('balanceWarningModal.goodToKnow')} />
                             <Accordion.Content className="flex flex-col gap-3">
-                                <DepositRuleList lines={rules} />
-                                {statePending && (
-                                    <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
-                                )}
+                                {goodToKnow.map((fact, index) => (
+                                    <p key={index} className="text-body-xs text-foreground-secondary">
+                                        {fact}
+                                    </p>
+                                ))}
                             </Accordion.Content>
                         </Accordion.Item>
-                    </Accordion>
-                )}
+                    )}
+                </Accordion>
             </div>
             {/*
              * The CTA ends the page (only the terms line follows it), and that
@@ -191,52 +245,60 @@ export function ClaimAccountContent({
                     </Callout>
                 ) : error ? (
                     <Callout
-                        priority="error"
-                        title={t('claim.errorTitle')}
+                        priority={isWaiting ? 'attention' : 'error'}
+                        title={t(
+                            !isWaiting ? 'claim.errorTitle' : reopens ? 'claim.notReopenedYet' : 'claim.notOpenedYet'
+                        )}
                         ctas={
-                            onContactSupport ? [{ label: t('gate.supportCta'), onClick: onContactSupport }] : undefined
+                            onContactSupport && !isRefused
+                                ? [{ label: t('gate.supportCta'), onClick: onContactSupport }]
+                                : undefined
                         }
                     >
                         {error}
                     </Callout>
+                ) : swapFrom ? (
+                    <Callout priority="attention" title={t('claim.swapNoticeTitle', { from: swapFrom.currency })}>
+                        {t('claim.swapCloses', { from: swapFrom.currency })}
+                    </Callout>
                 ) : (
-                    <Callout
-                        priority="helper"
-                        title={tGlobal('balanceWarningModal.goodToKnow')}
-                        items={[
-                            // what it costs, before the account is opened
-                            <DepositFeeLine key="fee" rail={rail} />,
-                            // A euro account is a shared SEPA one, so the IBAN can
-                            // be issued in another EU country — said plainly here so
-                            // a user who reached it by picking, say, France is not
-                            // surprised by a non-French IBAN.
-                            ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
-                            // Colombian details can carry a reference, and then
-                            // every transfer needs it. Nobody knows before the
-                            // account is open, so that sentence is conditional.
-                            corridorNeedsReference(rail.corridor)
-                                ? t('claim.conditionReference')
-                                : t('claim.conditionNoReference'),
-                        ]}
-                    />
+                    <Callout priority="helper" title={tGlobal('balanceWarningModal.goodToKnow')} items={goodToKnow} />
                 )}
-                {!isUnavailable && !isPaused && (
+                {isRefused && (
+                    <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                        {t('gate.supportCta')}
+                    </Button>
+                )}
+                {!isUnavailable && !isPaused && !isRefused && (
                     <>
                         <Button
                             variant="primary"
                             className="w-full"
                             loading={isClaiming}
                             disabled={isClaiming}
-                            onClick={onClaim}
+                            data-testid="claim-account"
+                            onClick={() => (swapFrom ? setConfirmsSwap(true) : onClaim())}
                         >
-                            {t('claim.cta', { currency: rail.currency })}
+                            {t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.cta', {
+                                currency: rail.currency,
+                            })}
                         </Button>
+                        {swapFrom && onTopUp && (
+                            <div className="flex flex-col gap-2">
+                                <Button variant="secondary" className="w-full" disabled={isClaiming} onClick={onTopUp}>
+                                    {t('claim.swapTopUp', { currency: rail.currency })}
+                                </Button>
+                                <p className="text-center text-body-xs text-foreground-secondary">
+                                    {t('claim.swapTopUpBody', { currency: rail.currency, from: swapFrom.currency })}
+                                </p>
+                            </div>
+                        )}
                         {/* The terms the tap agrees to: the provider's own, named by
                             their title. It sits under the button, so the shell
                             reservation still clears the button. */}
                         {providerId && PROVIDERS[providerId].termsUrl && PROVIDERS[providerId].termsName ? (
                             <p className="text-center text-body-xs text-foreground-secondary">
-                                {t.rich('claim.providerTerms', {
+                                {t.rich(reopens ? 'claim.providerTermsReopen' : 'claim.providerTerms', {
                                     termsName: tProvider(`termsName.${PROVIDERS[providerId].termsName}`),
                                     terms: (chunks) => (
                                         <a
@@ -268,6 +330,31 @@ export function ClaimAccountContent({
                     </>
                 )}
             </PageStack.Footer>
+            {swapFrom && (
+                <ActionModal
+                    tone="error"
+                    icon="alert"
+                    visible={confirmsSwap}
+                    onClose={() => setConfirmsSwap(false)}
+                    title={t('claim.swapConfirmTitle', { currency: rail.currency })}
+                    description={t('claim.swapConfirmBody', { from: swapFrom.currency })}
+                    ctas={[
+                        {
+                            text: t('claim.swapTitle', { currency: rail.currency }),
+                            variant: 'primary',
+                            'data-testid': 'claim-swap-confirm',
+                            onClick: () => {
+                                setConfirmsSwap(false)
+                                onClaim(swapFrom)
+                            },
+                        },
+                    ]}
+                    tertiaryCta={{
+                        text: t('claim.swapKeep', { from: swapFrom.currency }),
+                        onClick: () => setConfirmsSwap(false),
+                    }}
+                />
+            )}
         </PageStack>
     )
 }

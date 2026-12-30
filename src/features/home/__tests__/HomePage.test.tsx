@@ -31,6 +31,7 @@ jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({ entry: 'picker', pickerMethods: [] }),
 }))
 jest.mock('../useHomeViewAnalytics', () => ({ useHomeViewAnalytics: () => {} }))
+jest.mock('@/features/wrapped/useWrappedArrival', () => ({ useWrappedArrival: () => {} }))
 jest.mock('@/features/add-money/verified/useBankReadyReminder', () => ({ useBankReadyReminder: () => {} }))
 jest.mock('@/features/attention/AttentionZone', () => ({ HomeAttention: () => <div>attention-zone</div> }))
 const mockHistory = jest.fn()

@@ -37,3 +37,6 @@ const NEVER_DISPLAYED = new Set<string>([PEANUT_TEAM_BADGE])
 export function displayableBadges<T extends { code: string; isVisible?: boolean }>(badges: readonly T[]): T[] {
     return badges.filter((badge) => badge.isVisible !== false && !NEVER_DISPLAYED.has(badge.code))
 }
+
+/** Wrapped 2026 badges are WRAPPED_2026_<TITLE>. */
+export const WRAPPED_BADGE = 'WRAPPED_2026_'

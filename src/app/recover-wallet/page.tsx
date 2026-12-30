@@ -66,6 +66,7 @@ export default function RecoverWalletPage() {
 
 function RecoverWalletInner() {
     const tCommon = useTranslations('common')
+    const tRecipient = useTranslations('global.generalRecipientInput')
     const searchParams = useSearchParams()
     const blob = searchParams.get('k')
 
@@ -231,7 +232,7 @@ function RecoverWalletInner() {
                 ) : (
                     <>
                         <GeneralRecipientInput
-                            placeholder="Address to receive the funds"
+                            placeholder={tRecipient('walletAddress')}
                             recipient={recipient}
                             onUpdate={(update: GeneralRecipientUpdate) => {
                                 setRecipient(update.recipient)

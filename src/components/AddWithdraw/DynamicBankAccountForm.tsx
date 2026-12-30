@@ -28,6 +28,7 @@ import {
     findSavedBankAccount,
     fixedAddressCountry,
     isOwnerAddressCountryAccepted,
+    isSavedUnderName,
     usStreetLacksLeadingNumber,
     usStreetProblem,
     type BankCorridorField,
@@ -50,6 +51,7 @@ import useSavedAccounts from '@/hooks/useSavedAccounts'
 import { useOwnAccountIdentity } from '@/hooks/useOwnAccountIdentity'
 import { Checkbox } from '@/components/0_Bruddle/Checkbox'
 import { MiniHeader } from '@/components/0_Bruddle/MiniHeader'
+import { Tabs } from '@/components/0_Bruddle/Tabs'
 import { PEANUT_WALLET_TOKEN_SYMBOL } from '@/constants/zerodev.consts'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -59,7 +61,7 @@ export type IBankAccountDetails = {
     name?: string
     firstName: string
     lastName: string
-    accountOwnerName?: string // single field for withdraw flow
+    accountOwnerName?: string // single field for withdraw flow: a person's full name, or a company's
     email: string
     accountNumber: string
     /** Only ever read back from a saved account or the provider; the form no longer collects one. */
@@ -93,13 +95,15 @@ export type DynamicBankAccountFormHandle = {
     getOwnIbanDraft?: () => OwnIbanDraft | null
 }
 
+/** `field` names the input the error is about; the error then shows under it. */
+export type BankFormSubmitResult = { error?: string; silent?: boolean; field?: 'accountOwnerName' }
+
+const NAME_ANSWER_ID = 'bank-accountOwnerName-answer'
+
 interface DynamicBankAccountFormProps {
     country: string
     countryName?: string
-    onSuccess: (
-        payload: AddBankAccountPayload,
-        rawData: IBankAccountDetails
-    ) => Promise<{ error?: string; silent?: boolean }>
+    onSuccess: (payload: AddBankAccountPayload, rawData: IBankAccountDetails) => Promise<BankFormSubmitResult>
     initialData?: Partial<IBankAccountDetails>
     restoredOwnIbanDraft?: OwnIbanDraft
     flow?: 'claim' | 'withdraw'
@@ -111,6 +115,8 @@ interface DynamicBankAccountFormProps {
     /** Withdraw flow: the typed account already exists — select it and skip the add.
      *  When omitted (claim flow) submission proceeds normally. */
     onExistingAccount?: (account: Account) => void
+    /** A saved account whose bank details were refused: typed again, it is submitted, not selected. */
+    refusedAccountId?: string | null
 }
 
 export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, DynamicBankAccountFormProps>(
@@ -127,6 +133,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             hideEmailInput = false,
             amountDisplay,
             onExistingAccount,
+            refusedAccountId,
         },
         ref
     ) => {
@@ -136,7 +143,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const isUk = corridor?.accountType === BridgeAccountType.GB
         const isUs = corridor?.accountType === BridgeAccountType.US
         const asksCountry = asksAddressCountry(corridor)
-        const { user } = useAuth()
+        const { user, fetchUser } = useAuth()
         const locale = useLocale()
         // the owner's own country is the likely answer: the residence every gate reads
         const [residenceIso2] = useResidenceIso2s()
@@ -149,6 +156,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const tCommon = useTranslations('common')
         const [isSubmitting, setIsSubmitting] = useState(false)
         const [submissionError, setSubmissionError] = useState<string | null>(null)
+        const [submissionErrorAtName, setSubmissionErrorAtName] = useState(false)
+        // the name the server's answer is about: once the field holds another name, the answer is stale
+        const [nameAnswerFor, setNameAnswerFor] = useState<string | undefined>(undefined)
         const { country: countryNameParams } = useParams()
         // Native/Capacitor passes country as a query param (?country=usa), so
         // useParams() is empty there — fall back to searchParams and finally the
@@ -158,6 +168,11 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const { isFromSendFlow } = useSendFlowOrigin()
         const framedAsSend = isFromSendFlow && flow === 'withdraw'
         const savedAccounts = useSavedAccounts()
+        // the withdraw flow picks an already saved account on submit, and the profile saved on the
+        // device holds none: submit waits for the live list, and a failed read keeps it off
+        const savedAccountsPending = !!onExistingAccount && savedAccounts.status === 'loading'
+        const savedAccountsFailed = !!onExistingAccount && savedAccounts.status === 'failed'
+        const tGlobal = useTranslations('global')
         const ctaRef = useRef<HTMLDivElement>(null)
         const toast = useToast()
         const STREET_ADDRESS_MAX_LENGTH = 35 // From bridge docs: street address can be max 35 characters
@@ -250,7 +265,14 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
          *
          * Paying someone else clears them and the form asks as it always did.
          */
-        const [isOwnAccount, setIsOwnAccount] = useState(true)
+        const [ownAccountTicked, setOwnAccountTicked] = useState(true)
+        // A claim pays the claimer's own account, so only a withdraw can name a company.
+        const takesCompany = flow !== 'claim' && !!corridor?.companyName
+        const [companyPicked, setCompanyPicked] = useState(false)
+        const isCompany = takesCompany && companyPicked
+        // What the app holds is the person's own name and home address, so a
+        // company gets none of it, whoever owns the company.
+        const isOwnAccount = ownAccountTicked && !isCompany
         // The choice gates the read as well as the fill: an address is looked up
         // for the person's own account, never for a payout to someone else.
         const ownIdentity = useOwnAccountIdentity(flow !== 'claim', isOwnAccount)
@@ -340,6 +362,23 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             writtenByPrefill.current = []
         }, [canPrefill, isOwnAccount, prefillValues, setValue])
 
+        // The name's rules follow the owner, so a switch reads the typed name again.
+        const nameReadAsCompany = useRef(isCompany)
+        useEffect(() => {
+            if (nameReadAsCompany.current === isCompany) return
+            nameReadAsCompany.current = isCompany
+            void trigger('accountOwnerName')
+        }, [isCompany, trigger])
+
+        const validateCompanyName = (value: string | undefined) => {
+            const name = value?.trim() ?? ''
+            const { minLength = 1, maxLength = Infinity } = corridor?.companyName ?? {}
+            if (!name) return t('companyNameRequired')
+            if (name.length < minLength) return t('companyNameShort')
+            if (name.length > maxLength) return t('companyNameLong', { max: maxLength })
+            return true
+        }
+
         /**
          * The residence is a guess at the owner's OWN address, so it is a default
          * only while the account is the person's own (ui#3494: a Wise USD account
@@ -417,6 +456,8 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         // number is a real address.
         const isUsAddress = (asksCountry ? addressCountry : fixedCountry)?.toUpperCase() === 'US'
         const street = watch('street') ?? ''
+        const nameAnswerShown =
+            !!submissionError && submissionErrorAtName && watch('accountOwnerName') === nameAnswerFor
         const showStreetNumberHint = isUsAddress && !usStreetProblem(street) && usStreetLacksLeadingNumber(street)
 
         useImperativeHandle(ref, () => ({
@@ -449,6 +490,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 console.log('Validation still checking, skipping submission')
                 return
             }
+            if (savedAccountsPending || savedAccountsFailed) return
 
             // Clear any existing submission errors before starting
             if (submissionError) {
@@ -475,19 +517,35 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 // Without a handler (claim flow) submission proceeds normally —
                 // the old behavior pushed a claim user into the withdraw flow,
                 // which dead-ended on its no-amount guard.
-                const existingAccount = findSavedBankAccount(savedAccounts, corridor, cleanedAccountNumber, data)
-                if (existingAccount && onExistingAccount) {
+                // A company goes to the API too unless the account is saved under
+                // that name: only the API's answer says which name the payout carries.
+                const companyName = isCompany ? (data.accountOwnerName ?? '').trim() : null
+                const existingAccount = findSavedBankAccount(
+                    savedAccounts.status === 'ready' ? savedAccounts.accounts : [],
+                    corridor,
+                    cleanedAccountNumber,
+                    data
+                )
+                if (
+                    existingAccount &&
+                    onExistingAccount &&
+                    existingAccount.id !== refusedAccountId &&
+                    (!companyName || isSavedUnderName(existingAccount, companyName))
+                ) {
                     onExistingAccount(existingAccount)
                     return
                 }
 
-                // split accountOwnerName into first and last name for all flows
+                // split a person's accountOwnerName into first and last name for all flows
                 // note: bridge api requires both first_name and last_name for individual accounts,
                 // so we validate that accountOwnerName contains at least 2 words in the form
                 let firstName: string
                 let lastName: string
 
-                if (data.accountOwnerName) {
+                if (companyName) {
+                    firstName = ''
+                    lastName = ''
+                } else if (data.accountOwnerName) {
                     // split the trimmed name into parts using one or more whitespace characters as the separator
                     // this allows to handle cases where the name has multiple parts like "Peanut Guy" or "Happy Peanut Guy"
                     const nameParts = data.accountOwnerName.trim().split(/\s+/)
@@ -524,11 +582,10 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                     accountNumber: cleanedAccountNumber,
                     countryCode: resolvedCountryCode,
                     countryName: isIban ? ibanCountryName : selectedCountry,
-                    accountOwnerType: BridgeAccountOwnerType.INDIVIDUAL,
-                    accountOwnerName: {
-                        firstName: firstName.trim(),
-                        lastName: lastName.trim(),
-                    },
+                    accountOwnerType: companyName ? BridgeAccountOwnerType.BUSINESS : BridgeAccountOwnerType.INDIVIDUAL,
+                    accountOwnerName: companyName
+                        ? { businessName: companyName }
+                        : { firstName: firstName.trim(), lastName: lastName.trim() },
                     ...(corridor.needsAddress && {
                         address: {
                             street: data.street ?? '',
@@ -563,13 +620,18 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                     name: data.name,
                 })
                 if (result.error) {
-                    if (!result.silent) setSubmissionError(result.error)
+                    if (!result.silent) {
+                        setSubmissionError(result.error)
+                        setSubmissionErrorAtName(result.field === 'accountOwnerName')
+                        setNameAnswerFor(data.accountOwnerName)
+                    }
                     setIsSubmitting(false)
                 } else {
                     setIsSubmitting(false)
                 }
             } catch (error) {
                 setSubmissionError(error instanceof Error ? error.message : String(error))
+                setSubmissionErrorAtName(false)
             } finally {
                 setIsSubmitting(false)
             }
@@ -659,6 +721,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                             markUserEdit()
                                             field.onChange(event)
                                         }}
+                                        {...(name === 'accountOwnerName' && nameAnswerShown
+                                            ? { 'aria-invalid': true, 'aria-describedby': NAME_ANSWER_ID }
+                                            : {})}
                                         onPaste={
                                             smartPasteKind
                                                 ? createSmartPasteHandler(smartPasteKind, (value: string) => {
@@ -866,8 +931,8 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                             )}
                         </div>
 
-                        {/* The person the account belongs to, and where they live —
-                            which is also everything the form can fill in for them. */}
+                        {/* The person or company the account belongs to, and their
+                            address. For the user's own account the form can fill in both. */}
                         <div className="flex flex-col gap-4 pt-2">
                             <MiniHeader>{t('groupAccountOwner')}</MiniHeader>
                             {/* CLAIM FLOW: show name field for guest users or logged-in users without fullName */}
@@ -909,15 +974,28 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                     required: t('emailRequired'),
                                 })}
 
+                            {takesCompany && (
+                                <Tabs
+                                    fullWidth="stretch"
+                                    aria-label={t('groupAccountOwner')}
+                                    value={isCompany ? 'company' : 'person'}
+                                    onValueChange={(value) => setCompanyPicked(value === 'company')}
+                                    tabs={[
+                                        { value: 'person', label: t('ownerPerson') },
+                                        { value: 'company', label: t('ownerCompany') },
+                                    ]}
+                                />
+                            )}
+
                             {/* Most payouts go to the person's own account, so the box
                                 starts ticked and the fields below start filled in. */}
-                            {canPrefill && (
+                            {canPrefill && !isCompany && (
                                 <div className="flex w-full flex-col gap-1">
                                     <Checkbox
                                         className="w-full"
                                         label={t('ownAccount')}
-                                        value={isOwnAccount}
-                                        onChange={(e) => setIsOwnAccount(e.target.checked)}
+                                        value={ownAccountTicked}
+                                        onChange={(e) => setOwnAccountTicked(e.target.checked)}
                                     />
                                     {isOwnAccount && (
                                         <p className="text-body-xs text-foreground-secondary">
@@ -929,18 +1007,39 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
 
                             {/* WITHDRAW FLOW: always show account owner's name field (empty by default) */}
                             {flow !== 'claim' && (
-                                <div className="w-full">
-                                    {renderInput('accountOwnerName', t('accountOwnerName'), {
-                                        required: t('accountOwnerNameRequired'),
-                                        validate: (value: string | undefined) => {
-                                            const trimmed = value?.trim() ?? ''
-                                            const parts = trimmed.split(/\s+/)
-                                            if (parts.length < 2) {
-                                                return t('accountOwnerNameFull')
-                                            }
-                                            return true
-                                        },
-                                    })}
+                                <div className="flex w-full flex-col gap-4">
+                                    {renderInput(
+                                        'accountOwnerName',
+                                        isCompany ? t('companyName') : t('accountOwnerName'),
+                                        isCompany
+                                            ? { required: t('companyNameRequired'), validate: validateCompanyName }
+                                            : {
+                                                  required: t('accountOwnerNameRequired'),
+                                                  validate: (value: string | undefined) => {
+                                                      const trimmed = value?.trim() ?? ''
+                                                      const parts = trimmed.split(/\s+/)
+                                                      if (parts.length < 2) {
+                                                          return t('accountOwnerNameFull')
+                                                      }
+                                                      return true
+                                                  },
+                                              },
+                                        'text',
+                                        undefined,
+                                        undefined,
+                                        undefined,
+                                        undefined,
+                                        isCompany
+                                            ? t('companyNameHelper')
+                                            : corridor && !takesCompany
+                                              ? t('companyUnavailable')
+                                              : undefined
+                                    )}
+                                    {nameAnswerShown && (
+                                        <div id={NAME_ANSWER_ID}>
+                                            <Callout priority="error">{submissionError}</Callout>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                             {corridor?.needsAddress && (
@@ -1051,8 +1150,21 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                          * shell's reservation under the page clears whatever ends it.
                          */}
                         <div ref={ctaRef} className="flex flex-col gap-4" data-testid="bank-form-cta">
-                            {submissionError ? (
-                                <Callout priority="error">{submissionError}</Callout>
+                            {savedAccountsFailed ? (
+                                // a new read of /users/me keeps what the user typed, which a reload would lose
+                                <Callout
+                                    priority="error"
+                                    ctas={[
+                                        {
+                                            label: tGlobal('backendErrorScreen.tryAgain'),
+                                            onClick: () => void fetchUser(),
+                                        },
+                                    ]}
+                                >
+                                    {tGlobal('backendErrorScreen.slowDescription')}
+                                </Callout>
+                            ) : submissionError ? (
+                                !submissionErrorAtName && <Callout priority="error">{submissionError}</Callout>
                             ) : (
                                 error && <Callout priority="error">{error}</Callout>
                             )}
@@ -1061,8 +1173,14 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                 variant="primary"
                                 shadowSize="4"
                                 className="w-full"
-                                loading={isSubmitting || isValidating}
-                                disabled={isSubmitting || !isValid || isValidating}
+                                loading={isSubmitting || isValidating || savedAccountsPending}
+                                disabled={
+                                    isSubmitting ||
+                                    !isValid ||
+                                    isValidating ||
+                                    savedAccountsPending ||
+                                    savedAccountsFailed
+                                }
                             >
                                 {flow === 'withdraw' ? tCommon('continue') : tWithdraw('review')}
                             </Button>

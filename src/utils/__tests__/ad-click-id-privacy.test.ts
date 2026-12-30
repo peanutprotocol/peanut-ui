@@ -46,6 +46,8 @@ describe('stripAdClickIds', () => {
             `/invite?redirect_uri=${encodeURIComponent(`/setup?redirect_uri=${encodeURIComponent('/home?gclid=G999&utm_campaign=test')}`)}`,
             `/invite?redirect_uri=${encodeURIComponent(`/setup?redirect_uri=${encodeURIComponent('/home?utm_campaign=test')}`)}`,
         ],
+        ['fbclid=FB123&utm_source=meta&gclid=G1', 'utm_source=meta'],
+        ['fbclid=FB123&twclid=TW1', ''],
         [
             'Request failed at https://peanut.me/pay?fbclid=FB123&utm_source=meta (500)',
             'Request failed at https://peanut.me/pay?utm_source=meta (500)',

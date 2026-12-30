@@ -69,7 +69,7 @@ export interface CrispUserData {
 const WATCHED_KEYS = new Set<unknown>(['balance', RAIN_CARD_OVERVIEW_QUERY_KEY])
 
 export function useCrispUserData(): CrispUserData {
-    const { username, userId, user } = useAuth()
+    const { username, userId, user, isUserLive } = useAuth()
     const queryClient = useQueryClient()
     const client = useSupportClientContext()
     const { isSupportModalOpen } = useModalsContext()
@@ -134,6 +134,7 @@ export function useCrispUserData(): CrispUserData {
         username,
         userId,
         user,
+        isUserLive,
         walletAddress,
         smartBalance,
         rainOverview,
@@ -155,6 +156,7 @@ type CrispUserDataInput = {
     username: string | undefined
     userId: string | undefined
     user: ReturnType<typeof useAuth>['user']
+    isUserLive: boolean
     walletAddress: string | undefined
     smartBalance: bigint | undefined
     rainOverview: ReturnType<typeof readCachedRainOverview>
@@ -162,28 +164,22 @@ type CrispUserDataInput = {
 }
 
 function buildCrispUserData(input: CrispUserDataInput): CrispUserData {
-    const { username, userId, user, walletAddress, smartBalance, rainOverview, client } = input
+    const { username, userId, user, isUserLive, walletAddress, smartBalance, rainOverview, client } = input
 
     // Use address from user.accounts (database) rather than useWallet hook
     // This ensures we always show the user's wallet address in support metadata,
     // even if ZeroDev client isn't initialized yet. useWallet().address could be
     // undefined during initialization, but we want persistent data for support agents.
     // Rain's own applicant id — support's key to a stuck card application,
-    // available without a DB lookup (unlike Manteca's) because it rides on the
-    // client-held cached card overview (TASK-21687/21964). We surface the id
+    // available without a DB lookup because it rides on the client-held cached
+    // card overview (TASK-21687/21964). We surface the id
     // ONLY, not a pre-built cardmemberportal.com link: that portal is an
     // unauthenticated capability URL, so an agent constructs the link on demand
     // rather than leaving a live credential in Crisp session data.
     const rainUserId = rainOverview?.status?.rainUserId || undefined
     const links = buildSupportLinks(userId, walletAddress, user?.user?.bridgeCustomerId || undefined)
 
-    // DATA GAP (flagged): the Manteca providerUserId used to come from the now-removed
-    // raw `user.kycVerifications` field. Neither read-model carries it — `capabilities`
-    // is provider-blind, `identityVerification` has no provider metadata. This was only
-    // an internal support-dashboard convenience link (not user-facing, not a gate), so
-    // it degrades to undefined until the backend exposes a provider-account id. Do NOT
-    // fabricate it from capabilities.
-    const mantecaUserId = undefined
+    const mantecaUserId = user?.user?.mantecaUserId || undefined
 
     const email = user?.user?.email || undefined
     const verification = user
@@ -216,7 +212,8 @@ function buildCrispUserData(input: CrispUserDataInput): CrispUserData {
         balance,
         accountStats: buildAccountStats(user ?? undefined),
         card: buildCardSummary(rainOverview),
-        linkedAccounts: buildLinkedAccounts(user?.accounts),
+        // the profile saved on the device holds only the wallet row: unknown until /users/me answers
+        linkedAccounts: isUserLive ? buildLinkedAccounts(user?.accounts) : undefined,
         sameEmailAccounts: buildSupportLinkedAccounts(user?.supportLinkedAccounts),
         appContext: buildAppContext(client),
         segments: buildSupportSegments({

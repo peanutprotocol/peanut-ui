@@ -136,6 +136,12 @@ describe('receiptStatusDate', () => {
         })
     })
 
+    it('a returned deposit dates from the return the bank stated, else from the entry', () => {
+        const returnedAt = '2026-08-05T08:00:00.000Z'
+        expect(at({ ...base, status: 'refunded', extraDataForDrawer: { returnedAt } })?.date).toBe(returnedAt)
+        expect(at({ ...base, status: 'refunded' })?.date).toBe(base.date)
+    })
+
     it('cancelled and closed receipts date from the cancellation', () => {
         expect(at({ ...base, status: 'cancelled' })).toEqual({ kind: 'cancelled', date: base.cancelledDate })
         expect(at({ ...base, status: 'closed' })).toEqual({ kind: 'closed', date: base.cancelledDate })

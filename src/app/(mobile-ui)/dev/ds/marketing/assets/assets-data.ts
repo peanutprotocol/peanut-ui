@@ -106,7 +106,7 @@ export const MASCOT_STILL_ENTRIES: ArtEntry[] = [
         label: 'peanut-sitting-santa',
         asset: PEANUT_SITTING_SANTA,
         path: 'assets/mascot/peanut-sitting-santa.webp',
-        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297) and SeatedSantaEdge (active Rewards balance card, Send Link Created card, and public receipt card during the christmas window). Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
+        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297) and SeatedSantaEdge (active Rewards balance card, Send Link Created card, and completed receipt card during the christmas window). Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
     },
     {
         label: 'peanut-pfp-santa',
@@ -213,7 +213,7 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
         label: 'peanut-card-hand',
         asset: peanutCardHand,
         path: 'assets/cards/peanut-card-hand.svg',
-        usedIn: 'Card share asset (PixelatedCardFace)',
+        usedIn: 'Card share asset (PixelatedCardFace); Peanut Card and card-LP link previews; blog card-tag preview',
     },
     {
         label: 'exclamations',
@@ -238,8 +238,18 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
 
 /** Landing illustrations. Multicolour, so not doodles by the fill rule; approved as they are. */
 export const LANDING_ILLUSTRATION_ENTRIES: ArtEntry[] = [
-    { label: 'flag-ar', asset: flagAr, path: 'assets/illustrations/flag-ar.svg', usedIn: 'no current call site' },
-    { label: 'flag-br', asset: flagBr, path: 'assets/illustrations/flag-br.svg', usedIn: 'no current call site' },
+    {
+        label: 'flag-ar',
+        asset: flagAr,
+        path: 'assets/illustrations/flag-ar.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
+    {
+        label: 'flag-br',
+        asset: flagBr,
+        path: 'assets/illustrations/flag-br.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
     {
         label: 'landing-countries',
         asset: landingCountries,
@@ -249,21 +259,21 @@ export const LANDING_ILLUSTRATION_ENTRIES: ArtEntry[] = [
 ]
 
 /**
- * Link-preview doodles: the scribble loop and the arrows on the Open Graph
- * cards. Served from public/ because next/og loads them by URL. Approved by
- * Konrad, 2026-11-19, for that use only.
+ * Link-preview doodles: the scribble loop on the profile card, and the arrows
+ * the old payment and invite cards drew. Approved by Konrad, 2026-11-19, for
+ * link-preview cards only.
  */
 export const OG_DOODLE_ENTRIES: PublicArtEntry[] = [
-    ['scribble', '/scribble.svg', 'Scribble loop around the username: payment, invite and profile cards'],
-    ['top-left-arrows', '/arrows/top-left-arrows.svg', 'Payment card and invite card'],
-    ['top-right-arrow', '/arrows/top-right-arrow.svg', 'Payment card'],
-    ['top-right-arrow-2', '/arrows/top-right-arrow-2.svg', 'Invite card'],
-    ['bottom-left-arrow', '/arrows/bottom-left-arrow.svg', 'Payment card'],
-    ['bottom-right-arrow', '/arrows/bottom-right-arrow.svg', 'Payment card'],
+    ['scribble', '/scribble.svg', 'Scribble loop around the username: profile card'],
+    ['top-left-arrows', '/arrows/top-left-arrows.svg', 'no current call site'],
+    ['top-right-arrow', '/arrows/top-right-arrow.svg', 'no current call site'],
+    ['top-right-arrow-2', '/arrows/top-right-arrow-2.svg', 'no current call site'],
+    ['bottom-left-arrow', '/arrows/bottom-left-arrow.svg', 'no current call site'],
+    ['bottom-right-arrow', '/arrows/bottom-right-arrow.svg', 'no current call site'],
 ].map(([label, src, usedIn]) => ({ label, src, usedIn }))
 
 export const OG_DOODLE_RULE =
-    'Link-preview cards only (src/components/og, served by /api/og). Do not use the scribble or the arrows on an app screen, a marketing page or in new art; use scribble-circle and the doodles above there. Approved by Konrad, 2026-11-19, with this limit.'
+    'Link-preview cards only (src/features/social-preview, served by /api/og/card). Do not use the scribble or the arrows on an app screen, a marketing page or in new art; use scribble-circle and the doodles above there. Approved by Konrad, 2026-11-19, with this limit.'
 
 /**
  * App icons that are pictures, not Lucide glyphs. Each has one job. Approved
@@ -388,21 +398,41 @@ export const EASTER_EGG_ENTRIES: PublicArtEntry[] = Object.entries(EASTER_EGG_CO
 export const EASTER_EGG_RULE =
     'Hidden easter eggs: the eight no-banking territories get an illustration in EasterEggDrawer. Explicit exception to the design-system asset rules — approved as they are, not restyled to the doodle or glove rules, never reused outside that drawer.'
 
-/**
- * Residence stickers: three per country for 26 countries, straight from the
- * hero's own map. The first 20 approved by Konrad, 2026-11-15 (TASK-24899);
- * CN, HK, TW, JP, SG and MY added 2026-12-14 (TASK-25995).
- */
+// Keep the approved inventory in sync with the country picker.
+export const RESIDENCE_STICKER_COUNTRY_COUNT = Object.keys(RESIDENCE_STICKERS).length
 export const RESIDENCE_STICKER_ENTRIES: PublicArtEntry[] = Object.entries(RESIDENCE_STICKERS).flatMap(([code, files]) =>
     files.map((file) => ({
-        label: `${code} ${file.slice(3, -5)}`,
+        label: `${code} ${file.slice(3, -5).replaceAll('-', ' ')}`,
         src: residenceStickerSrc(file),
         usedIn: 'ResidenceHero, sign-up Residence step',
     }))
 )
 
-export const RESIDENCE_STICKER_RULE =
-    'Sign-up Residence easter egg: a resident of one of 26 countries gets three local stickers slapped around the cheering mascot, with the landing star and sparkle. Generated art in the sticker style; used only on that screen. First 20 approved by Konrad, 2026-11-15; CN, HK, TW, JP, SG and MY added 2026-12-14.'
+export const RESIDENCE_STICKER_RULE = 'Sign-up and Wrapped 2026. Match each payment country to its first sticker.'
+
+export const WRAPPED_ENTRIES = [
+    'gift',
+    'world',
+    'banana',
+    'tap',
+    'qr',
+    'bank',
+    'new',
+    'crew',
+    'invite',
+    'wave',
+    'rocket',
+    'coffee',
+    'alarm-clock',
+    'avatar-hat',
+    'foodie',
+    'shhhhh',
+    'splitter',
+].map((label) => ({
+    label,
+    src: `/wrapped/${label}.webp`,
+    usedIn: label === 'gift' ? 'Opening' : 'Story and poster',
+}))
 
 /**
  * Avatars. Basics and badge avatars mirror the API manifest

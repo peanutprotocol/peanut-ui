@@ -11,12 +11,15 @@ import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
 let resolveClose: () => void
 const mockClose = jest.fn(() => new Promise<void>((resolve) => (resolveClose = resolve)))
 const mockPush = jest.fn()
+const mockOpenSupport = jest.fn()
 let mockDrawer: string | null = 'crypto'
 let mockSubject = 'bank'
 const mockBankSetupMount = jest.fn()
 let mockCapabilities: Record<string, unknown> = {}
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
+const mockOpenIdCheckForQr = jest.fn()
+let mockVerified = true
 
 // the cap-nudge flow reads the limits and the user; it plays no part here
 jest.mock('@/features/limits/useCapNudge', () => ({
@@ -32,7 +35,12 @@ jest.mock('@/features/limits/useCapNudge', () => ({
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({
-    useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
+    useIdCheckGate: () => ({
+        gate: mockIdCheck,
+        open: mockOpenIdCheck,
+        openForQr: mockOpenIdCheckForQr,
+        modals: null,
+    }),
 }))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 // the Accounts drawer mounts "Providers and limits", which reads the limits
@@ -43,7 +51,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
 }))
-jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: true }) }))
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: mockVerified }) }))
 jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidenceIso2s: () => ['AR'] }))
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
@@ -59,7 +67,7 @@ jest.mock('../verificationDrawerParams', () => ({
     useVerificationDrawer: () => ({ drawer: mockDrawer, subject: mockSubject, open: jest.fn(), close: mockClose }),
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
-jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 // the closed-row drawer reads half the app and plays no part here
 jest.mock('@/features/deposit-accounts/components/ClosedRowDrawer', () => ({ ClosedRowDrawer: () => null }))
@@ -81,6 +89,7 @@ beforeEach(() => {
     mockSubject = 'bank'
     mockCapabilities = {}
     mockIdCheck = null
+    mockVerified = true
     mockAccountsModel = null
     mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 })
@@ -121,6 +130,24 @@ describe('the "after the ID check" drawer', () => {
         expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
     })
 
+    // api#2653: where only QR payments are open, the API accepts the check only from the QR start
+    it.each([
+        ['start', 'Verify identity'],
+        ['resume', 'Continue'],
+    ] as const)('%s on QR payments: its button opens the QR start, after the drawer', async (idCheck, label) => {
+        mockDrawer = 'qr'
+        mockVerified = false
+        mockIdCheck = idCheck
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByRole('button', { name: label }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockOpenIdCheckForQr).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockOpenIdCheckForQr).toHaveBeenCalledTimes(1)
+        expect(mockOpenIdCheck).not.toHaveBeenCalled()
+    })
+
     it('wait: says the documents are in review and offers no check to start', () => {
         mockIdCheck = 'wait'
         renderWithIntl(<VerificationDrawerHost />)
@@ -147,6 +174,7 @@ describe('the Accounts drawer', () => {
             otherWays: false,
             hasWorkingBank: true,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByRole('button', { name: /USD account/ }))
@@ -169,7 +197,8 @@ describe('the Accounts drawer', () => {
         mockDrawer = 'accounts'
         mockAccountsModel = {
             word: 'not_approved',
-            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }],
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }],
+            supportCase: { lines: [{ kind: 'refused', currencies: ['USD'] }], about: 'USD account not approved' },
             holders: { user: ['USD'], provider: [] },
             transfers: [],
             arsPay: null,
@@ -177,6 +206,7 @@ describe('the Accounts drawer', () => {
             otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByTestId('verification-working-route-cta'))
@@ -185,6 +215,35 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('support opened from a refused Accounts drawer hears which account it is about', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'not_approved',
+            mine: [
+                { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' },
+                { corridor: 'SEPA_EU', currency: 'EUR', word: 'closed' },
+            ],
+            supportCase: {
+                lines: [
+                    { kind: 'refused', currencies: ['USD'] },
+                    { kind: 'closed', currencies: ['EUR'] },
+                ],
+                about: 'USD account not approved, EUR account closed',
+            },
+            holders: { user: ['USD', 'EUR'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            hasWorkingBank: false,
+            lateWait: false,
+            limit: 2,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByTestId('verification-support-cta'))
+        expect(mockOpenSupport).toHaveBeenCalledWith('Verification: USD account not approved, EUR account closed')
     })
 
     it('routes from an under_review Accounts drawer with no working account to the working route (crypto)', async () => {
@@ -199,6 +258,7 @@ describe('the Accounts drawer', () => {
             otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
@@ -234,6 +294,7 @@ describe('the one-account drawer under review', () => {
         otherWays: !hasWorkingBank,
         hasWorkingBank,
         lateWait: false,
+        limit: 2,
     })
 
     it('offers the working route while no bank account works', async () => {
@@ -348,6 +409,7 @@ describe('the one-account drawer transitions while open', () => {
             otherWays: false,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         const view = renderWithIntl(<VerificationDrawerHost />)
         expect(mockBankSetupMount).not.toHaveBeenCalled()

@@ -147,10 +147,21 @@ const nextRead = () => act(async () => void jest.advanceTimersByTime(5_000))
 const aMinuteOfReads = async () => {
     for (let i = 0; i < 24; i++) await nextRead()
 }
-/** runs held reads until the element shows, at most a few minutes of them */
+// jest's fake timers do not replace this one
+const { setTimeout: realSetTimeout } = jest.requireActual<typeof import('timers')>('timers')
+const realTurn = () => act(async () => void (await new Promise((resolve) => realSetTimeout(resolve, 1))))
+const MAX_READ_STEPS = 200
+/**
+ * Runs held reads until the element shows. React's scheduler wakes on a real timer here, so each step of the fake clock
+ * gives it one: without it the clock can run through all steps before the first read is on the screen.
+ */
 const readsUntil = async (testId: string) => {
-    for (let i = 0; i < 60 && !screen.queryByTestId(testId); i++) await nextRead()
-    return screen.getByTestId(testId)
+    for (let step = 0; step < MAX_READ_STEPS; step++) {
+        await realTurn()
+        if (screen.queryByTestId(testId)) return screen.getByTestId(testId)
+        await nextRead()
+    }
+    throw new Error(`${testId} did not show after ${MAX_READ_STEPS} reads of 5 seconds`)
 }
 /** the drawer opened on a deposit it must hold: processing, and the outcome is not cleared */
 const openedHolding = async () => {

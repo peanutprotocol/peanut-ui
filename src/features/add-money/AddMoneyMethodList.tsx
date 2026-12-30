@@ -8,6 +8,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { trackAddMoney } from './analytics'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
+import type { WorkingRouteKind } from './workingRoute'
 import {
     addMoneyMethodHref,
     displayedAddMoneyMethods,
@@ -28,7 +29,7 @@ import {
 } from '@/features/verification/verificationDrawerParams'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { BankSetupLauncher } from '@/features/paperwork-verification/components/BankSetupLauncher'
 
 const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
@@ -69,6 +70,7 @@ export function AddMoneyMethodList({
     onStep,
     onAcceptTerms,
     inDrawer = false,
+    workingRoute,
 }: {
     /** where the deposit a row opens goes back to */
     returnTo: string
@@ -90,6 +92,9 @@ export function AddMoneyMethodList({
     onAcceptTerms?: (target: { currency?: string; actionKey?: string }) => void
     /** the list sits inside a drawer (Home's Add drawer): Bridge's terms open as a nested drawer */
     inDrawer?: boolean
+    /** the way to add money that works now (the page after the ID check): when the bank row first reads
+     *  "Not approved", this row leads and the bank row goes last */
+    workingRoute?: WorkingRouteKind
 }) {
     const t = useTranslations('addMoney.methods')
     const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
@@ -115,6 +120,8 @@ export function AddMoneyMethodList({
         true,
         identityVerified
     )
+    // set once, with the first rows shown: a status that changes later must not move a row under a finger
+    const firstOrder = useRef<AddMoneyPickerMethod[] | null>(null)
     // Hold the rows until the methods resolve: ARS or Pix would otherwise appear above a row the user may
     // already be tapping (Aleks, 26 Nov, TASK-25444)
     if (isLoading) {
@@ -223,7 +230,13 @@ export function AddMoneyMethodList({
     }
 
     // Keep refused or paused local rows visible in their normal slot so a failure never looks like a missing row.
-    const methods = displayedAddMoneyMethods({ pickerMethods, arsRefused, pixRefused, pixPaused })
+    let methods = displayedAddMoneyMethods({ pickerMethods, arsRefused, pixRefused, pixPaused })
+    if (workingRoute) {
+        const bankRefused = rows.bank.kind === 'status' && rows.bank.word === 'not_approved'
+        const between = methods.filter((key) => key !== workingRoute && key !== 'bank')
+        const first = (firstOrder.current ??= bankRefused ? [workingRoute, ...between, 'bank'] : methods)
+        methods = [...first.filter((key) => methods.includes(key)), ...methods.filter((key) => !first.includes(key))]
+    }
     const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
     const ordered = lead ? [lead, ...others] : others
 

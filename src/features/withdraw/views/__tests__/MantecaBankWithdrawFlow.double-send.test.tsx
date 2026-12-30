@@ -23,11 +23,17 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }))
 // the signed-in user; a test signs in as another account on the same device
 let mockUserId = 'u1'
+// false: only the profile saved on the device is up, which holds the wallet row and no bank account
+let mockLive = true
+const SAVED_ACCOUNT = { id: 'acct-1', type: 'manteca', identifier: 'mi.alias.peanut' }
+const WALLET_ROW = { id: 'w1', type: 'peanut-wallet', identifier: '0x2222222222222222222222222222222222222222' }
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockLive,
+        isUserLive: mockLive,
         user: {
             user: { userId: mockUserId },
-            accounts: [{ id: 'acct-1', type: 'manteca', identifier: 'mi.alias.peanut' }],
+            accounts: mockLive ? [WALLET_ROW, SAVED_ACCOUNT] : [WALLET_ROW],
         },
     }),
 }))
@@ -373,6 +379,7 @@ beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     mockUserId = 'u1'
+    mockLive = true
     mockBalanceUsd = 100
     mockLiveUsd = undefined
     mockSmartUsd = undefined
@@ -898,6 +905,79 @@ it("a saved account's hold also holds a withdrawal to a destination typed afterw
     view.unmount()
     await act(async () => {
         await jest.advanceTimersByTimeAsync(5_000)
+    })
+})
+
+// item 48: the profile saved on the device holds no bank accounts, so a saved account can read as unsaved
+describe('before the live profile', () => {
+    const typed = new URLSearchParams({ country: 'argentina' })
+
+    it('a saved account typed before the live profile is held as unsaved; once live, the hold still blocks and only its booked row releases it', async () => {
+        mockLive = false
+        await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, DESTINATION)
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+
+        // the live profile arrives with the saved account: the visit through it resumes the same hold
+        mockLive = true
+        const view = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.continue')).toBeNull()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
+
+        // another destination's booked row is not this send's
+        mockHistory.mockReturnValue([withdrawalTo('otra.cuenta.peanut', 'COMPLETED')])
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(3_000)
+        })
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        expect(mockStepper.step).not.toBe('success')
+        expect(window.localStorage.getItem(NEW_DESTINATION_KEY)).not.toBeNull()
+
+        // its own booked row releases it
+        mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(3_000)
+        })
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        expect(mockStepper.step).toBe('success')
+        expect(window.localStorage.getItem(NEW_DESTINATION_KEY)).toBeNull()
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+    })
+
+    it("a held saved account's send waits for the live profile, sends nothing, then resolves against that account's row", async () => {
+        await loseTheAnswerAndLeave()
+        mockLive = false
+        // its booked row is already there, but without the live profile the held account cannot be matched
+        mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
+
+        mockStepper.step = 'bank-details'
+        const view = render(<MantecaBankWithdrawFlow searchParams={typed} />)
+        await flush()
+        fireEvent.change(screen.getByTestId('destination-input'), { target: { value: DESTINATION } })
+        fireEvent.click(screen.getByText('common.continue'))
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={typed} />)
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(3_000)
+        })
+        view.rerender(<MantecaBankWithdrawFlow searchParams={typed} />)
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(mockStepper.step).not.toBe('success')
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+
+        mockLive = true
+        view.rerender(<MantecaBankWithdrawFlow searchParams={typed} />)
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(3_000)
+        })
+        view.rerender(<MantecaBankWithdrawFlow searchParams={typed} />)
+        expect(mockStepper.step).toBe('success')
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
     })
 })
 

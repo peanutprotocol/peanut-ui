@@ -36,16 +36,16 @@ const read = (overrides: Partial<PixDeposit> = {}): PixDeposit => ({
 const state = (phase: PixDepositPhase, deposit: PixDeposit | undefined = read()) =>
     mockDeposit.mockReturnValue({ deposit, phase, isError: false })
 const onNewDeposit = jest.fn()
-const renderScreen = () =>
-    renderWithIntl(
-        <PixQrDeposit
-            intentId="d1"
-            onBack={jest.fn()}
-            onDone={jest.fn()}
-            onNewDeposit={onNewDeposit}
-            onComplete={jest.fn()}
-        />
-    )
+const screenElement = () => (
+    <PixQrDeposit
+        intentId="d1"
+        onBack={jest.fn()}
+        onDone={jest.fn()}
+        onNewDeposit={onNewDeposit}
+        onComplete={jest.fn()}
+    />
+)
+const renderScreen = () => renderWithIntl(screenElement())
 
 describe('PixQrDeposit', () => {
     beforeEach(() => jest.clearAllMocks())
@@ -148,5 +148,21 @@ describe('PixQrDeposit', () => {
         renderScreen()
         expect(screen.getByText(en.addMoney.processingDepositTitle)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: en.pix.deposit.startNew })).toBeNull()
+    })
+
+    it('buzzes the success pattern once when the deposit is received, not while it is pending or processing', () => {
+        const vibrate = jest.fn()
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+        state('pending')
+        const { rerender } = renderScreen()
+        state('processing', read({ status: 'PROCESSING', pixReceived: true, codePayable: false }))
+        rerender(screenElement())
+        expect(vibrate).not.toHaveBeenCalled()
+
+        state('completed', read({ status: 'COMPLETED', codePayable: false }))
+        rerender(screenElement())
+        rerender(screenElement())
+        expect(vibrate).toHaveBeenCalledTimes(1)
+        expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
     })
 })

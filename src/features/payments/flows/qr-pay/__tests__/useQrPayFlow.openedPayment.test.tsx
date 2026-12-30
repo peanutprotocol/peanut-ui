@@ -410,6 +410,17 @@ describe('a paid Pix payment to the user’s own account', () => {
         expect(surface()?.paidReward?.perk).toBeNull()
     })
 
+    // QrPaySuccessView owns the success buzz; a buzz here too would double it
+    it('the flow does not buzz when the paid read lands', async () => {
+        const vibrate = jest.fn()
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+        mockPixApi.readPayment.mockResolvedValue({ ...read('paid', 'COMPLETED'), perk })
+        const surface = renderProbe()
+
+        await waitFor(() => expect(surface()?.isSuccess).toBe(true))
+        expect(vibrate).not.toHaveBeenCalled()
+    })
+
     it.each([
         ['false', { selfPay: false }],
         ['absent (an older API)', {}],

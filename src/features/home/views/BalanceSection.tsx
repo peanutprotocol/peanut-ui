@@ -103,7 +103,7 @@ export function BalanceSection({
                             role="status"
                         >
                             {isRetrying && <Loading className="h-3.5 w-3.5" />}
-                            <span>{t('balanceUnavailable')}</span>
+                            <span>{t(isRetrying ? 'balanceLoading' : 'balanceUnavailable')}</span>
                         </span>
                     ) : (
                         <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
@@ -113,10 +113,9 @@ export function BalanceSection({
                             </span>
                         </span>
                     )}
-                    {/* toggle stays reachable even when the balance query errors
-                        (balance undefined, not fetching) — it also controls the
-                        activity amounts, matching the old page's behavior */}
-                    {!isFetching && (
+                    {/* hidden while the line shows a message, so the message is centred
+                        (Kush, 29 Dec); with an amount it also controls the activity amounts */}
+                    {!isFetching && !showUnavailable && (
                         <button
                             type="button"
                             onClick={onToggleVisibility}

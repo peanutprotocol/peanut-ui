@@ -35,6 +35,7 @@ const renderView = (overrides: Partial<React.ComponentProps<typeof RequestCreate
         currency: 'EUR',
         bankPayable: true,
         onDone: jest.fn(),
+        doneGoesHome: true,
         ...overrides,
     }
 
@@ -60,20 +61,49 @@ it('makes successful creation persistent and celebrates once', () => {
     expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
 })
 
-it('shows two buttons, primary Done first, then share', () => {
+it.each([
+    ['.99', 'Share $0.99 request'],
+    ['100.', 'Share $100 request'],
+    ['1500.5', 'Share $1,500.50 request'],
+])('writes the typed amount %s as money in the share button', (requestAmount, label) => {
+    renderView({ requestAmount, currency: 'USD' })
+
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+})
+
+// "15,000" reads as fifteen pesos in Argentina
+it.each([
+    ['ARS', '15000', 'Share 15.000 ARS request'],
+    ['BRL', '1500.5', 'Share 1.500,50 BRL request'],
+])('writes a %s amount with the separators of its field', (currency, requestAmount, label) => {
+    renderView({ requestAmount, currency })
+
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+})
+
+it('shows two buttons, share first, then Go to home', () => {
     renderView({ requestAmount: '', bankPayable: false })
 
     expect(screen.queryByTestId('bank-transfer-card')).not.toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-        messages.common.done,
         messages.request.shareOpenRequest,
+        messages.request.validation.goToHome,
     ])
 })
 
-it('exits the terminal state through Done', () => {
+it('exits the terminal state through Go to home', () => {
     const props = renderView()
 
     expect(screen.queryByRole('button', { name: /back/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: messages.request.validation.goToHome }))
+    expect(props.onDone).toHaveBeenCalledTimes(1)
+})
+
+// /request?returnTo=%2Fprofile: Done leads back to Profile, so it does not say "Go to home"
+it('says Done when it leads elsewhere than home, and still leaves through onDone', () => {
+    const props = renderView({ doneGoesHome: false })
+
+    expect(screen.queryByRole('button', { name: messages.request.validation.goToHome })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: messages.common.done }))
     expect(props.onDone).toHaveBeenCalledTimes(1)
 })

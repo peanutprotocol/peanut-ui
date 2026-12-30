@@ -9,7 +9,13 @@ import { trackAddressStepApproved, trackAddressStepStarted, trackDetailsViewed, 
 import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
-import { claimErrorKey, claimErrorOffersSupport, claimRailPaused } from '../claimErrors'
+import {
+    claimErrorKey,
+    claimErrorOffersSupport,
+    claimRailPaused,
+    claimRefusedForGood,
+    claimStillWaiting,
+} from '../claimErrors'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -20,6 +26,7 @@ import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { canShare, isHeld, resolveScreen } from '../resolveScreen'
 import type {
     ClaimableCorridor,
+    SwapFrom,
     UnavailableCorridor,
     DepositAccountView,
     DepositCorridor,
@@ -75,7 +82,7 @@ export interface DepositAccountsFlowProps {
     onClearClaimError?: () => void
     /** leaving the flow entirely — the list is a destination now, not a tab root */
     onExit: () => void
-    onClaim: (corridor: DepositCorridor) => void
+    onClaim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
     /** the corridor rides along: the verification it starts is that corridor's level */
     onResolveGate: (gate: GateState, corridor: DepositCorridor) => void
     onRetry: () => void
@@ -489,20 +496,32 @@ export function DepositAccountsFlow({
                 userName={userName}
                 isClaiming={claimingCorridor === corridor}
                 // the localized sentence for the wire code, never the backend's own
-                error={failure && claimErrorBody(failure.code, failure.status)}
+                error={
+                    failure &&
+                    [
+                        // a swap that got half way: the closed account first, then what the failure asks for
+                        failure.closedCurrency && t('claim.swapClosed', { from: failure.closedCurrency }),
+                        claimErrorBody(failure.code, failure.status),
+                    ]
+                        .filter(Boolean)
+                        .join(' ')
+                }
                 onContactSupport={
                     failure && (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
                         ? () => onContactSupport(corridor, 'blocked')
                         : undefined
                 }
+                isWaiting={claimStillWaiting(failure?.code)}
+                isRefused={!!failure && claimRefusedForGood(claimErrorKey(failure.code, failure.status))}
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
+                onTopUp={terms?.swapFrom && hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere
-                onClaim={() => {
+                onClaim={(confirmedSwap) => {
                     setOpeningCorridor(corridor)
-                    onClaim(corridor)
+                    onClaim(corridor, confirmedSwap)
                 }}
                 onBack={() => {
                     setOpeningCorridor(undefined)
@@ -522,7 +541,7 @@ export function DepositAccountsFlow({
         ) {
             return (
                 <AccountOpenedScreen
-                    currency={rail.currency}
+                    account={account}
                     onContinue={() => {
                         setOpeningCorridor(undefined)
                         setParams({ step: 'details' })

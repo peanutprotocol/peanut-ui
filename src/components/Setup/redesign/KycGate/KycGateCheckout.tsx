@@ -13,7 +13,7 @@ import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
-import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
+import { formatGateUsd, gatePaymentLeft, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { usePaymentRecorder } from '@/features/payments/shared/hooks/usePaymentRecorder'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
 import { chargeOrderState, type PendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
@@ -22,6 +22,7 @@ import { chargesApi } from '@/services/charges'
 import { rhinoApi } from '@/services/rhino'
 import type { RhinoChainType, TRequestChargeResponse } from '@/services/services.types'
 import { clearConfetti } from '@/utils/confetti'
+import { notifyHaptic } from '@/utils/haptics'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 
 const SETTLE_POLL_MS = 3_000
@@ -64,7 +65,10 @@ function freshChargeProgress(charge: TRequestChargeResponse | undefined, fallbac
         Number.isFinite(parsedObligation) && parsedObligation > 0 ? parsedObligation : fallbackObligationUsd
     const status = charge?.status
     const parsedSettled = status === 'COMPLETED' && charge?.settledAmount != null ? Number(charge.settledAmount) : 0
-    const settledUsd = Number.isFinite(parsedSettled) && parsedSettled > 0 ? Math.floor(parsedSettled * 100) / 100 : 0
+    const settledUsd =
+        Number.isFinite(parsedSettled) && parsedSettled > 0
+            ? Math.floor(Math.round(parsedSettled * 1e6) / 1e4) / 100
+            : 0
     const threshold = Math.max(0, Math.round((obligationUsd - GATE_TOLERANCE_USD) * 100) / 100)
     const isFullyPaid = status === 'COMPLETED' && settledUsd >= threshold
     const isShortSettled = status === 'COMPLETED' && settledUsd > 0 && !isFullyPaid
@@ -150,10 +154,12 @@ export function KycGateCheckout({
 
     const hasFreshCharge = chargeUpdatedAt >= mountStartedAt.current && !isChargeError && !!charge
     const freshCharge = hasFreshCharge ? charge : undefined
-    const progress = freshChargeProgress(freshCharge, gate.requiredUsd)
+    // until the charge is read, what the gate says is left: never the full price after a part of it arrived
+    const progress = freshChargeProgress(freshCharge, freshCharge ? gate.requiredUsd : gatePaymentLeft(gate))
 
+    // While the API says money is on its way, a closed charge is not an answer yet: wait for the one that is.
     const isTerminalUnpayable =
-        progress.isTerminalUnpayable ||
+        (progress.isTerminalUnpayable && gate.paymentStatus !== 'PROCESSING') ||
         (!hasFreshCharge && (gate.paymentStatus === 'CANCELLED' || gate.paymentStatus === 'FAILED'))
 
     // Release a hold on a short-settled charge ONLY once the fresh charge's settledUsd rises past paidUsdAtSend.
@@ -236,15 +242,17 @@ export function KycGateCheckout({
         if (holdSupersededByNewShort || isWaitingForUnlock) clearPendingSend()
     }, [holdSupersededByNewShort, isWaitingForUnlock, clearPendingSend])
 
-    const gateTopUpProcessing =
-        gate.paymentStatus === 'PROCESSING' && progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)
+    // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
+    const gateProcessing =
+        gate.paymentStatus === 'PROCESSING' &&
+        (progress.status !== 'COMPLETED' || (progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)))
     const isSettling =
         !isTerminalUnpayable &&
         (isPayingBalance ||
             activeHold ||
             pendingSend.isPending ||
             progress.isProcessing ||
-            gateTopUpProcessing ||
+            gateProcessing ||
             isWaitingForUnlock ||
             rhinoInFlight)
 
@@ -253,7 +261,8 @@ export function KycGateCheckout({
     const eligibleForPayment = hasFreshCharge && !isTerminalUnpayable && !isSettling && remainingUsd > 0
     // Keep Rhino depositAddressData active while rhinoInFlight so useCryptoDepositPolling stays alive and
     // observes failed/refunded or completed states (gate only initial provisioning on fresh charge eligibility).
-    const canShowRhinoAddress = hasFreshCharge && !isTerminalUnpayable && !isWaitingForUnlock && remainingUsd > 0
+    const canShowRhinoAddress =
+        hasFreshCharge && !progress.isTerminalUnpayable && !isWaitingForUnlock && remainingUsd > 0
 
     const {
         data: depositAddressData,
@@ -349,6 +358,8 @@ export function KycGateCheckout({
                 chargeId,
                 onBroadcast: pendingSend.onBroadcast,
             })
+            // this pay ends on no success screen, so it keeps the buzz sendMoney used to give every send
+            notifyHaptic('success')
             const { hash, source } = resolveSettledTxHash(txResult, 'kyc-gate-payment')
             posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
             persistHold({ source: 'balance', paidUsdAtSend: paidAtStart, txHash: hash })
@@ -504,15 +515,8 @@ export function KycGateCheckout({
         ) : null
 
     return (
-        // px-4 pt-4 restores edge inset stripped on /verify; pb-24 leaves room for the fixed confirming bar
-        <div
-            className={
-                isSettling
-                    ? 'flex min-h-[inherit] flex-col px-4 pt-4 pb-24'
-                    : 'flex min-h-[inherit] flex-col px-4 pt-4 pb-6'
-            }
-            data-testid="kyc-gate-checkout"
-        >
+        // px-4 pt-4 restores edge inset stripped on /verify
+        <div className="flex min-h-[inherit] flex-col px-4 pt-4 pb-6" data-testid="kyc-gate-checkout">
             {isAddressError && !isSettling && (
                 <div className="pb-4">
                     <Callout priority="error">
@@ -534,7 +538,7 @@ export function KycGateCheckout({
                 isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={rhinoConfirming}
                 processingTitle={t('processingTitle')}
-                processingDescription={t('processingBody')}
+                processingDescription=""
                 hideDepositLimits
                 topSlot={leadingBalanceCard}
                 shortDeposit={shortDeposit}
@@ -552,16 +556,11 @@ export function KycGateCheckout({
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />
+            {/* the processing screen shows it; this only says it to a screen reader */}
             {isSettling && (
-                <div
-                    className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-4"
-                    style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
-                    data-testid="kyc-gate-confirming"
-                >
-                    <Button variant="primary" className="w-full" loading disabled data-testid="kyc-gate-pay-balance">
-                        {t('confirming')}
-                    </Button>
-                </div>
+                <span role="status" className="sr-only" data-testid="kyc-gate-confirming">
+                    {t('confirming')}
+                </span>
             )}
         </div>
     )

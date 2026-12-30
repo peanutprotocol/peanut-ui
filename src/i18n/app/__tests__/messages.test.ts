@@ -6,7 +6,7 @@ import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
 import zhHans from '../messages/zh-Hans.json'
-import { leafPaths, leafValue } from './catalog-helpers'
+import { isTranslated, leafPaths, leafValue } from './catalog-helpers'
 
 const CATALOGS = { en, 'es-419': es419, 'es-AR': esAR, 'pt-BR': ptBR, 'zh-Hans': zhHans } as const
 
@@ -49,6 +49,7 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
     Processing: 'generic in-flight status vs. KYC under-review status (En proceso)',
     Failed: 'generic status vs. KYC status agreeing with "verificación" (Fallido / Fallida)',
     Verified: 'badge/KYC status vs. residence chip agreeing with "residencia" (Verificado / Verificada)',
+    Wire: 'tab next to ACH vs. a rail in a list of transfers (Wire / Transferencia wire)',
     'US dollar': 'rates list label (capitalised) vs. currency name inside a sentence (Dólar / dólar)',
     'British pound': 'rates list label (capitalised) vs. currency name inside a sentence',
     'Mexican peso': 'rates list label (capitalised) vs. currency name inside a sentence',
@@ -57,6 +58,8 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
         'visible title vs. its spoken form: es shows "¡Bienvenid@ a Peanut!", screen readers get "¡Te damos la bienvenida a Peanut!" (the @ is read as "arroba")',
     'Settings → Passwords → Search "Peanut"': 'iOS and Android name the settings app differently',
     Username: 'signup handles and recipient/profile labels need different regional wording',
+    'Any amount':
+        'pay what you like on a request (Cualquier monto) vs. no cap on who pays into an account (Sin límite), short enough for its row at 375 px',
     'Mexican peso bank transfers': 'sentence fragment vs. standalone label casing',
     'US dollar bank transfers': 'sentence fragment vs. standalone label casing',
     'Euro bank transfers': 'sentence fragment vs. standalone label casing',
@@ -112,7 +115,7 @@ describe('deepMerge fallback', () => {
 describe('catalog key parity', () => {
     const enPaths = leafPaths(en).sort()
     it.each(FULL_LOCALES)('%s has exactly the en key set', (locale) => {
-        expect(leafPaths(CATALOGS[locale]).sort()).toEqual(enPaths)
+        expect(leafPaths(CATALOGS[locale]).sort()).toEqual(enPaths.filter((path) => isTranslated(path, locale)))
     })
 
     it.each(DELTA_LOCALES)('%s holds only keys that exist in en', (locale) => {
@@ -208,6 +211,7 @@ describe('duplicate-value drift', () => {
         async (locale) => {
             const messages = (await loadMessages(locale)) as unknown as Record<string, unknown>
             const drifted = duplicated
+                .map(([value, all]) => [value, all.filter((path) => isTranslated(path, locale))] as const)
                 .map(([value, paths]) => ({
                     value,
                     renderings: [...new Set(paths.map((path) => leafValue(messages, path)))],

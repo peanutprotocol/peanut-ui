@@ -1,6 +1,13 @@
 import type { DepositAccountView, DepositCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
-import { accountsDrawerModel, type AccountRow, type AccountsDrawerInput } from '../accountsDrawerModel'
+import {
+    accountsDrawerButtons,
+    accountsDrawerModel,
+    refusalReasonKey,
+    rowPill,
+    type AccountRow,
+    type AccountsDrawerInput,
+} from '../accountsDrawerModel'
 
 const e = (state: FeatureReportEntry['state'], more: Partial<FeatureReportEntry> = {}): FeatureReportEntry => ({
     state,
@@ -96,7 +103,21 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
 
-    it('at the limit: USD and EUR held, the other currencies a row each with its pill and Contact support', () => {
+    it('at a limit of one, leads to the claim step only for an account that can be swapped in', () => {
+        const m = model({
+            ...holding('ACH_US'),
+            accountLimit: 1,
+            swappable: new Set(['SEPA_EU' as const]),
+        })
+        const link = (currency: string) => m.mine.find((row) => row.currency === currency)?.link
+        expect(link('EUR')).toBe('set-up')
+        expect(m.mine.filter((row) => row.swap).map((row) => row.currency)).toEqual(['EUR'])
+        expect(model({}).mine.some((row) => row.swap)).toBe(false)
+        expect(link('GBP')).toBe('ask-support')
+        expect(model({ accountLimit: 1 }).slotsLeft).toBeUndefined()
+    })
+
+    it('at the limit: USD and EUR held, the other currencies a row each, which opens the limit drawer', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(main(m).map((row) => [row.currency, row.word, row.link])).toEqual([
@@ -153,7 +174,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
-    it('at the limit, an account to open asks support and keeps its pill; a held account of another currency keeps its place in the list', () => {
+    it('at the limit, an account to open leads to the limit drawer; a held account of another currency keeps its place in the list', () => {
         const m = model({
             ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'),
             report: report({ EUR: e('ready') }),
@@ -170,17 +191,47 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
+    it('at the limit, an account never opened shows no pill; an open one and every row with its own reason keep theirs', () => {
+        const inReview = e('setting_up', { inReview: true })
+        const pills = (over: Partial<AccountsDrawerInput>) =>
+            Object.fromEntries(model(over).mine.map((row) => [row.currency, rowPill(row)]))
+        const atLimit = holding('ACH_US', 'SEPA_EU')
+        expect(pills(atLimit)).toEqual({
+            USD: 'available',
+            EUR: 'available',
+            GBP: null,
+            MXN: null,
+            COP: null,
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: inReview, MXN: e('refused') }) })).toMatchObject({
+            GBP: 'under_review',
+            MXN: 'not_approved',
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: ADDRESS }) })).toMatchObject({ GBP: 'action_needed' })
+        const closed = {
+            ...atLimit,
+            accounts: { ACH_US: active, SEPA_EU: { status: 'revoked' } as DepositAccountView },
+        }
+        expect(pills(closed)).toMatchObject({ EUR: 'closed' })
+        // below the limit the same account can be opened, so its pill is true
+        expect(pills(holding('ACH_US'))).toMatchObject({ GBP: 'available', MXN: 'available', COP: 'not_set_up' })
+    })
+
     it('reads a limit the API does not send as two', () => {
         expect(rest(model({ ...holding('ACH_US', 'SEPA_EU') })).every((row) => row.link === 'ask-support')).toBe(true)
     })
 
-    it('a refusal: Not approved with Contact support, and the other ways to add money', () => {
+    it('a refusal: Not approved with no link on its row, support named once, and the other ways to add money', () => {
         const m = model({ report: report({ USD: e('refused'), EUR: e('refused'), GBP: e('ready'), MXN: e('ready') }) })
         expect(m.word).toBe('not_approved')
         expect(main(m).map((row) => [row.word, row.link])).toEqual([
-            ['not_approved', 'support'],
-            ['not_approved', 'support'],
+            ['not_approved', undefined],
+            ['not_approved', undefined],
         ])
+        expect(m.supportCase).toEqual({
+            lines: [{ kind: 'refused', currencies: ['USD', 'EUR'] }],
+            about: 'USD account not approved, EUR account not approved',
+        })
         expect(m.otherWays).toBe(true)
     })
 
@@ -276,6 +327,31 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
+    // a user who holds accounts can have the ID check open again (a restart, a retake)
+    it('at the limit, an open ID check changes nothing: an account never opened opens the limit drawer', () => {
+        const m = model({ ...holding('ACH_US', 'SEPA_EU'), locked: true })
+        expect(rest(m).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['GBP', 'ask-support', null],
+            ['MXN', 'ask-support', null],
+            ['COP', 'ask-support', null],
+        ])
+        expect(main(m).map((row) => [row.link, rowPill(row)])).toEqual([
+            ['details', 'available'],
+            ['details', 'available'],
+        ])
+    })
+
+    it('below the limit, an open ID check keeps each word and offers nothing', () => {
+        const m = model({ ...holding('ACH_US'), locked: true })
+        expect(m.mine.slice(1).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['EUR', undefined, 'available'],
+            ['GBP', undefined, 'available'],
+            ['MXN', undefined, 'available'],
+            ['COP', undefined, 'not_set_up'],
+        ])
+        expect(m.slotsLeft).toBeUndefined()
+    })
+
     it('transfers: the residence local account, and the Pix key send outside Brazil', () => {
         const ar = model({
             report: report({}, { ARS: e('on') }),
@@ -363,13 +439,17 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
     })
 
-    it('a held account that was closed reads Closed and links to support, without the other ways', () => {
+    it('a held account that was closed reads Closed with no link on its row, and support knows which one, without the other ways', () => {
         const m = model({
             held: ['ACH_US'],
             accounts: { ACH_US: { status: 'revoked' } as DepositAccountView },
             slotsHeld: 1,
         })
-        expect(main(m)[0]).toEqual({ corridor: 'ACH_US', currency: 'USD', word: 'closed', link: 'support' })
+        expect(main(m)[0]).toEqual({ corridor: 'ACH_US', currency: 'USD', word: 'closed' })
+        expect(m.supportCase).toEqual({
+            lines: [{ kind: 'closed', currencies: ['USD'] }],
+            about: 'USD account closed',
+        })
         expect(m.otherWays).toBe(false)
     })
 
@@ -486,5 +566,130 @@ it('a held account that takes money opens its details; one still getting ready o
     })
     expect(m.mine.filter((row) => row.link === 'details').map((row) => row.currency)).toEqual(['USD'])
     expect(m.mine.find((row) => row.currency === 'EUR')).toMatchObject({ word: 'getting_ready' })
-    expect(m.mine.find((row) => row.currency === 'MXN')).toMatchObject({ word: 'closed', link: 'support' })
+    expect(m.mine.find((row) => row.currency === 'MXN')).toEqual({
+        corridor: 'SPEI_MX',
+        currency: 'MXN',
+        word: 'closed',
+    })
+})
+
+// TASK-26181: support is a button under the list, never a link on a row, and there are two buttons at most
+describe('the buttons beside a refused or closed account', () => {
+    const REFUSED = e('refused', { reason: 'bridge_terminal_rejection' })
+    const READY = e('ready')
+    const REVIEW = e('setting_up', { inReview: true })
+    const HOSTED = e('action_required', { action: 'bridge-hosted:eur' })
+    const bank = (USD: FeatureReportEntry, EUR: FeatureReportEntry, GBP = READY) =>
+        report({ USD, EUR, GBP, MXN: READY })
+    const closed = (...corridors: DepositCorridor[]) => ({
+        held: corridors,
+        accounts: Object.fromEntries(corridors.map((c) => [c, { status: 'revoked' } as DepositAccountView])),
+        slotsHeld: corridors.length,
+    })
+    const SUPPORT_THEN_ROUTE = { primary: 'support', secondary: 'route' }
+
+    it.each<[string, Partial<AccountsDrawerInput>, object]>([
+        ['all refused', { report: bank(REFUSED, REFUSED) }, SUPPORT_THEN_ROUTE],
+        ['one refused, the others not set up', { report: bank(REFUSED, READY) }, SUPPORT_THEN_ROUTE],
+        ['one refused, one works', { report: bank(REFUSED, e('on')) }, { primary: 'support' }],
+        [
+            'one refused, one needs a step',
+            { report: bank(REFUSED, ADDRESS) },
+            { primary: 'step', secondary: 'support' },
+        ],
+        [
+            'one refused, two need different steps',
+            { report: bank(REFUSED, ADDRESS, HOSTED) },
+            { primary: 'step', secondary: 'support' },
+        ],
+        // with an account that works, a step stays on its row, as before
+        ['refused, a step, and one works', { report: bank(REFUSED, ADDRESS, e('on')) }, { primary: 'support' }],
+        ['one refused, one under review', { report: bank(REFUSED, REVIEW) }, SUPPORT_THEN_ROUTE],
+        ['one refused, one getting ready', { report: bank(REFUSED, e('setting_up')) }, SUPPORT_THEN_ROUTE],
+        ['one closed, nothing works', { report: bank(READY, READY), ...closed('ACH_US') }, SUPPORT_THEN_ROUTE],
+        ['one closed, one works', { report: bank(READY, e('on')), ...closed('ACH_US') }, { primary: 'support' }],
+        ['one closed, one refused', { report: bank(READY, REFUSED), ...closed('ACH_US') }, SUPPORT_THEN_ROUTE],
+        // unchanged
+        ['nothing refused, at the limit', holding('ACH_US', 'SEPA_EU'), { primary: 'got-it' }],
+        ['nothing set up', { report: bank(READY, READY) }, { primary: 'got-it' }],
+        ['one step, nothing refused', { report: bank(ADDRESS, READY) }, { primary: 'step' }],
+        ['two different steps, nothing refused', { report: bank(ADDRESS, HOSTED) }, { primary: 'got-it' }],
+        ['a review, nothing works', { report: bank(REVIEW, REVIEW) }, { primary: 'route' }],
+        ['a review beside an account that works', { report: bank(e('on'), REVIEW) }, { primary: 'got-it' }],
+        [
+            'only a transfer refused',
+            { report: { ...bank(READY, READY), local: { ...e('refused'), accounts: { ARS: e('refused') } } } },
+            { primary: 'route' },
+        ],
+    ])('%s', (_case, over, expected) => {
+        expect(accountsDrawerButtons(model(over), true)).toEqual(expected)
+    })
+
+    it('without a route yet, support stands alone', () => {
+        expect(accountsDrawerButtons(model({ report: bank(REFUSED, REFUSED) }), false)).toEqual({ primary: 'support' })
+    })
+
+    it('before the ID check passes, a refusal never promotes a step', () => {
+        const m = model({ report: bank(REFUSED, ADDRESS), locked: true })
+        expect(accountsDrawerButtons(m, true)).toEqual(SUPPORT_THEN_ROUTE)
+    })
+
+    it('only rows with the promoted step lose their link when the steps differ', () => {
+        expect(model({ report: bank(REFUSED, ADDRESS, HOSTED) })).toMatchObject({
+            sharedStep: { currency: 'EUR' },
+            sharedStepMultiple: false,
+            otherSteps: true,
+        })
+        expect(model({ report: bank(REFUSED, ADDRESS, ADDRESS) }).otherSteps).toBeUndefined()
+    })
+
+    it('one line per reason, and support hears about every account, a late wait too', () => {
+        const NOW = Date.parse('2026-11-30T12:00:00Z')
+        const m = model({
+            now: NOW,
+            report: bank(READY, REFUSED, e('refused', { reason: 'duplicate_account' })),
+            ...closed('ACH_US'),
+        })
+        expect(m.supportCase).toEqual({
+            lines: [
+                { kind: 'closed', currencies: ['USD'] },
+                { kind: 'refused', currencies: ['EUR'] },
+                { kind: 'refused', reasonKey: 'identity.reasons.duplicate_account', currencies: ['GBP'] },
+            ],
+            about: 'USD account closed, EUR account not approved, GBP account not approved',
+        })
+        const late = model({
+            now: NOW,
+            report: bank(REFUSED, e('setting_up', { inReview: true, since: '2026-11-01T00:00:00Z' })),
+        })
+        expect(late.supportCase?.about).toBe('USD account not approved, EUR account waiting for over a week')
+    })
+
+    it('has no support case when nothing is refused or closed', () => {
+        expect(model({}).supportCase).toBeUndefined()
+        expect(model({ report: bank(ADDRESS, REVIEW) }).supportCase).toBeUndefined()
+    })
+})
+
+describe('refusalReasonKey: "Our provider did not approve this account." only where it is true', () => {
+    it.each([
+        [{}, undefined],
+        [{ reason: 'bridge_terminal_rejection' }, undefined],
+        [{ reason: 'terminal_rejection' }, undefined],
+        [{ reason: 'a_code_the_app_does_not_know' }, undefined],
+        // also a step that ran out of retries, which no provider refused (Chip, ui#4818)
+        [{ reason: 'verification_blocked' }, 'verification.drawers.refusedSupportBody'],
+        // its catalog line asks for a new ID check, which the drawers cannot start
+        [{ reason: 'document_country_unsupported' }, 'verification.drawers.refusedSupportBody'],
+        [{ reason: 'duplicate_account' }, 'identity.reasons.duplicate_account'],
+        [{ reason: 'duplicate_customer_detected' }, 'identity.reasons.duplicate_customer_detected'],
+        [{ reason: 'residence_bank_restricted' }, 'identity.reasons.residence_bank_restricted'],
+        [{ reason: 'identity_rejected', action: 'identity' }, 'verification.drawers.afterIdRefused'],
+    ])('%j reads %s', (more, key) => {
+        expect(refusalReasonKey(e('refused', more))).toBe(key)
+    })
+
+    it('says nothing for an entry that is not refused', () => {
+        expect(refusalReasonKey(e('setting_up', { reason: 'duplicate_account' }))).toBeUndefined()
+    })
 })

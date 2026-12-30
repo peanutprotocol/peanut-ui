@@ -10,7 +10,7 @@
  * `gate.kind === 'loading'` no-op forever (dead button until remount).
  */
 import React from 'react'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { fireEvent, render, renderHook, act, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 // ---------- module-level mocks ----------
@@ -119,12 +119,17 @@ let mockSpeedOptions = [
     { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
     { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
     { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', block: null },
-] as Array<{ speed: string; feeUsd: string; minimumUsd: string; block: string | null }>
+] as Array<{ speed: string; feeUsd: string | null; bankReceivesUsd?: string; minimumUsd: string; block: string | null }>
 let mockSpeedsReady = true
+const mockApplyFreshFee = jest.fn()
+const mockRefreshFees = jest.fn()
 jest.mock('../useUsdPayoutSpeeds', () => ({
     useUsdPayoutSpeeds: ({ enabled }: { enabled: boolean }) => ({
         options: enabled ? mockSpeedOptions : [],
         isReady: !enabled || mockSpeedsReady,
+        applyFreshFee: mockApplyFreshFee,
+        refreshFees: mockRefreshFees,
+        monthlyAllowance: null,
     }),
 }))
 
@@ -149,10 +154,6 @@ jest.mock('@/utils/settled-tx-hash.utils', () => ({
     resolveSettledTxHash: ({ txHash }: { txHash?: string }) => ({ hash: txHash ?? null }),
 }))
 
-jest.mock('@/hooks/useSafeBack', () => ({
-    useSafeBack: () => jest.fn(),
-}))
-
 // mutable: the recovery cases assert the send marker rides along
 let mockIsBankFromSend = false
 jest.mock('@/hooks/useSendFlowOrigin', () => ({
@@ -171,9 +172,20 @@ jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
 }))
 
-jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
+// what the real terms step reads; useTosGuard is real too
+jest.mock('@/app/actions/users', () => ({
+    getBridgeTosLink: async () => ({ data: { tosLink: 'https://compliance.test/tos' } }),
 }))
+jest.mock('@/components/Global/IframeWrapper', () => ({
+    __esModule: true,
+    default: ({ visible, onClose }: { visible: boolean; onClose: (source: string) => void }) =>
+        visible ? <button data-testid="accept-terms" onClick={() => onClose('tos_accepted')} /> : null,
+}))
+jest.mock('@/components/Kyc/BridgeTermsCard', () => ({ BridgeTermsCard: () => null }))
+jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'bridge' }))
+jest.mock('@/hooks/useOptionalQueryClient', () => ({ useOptionalQueryClient: () => undefined }))
+jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ DEPOSIT_ACCOUNTS_QUERY_KEY: ['accounts'] }))
+jest.mock('@/features/paperwork-verification/analytics', () => ({ useKycControl: () => ({ track: jest.fn() }) }))
 
 let mockShowWrapper = false
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
@@ -182,6 +194,10 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
         showWrapper: mockShowWrapper,
         handleSelfHealResubmit: jest.fn(),
     }),
+    resolveBridgeTosClose: async (fetchUser: () => Promise<unknown>) => {
+        await fetchUser()
+        return 'accepted'
+    },
 }))
 
 jest.mock('@/hooks/useWaitingOnProviderModal', () => ({
@@ -199,8 +215,12 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 const mockFetchUser = jest.fn()
 // the saved accounts a `?account=` id is looked up in; null is a user still loading
 let mockAccounts: Array<{ id: string; type: string }> | null = []
+// 'restored': only the profile saved on the device (no bank accounts); 'failed': /users/me failed
+let mockProfileRead: 'live' | 'restored' | 'failed' = 'live'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockAccounts !== null && mockProfileRead !== 'restored',
+        isUserLive: mockAccounts !== null && mockProfileRead === 'live',
         user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
         fetchUser: mockFetchUser,
     }),
@@ -225,6 +245,16 @@ jest.mock('@/app/actions/offramp', () => ({
 // mutable gate + balance: the stale-closure regression flips these mid-test.
 // gateFor is a fresh function each render, so the hook's gate memo recomputes.
 let mockGateKind: string = 'ready'
+// another bank account of the user, which the unscoped deposit gate reads
+let mockDepositGateKind: string = 'ready'
+// react-query tells its readers of a new profile in a later task, and they render at once
+let mockProfileVersion = 0
+const mockProfileReaders = new Set<() => void>()
+const refreshProfile = (gate: string) => async () => {
+    mockGateKind = gate
+    mockProfileVersion += 1
+    setTimeout(() => mockProfileReaders.forEach((tell) => tell()), 0)
+}
 let mockAdvisory: { effectiveDate: string; actionKey: string; requirementKey?: string } | undefined
 let mockInformationRequestId: string | undefined
 let mockCapabilitiesBankRequest:
@@ -238,16 +268,27 @@ let mockCapabilitiesBankRequest:
       }
     | undefined
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({
-        capabilities: mockCapabilitiesBankRequest
-            ? { features: { bank: { state: 'on', accounts: {}, informationRequest: mockCapabilitiesBankRequest } } }
-            : undefined,
-        gateFor: () => ({
-            kind: mockGateKind,
-            advisory: mockAdvisory,
-            ...(mockInformationRequestId ? { informationRequestId: mockInformationRequestId } : {}),
-        }),
-    }),
+    useCapabilities: () => {
+        jest.requireActual('react').useSyncExternalStore(
+            (tell: () => void) => {
+                mockProfileReaders.add(tell)
+                return () => mockProfileReaders.delete(tell)
+            },
+            () => mockProfileVersion
+        )
+        // the render's own gate: a callback of an older render keeps the older one
+        const kind = mockGateKind
+        return {
+            capabilities: mockCapabilitiesBankRequest
+                ? { features: { bank: { state: 'on', accounts: {}, informationRequest: mockCapabilitiesBankRequest } } }
+                : undefined,
+            gateFor: (feature: string) => ({
+                kind: feature === 'deposit' ? mockDepositGateKind : kind,
+                advisory: mockAdvisory,
+                ...(mockInformationRequestId ? { informationRequestId: mockInformationRequestId } : {}),
+            }),
+        }
+    },
 }))
 
 const mockSendMoney = jest.fn()
@@ -258,22 +299,32 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
 
 const mockSetError = jest.fn()
 const mockSetSelectedBankAccount = jest.fn()
+const mockSetRefusedBankAccount = jest.fn()
+const mockSetSelectedMethod = jest.fn()
+let mockSelectedMethod: { type: string } | null = { type: 'bridge' }
 const bankAccount = { id: 'acct-1', bridgeAccountId: 'ext-1' }
 // mutable: the context-loss recovery cases simulate a refresh that remounted
 // the withdraw-scoped provider without a selected account
 let mockBankAccount: typeof bankAccount | null = bankAccount
+// mutable: the refused-amount case reads back the error the flow set
+let mockFlowError = { showError: false, errorMessage: '' }
 jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
     useWithdrawFlow: () => ({
         selectedBankAccount: mockBankAccount,
-        error: { showError: false, errorMessage: '' },
+        error: mockFlowError,
         setError: mockSetError,
         setSelectedBankAccount: mockSetSelectedBankAccount,
+        setRefusedBankAccount: mockSetRefusedBankAccount,
+        selectedMethod: mockSelectedMethod,
+        setSelectedMethod: mockSetSelectedMethod,
     }),
 }))
 
 import posthog from 'posthog-js'
+import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { useBridgeOfframpFlow } from '../useBridgeOfframpFlow'
 import { useWithdrawAmount } from '../useWithdrawAmount'
+import { usdPayoutSpeedOptions } from '../usd-payout-speed'
 import { SpendRecoveryAbortedError } from '@/hooks/wallet/signSpendRetry'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 
@@ -296,6 +347,9 @@ const armHappyOfframp = () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockSelectedMethod = { type: 'bridge' }
+    mockSetError.mockReset()
+    mockFlowError = { showError: false, errorMessage: '' }
     window.localStorage.clear()
     mockReadUserOpOutcome.mockReset().mockResolvedValue('unknown')
     mockApiFetch.mockReset().mockResolvedValue({
@@ -303,6 +357,8 @@ beforeEach(() => {
         json: async () => ({ extraData: { intentStatus: 'PENDING' } }),
     })
     mockGateKind = 'ready'
+    mockDepositGateKind = 'ready'
+    mockFetchUser.mockReset()
     mockAdvisory = undefined
     mockBalance = 100n * 10n ** 6n
     mockCountryId = 'US'
@@ -316,6 +372,7 @@ beforeEach(() => {
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
     mockAccounts = []
+    mockProfileRead = 'live'
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -588,6 +645,495 @@ describe('useBridgeOfframpFlow — card re-approval cancelled before the money l
     })
 })
 
+describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-25983)', () => {
+    const OP = { userOpHash: `0x${'cd'.repeat(32)}`, nonce: '1' }
+    const keys = () => mockCreateOfframp.mock.calls.map(([body]) => body.idempotencyKey)
+    const confirm = (view: ReturnType<typeof renderFlow>) =>
+        act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+    it.each([
+        ['a dismissed passkey', new Error('NotAllowedError')],
+        ['a dismissed card re-approval', new SpendRecoveryAbortedError(new Error('grant dismissed'))],
+    ])('%s: the next confirm sends the same key', async (_name, failure) => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValueOnce(failure)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['was lost', { error: 'Load failed' }],
+        ['is a gateway error', { error: 'Gateway Timeout', status: 504 }],
+    ])('a create whose answer %s is confirmed again with the same key', async (_name, answer) => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce(answer)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    // a reconnect or a focus reads the fee again by itself, and the first attempt's part makes it higher
+    it.each([
+        [
+            'the fee was unknown',
+            usdPayoutSpeedOptions({ fees: null, amountUsd: 50 }),
+            { feeUsd: '0.00', bankReceivesUsd: '50.00' },
+        ],
+        [
+            'the fee was shown',
+            [{ speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null }],
+            { feeUsd: '0.25', bankReceivesUsd: '49.75' },
+        ],
+    ])(
+        'a lost answer, then a new fee read, when %s: the resend is the same request',
+        async (_name, before, readAgain) => {
+            armHappyOfframp()
+            mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+            mockSpeedOptions = before
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await confirm(view)
+            const shown = view.result.current.usdSpeed
+            mockSpeedOptions = [{ speed: 'ach', ...readAgain, minimumUsd: '1.00', block: null }]
+            view.rerender()
+            // what the transfer will charge stays on screen
+            expect(view.result.current.usdSpeed).toMatchObject({
+                feeUsd: shown!.feeUsd,
+                receivedUsd: shown!.receivedUsd,
+            })
+            await confirm(view)
+
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(2)
+            expect(mockCreateOfframp.mock.calls[1][0]).toEqual(mockCreateOfframp.mock.calls[0][0])
+            expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+            // the API answered: the fee on screen is the one read last again
+            expect(view.result.current.usdSpeed).toMatchObject({ feeUsd: readAgain.feeUsd })
+        }
+    )
+
+    // a failed fee read leaves only standard ACH, whatever speed the link asks for
+    it.each([
+        ['ACH went out while the wire could not be read', ['ach'], ['ach', 'wire'], 'ach'],
+        ['the wire went out and the next read failed', ['ach', 'wire'], ['ach'], 'wire'],
+    ])('a lost answer, when %s: the resend keeps the speed', async (_name, before, readAgain, sent) => {
+        const all = [
+            { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null },
+            { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null },
+        ]
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        mockSpeedOptions = all.filter((option) => before.includes(option.speed))
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = all.filter((option) => readAgain.includes(option.speed))
+        view.rerender()
+        expect(view.result.current.usdSpeed!.selected).toBe(sent)
+        await confirm(view)
+
+        expect(mockCreateOfframp).toHaveBeenCalledTimes(2)
+        expect(mockCreateOfframp.mock.calls[1][0]).toEqual(mockCreateOfframp.mock.calls[0][0])
+    })
+
+    it('a changed fee keeps the speed that was sent, when the next read brings the wire back', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.25', bankReceivesUsd: '49.75', minimumUsd: '1.00', block: null }
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({
+            error: 'stale',
+            code: 'FEE_QUOTE_STALE',
+            status: 409,
+            staleFee: { feeUsd: '0.25', bankReceivesUsd: '49.75' },
+        })
+        mockSpeedOptions = usdPayoutSpeedOptions({ fees: null, amountUsd: 50 })
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [
+            ach,
+            { speed: 'wire', feeUsd: '20.25', bankReceivesUsd: '29.75', minimumUsd: '21.00', block: null },
+        ]
+        view.rerender()
+
+        expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach', feeUsd: '0.25' })
+    })
+
+    describe('the terms step resumes the tap', () => {
+        const sameDay = (feeUsd: string) => [
+            { speed: 'ach_same_day', feeUsd, bankReceivesUsd: '45.00', minimumUsd: '1.00', block: null },
+        ]
+        const resume = (view: ReturnType<typeof renderFlow>) => act(async () => view.result.current.resumeAfterTos())
+        const tapAt = async (feeUsd: string) => {
+            armHappyOfframp()
+            mockGateKind = 'accept-tos'
+            mockSpeedOptions = sameDay(feeUsd)
+            const view = renderFlow({ amount: '50', step: 'review', speed: 'ach_same_day' })
+            await confirm(view)
+            return view
+        }
+        const read = (view: ReturnType<typeof renderFlow>, gate: string, feeUsd: string) => {
+            mockGateKind = gate
+            mockSpeedOptions = sameDay(feeUsd)
+            view.rerender()
+        }
+
+        it.each([
+            ['0.00', '5.00'],
+            ['5.00', '0.00'],
+        ])('a fee that went from $%s to $%s behind it needs a new tap', async (shown, now) => {
+            const view = await tapAt(shown)
+            read(view, 'ready', now)
+            await resume(view)
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.bank.feeChanged',
+            })
+            expect(view.result.current.isFeeChange).toBe(true)
+
+            await confirm(view)
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+            expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ quotedFeeUsd: now })
+        })
+
+        it('the notice stays when same day no longer covers its new fee and standard ACH takes over', async () => {
+            const view = await tapAt('0.00')
+            mockGateKind = 'ready'
+            mockSpeedOptions = [
+                { speed: 'ach', feeUsd: '0.15', bankReceivesUsd: '49.85', minimumUsd: '1.00', block: null },
+                { ...sameDay('5.15')[0], block: 'belowMinimum' },
+            ]
+            view.rerender()
+            await resume(view)
+            expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach' })
+            expect(view.result.current.isFeeChange).toBe(true)
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.bank.feeChanged',
+            })
+        })
+
+        it.each(['5.00', '0.00'])(
+            'a fee of $%s that is unknown now needs a new tap, and is not called $0',
+            async (shown) => {
+                const view = await tapAt(shown)
+                mockGateKind = 'ready'
+                mockSpeedOptions = [{ ...sameDay(shown)[0], feeUsd: null }]
+                view.rerender()
+                await resume(view)
+                expect(mockCreateOfframp).not.toHaveBeenCalled()
+                expect(mockSetError).toHaveBeenLastCalledWith({
+                    showError: true,
+                    errorMessage: 'withdraw.reviewUpdatedQuote',
+                })
+            }
+        )
+
+        it.each([
+            ['2234.39', false],
+            ['2233.39', true],
+        ])('€2,000 confirmed at $2,233.39 and at $%s after it: goes out without a new tap is %s', async (now, goes) => {
+            armHappyOfframp()
+            mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+            mockBalance = 3000n * 10n ** 6n
+            mockQuote = { rate: '0.8955', sourceAmount: '2233.39' }
+            mockGateKind = 'accept-tos'
+            const view = renderFlow({ destinationAmount: '2000', step: 'review' })
+            await confirm(view)
+            mockGateKind = 'ready'
+            mockQuote = { rate: '0.8951', sourceAmount: now }
+            view.rerender()
+            await resume(view)
+            expect(mockSendMoney).toHaveBeenCalledTimes(goes ? 1 : 0)
+            if (goes) return
+
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+            expect(view.result.current.isFeeChange).toBe(true)
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.reviewUpdatedQuote',
+            })
+            await confirm(view)
+            expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ amount: now })
+        })
+
+        it('compares with the last tap, not with one whose terms step was dismissed', async () => {
+            const view = await tapAt('5.00')
+            read(view, 'accept-tos', '0.00')
+            await confirm(view)
+            read(view, 'ready', '5.00')
+            await resume(view)
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+        })
+
+        it('and creates the transfer when the fee is the one that was shown', async () => {
+            const view = await tapAt('5.00')
+            read(view, 'ready', '5.00')
+            await resume(view)
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('the bank terms of the account', () => {
+        const Review = () => {
+            const flow = useBridgeOfframpFlow()
+            return (
+                <>
+                    <button data-testid="confirm" onClick={flow.handleCreateAndInitiateOfframp} />
+                    {/* as BridgeBankWithdrawView wires it */}
+                    <BridgeTosStep
+                        visible={flow.showBridgeTos}
+                        onComplete={() => {
+                            flow.hideTos()
+                            flow.resumeAfterTos()
+                        }}
+                        onSkip={flow.hideTos}
+                    />
+                </>
+            )
+        }
+        const acceptTerms = async (gateAfter: string) => {
+            armHappyOfframp()
+            mockGateKind = 'accept-tos'
+            render(
+                <NuqsTestingAdapter searchParams={{ amount: '50', step: 'review' }}>
+                    <Review />
+                </NuqsTestingAdapter>
+            )
+            fireEvent.click(screen.getByTestId('confirm'))
+            fireEvent.click(screen.getByRole('button', { name: 'common.continue' }))
+            const accept = await screen.findByTestId('accept-terms')
+            mockFetchUser.mockImplementation(refreshProfile(gateAfter))
+            fireEvent.click(accept)
+        }
+        const termsStep = () => screen.queryByText('kyc.bridgeTos.title')
+
+        it('open on Confirm, also while another bank account of the user works', async () => {
+            mockGateKind = 'accept-tos'
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await confirm(view)
+            expect(view.result.current.showBridgeTos).toBe(true)
+        })
+
+        // 'accept-tos' for the deposit gate: the old profile must not open the step a second time
+        it.each(['ready', 'accept-tos'])(
+            'accepted once, continue the withdrawal by themselves (deposit gate: %s)',
+            async (depositGate) => {
+                mockDepositGateKind = depositGate
+                await acceptTerms('ready')
+                await waitFor(() => expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xtx'))
+                expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+                await waitFor(() => expect(termsStep()).toBeNull())
+            }
+        )
+
+        it('go back to the review when the account still asks for them, and open again only on a tap', async () => {
+            mockDepositGateKind = 'accept-tos'
+            await acceptTerms('accept-tos')
+            await waitFor(() => expect(termsStep()).toBeNull())
+            await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+            expect(termsStep()).toBeNull()
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+
+            fireEvent.click(screen.getByTestId('confirm'))
+            expect(termsStep()).toBeInTheDocument()
+        })
+    })
+
+    it('the speed on the review stays the one being signed, when the fees come back meanwhile', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null }
+        const wire = { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null }
+        armHappyOfframp()
+        let dismiss: (error: Error) => void = () => {}
+        mockSendMoney.mockImplementationOnce(() => new Promise((_resolve, reject) => (dismiss = reject)))
+        mockSpeedOptions = [ach]
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [ach, wire]
+        view.rerender()
+
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(view.result.current.usdSpeed!.selected).toBe('ach')
+
+        // a dismissed passkey, then the same transfer again
+        await act(async () => dismiss(new Error('NotAllowedError')))
+        await confirm(view)
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+    })
+
+    it('a refused wire lets the ACH go out when the wire is no longer offered for the amount', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '21.00', minimumUsd: '1.00', block: null }
+        const wire = { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '1.00', minimumUsd: '21.00', block: null }
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Low.', code: 'BANK_PAYOUT_AMOUNT_REFUSED', status: 422 })
+        mockSpeedOptions = [ach, wire]
+        const view = renderFlow({ amount: '21', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [ach, { ...wire, block: 'belowMinimum' }]
+        view.rerender()
+
+        expect(view.result.current.usdSpeed!.selected).toBe('ach')
+        expect(view.result.current.onChangeAmount).toBeUndefined()
+        expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
+    })
+
+    it('after a lost answer, tapping the speed that the link asks for is a new choice', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        mockSpeedOptions = [{ speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null }]
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [
+            ...mockSpeedOptions,
+            { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null },
+        ]
+        view.rerender()
+        act(() => view.result.current.usdSpeed!.onSelect('wire'))
+
+        expect(view.result.current.usdSpeed!.selected).toBe('wire')
+    })
+
+    it('after a lost answer, another speed shows and sends its own fee', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        mockSpeedOptions = [
+            { speed: 'ach', feeUsd: '0.25', bankReceivesUsd: '49.75', minimumUsd: '1.00', block: null },
+            { speed: 'wire', feeUsd: '20.25', bankReceivesUsd: '29.75', minimumUsd: '21.00', block: null },
+        ]
+        view.rerender()
+        act(() => view.result.current.usdSpeed!.onSelect('wire'))
+        await confirm(view)
+
+        expect(mockCreateOfframp.mock.calls[1][0]).toMatchObject({ quotedFeeUsd: '20.25' })
+        expect(keys()[1]).not.toBe(keys()[0])
+    })
+
+    // the first attempt holds its part of the free month: a fee read now is too high, and changes the key
+    it.each([
+        ['lost its answer', { error: 'Load failed' }, 0],
+        ['is still running', { error: 'wait', code: 'IDEMPOTENCY_KEY_IN_PROGRESS', status: 409 }, 0],
+        ['got a gateway error', { error: 'Gateway Timeout', status: 504 }, 0],
+        ['was refused', { error: 'Invalid amount.', status: 400 }, 1],
+    ])('a create that %s reads the USD fee again only when it is over', async (_name, answer, reads) => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce(answer)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+
+        expect(mockRefreshFees).toHaveBeenCalledTimes(reads)
+    })
+
+    it('once a deposit may have left, the next confirm of the same amount is a new withdrawal', async () => {
+        armHappyOfframp()
+        mockReadUserOpOutcome.mockResolvedValue('not-executed')
+        mockSendMoney.mockImplementationOnce(
+            async (_to: string, _amount: string, opts: { onBroadcast: (b: unknown) => void }) => {
+                opts.onBroadcast({ via: 'wallet', userOp: OP })
+                throw new Error('rejected by the bundler')
+            }
+        )
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+    })
+
+    it('a request the API still works on is confirmed again with the same key', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'wait', code: 'IDEMPOTENCY_KEY_IN_PROGRESS', status: 409 })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+    })
+
+    it.each(['IDEMPOTENCY_KEY_IN_PROGRESS', 'IDEMPOTENCY_KEY_REUSED'])(
+        '%s shows our own words, never the text about a key',
+        async (code) => {
+            armHappyOfframp()
+            mockCreateOfframp.mockResolvedValueOnce({ error: 'This idempotency key was used.', code, status: 409 })
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await confirm(view)
+
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'pix.withdraw.unconfirmed',
+            })
+        }
+    )
+
+    it('an amount one speed cannot take can go out on another speed', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({
+            error: 'Too low.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        const view = renderFlow({ amount: '21', step: 'review', speed: 'wire' })
+        await confirm(view)
+        act(() => view.result.current.usdSpeed!.onSelect('ach'))
+
+        expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
+        expect(view.result.current.onChangeAmount).toBeUndefined()
+    })
+
+    it.each([
+        ['a refusal', { error: 'Invalid amount.', status: 400 }],
+        ['a used-up key', { error: 'used', code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }],
+    ])('%s from the API ends the key', async (_name, answer) => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce(answer)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+    })
+
+    it('a changed request or a new quoted payout gets a new key', async () => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
+        mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+        mockQuote = { rate: '0.90' }
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        mockQuote = { rate: '0.91' }
+        view.rerender()
+        await confirm(view)
+        act(() => view.result.current.setReference('Invoice 7'))
+        await confirm(view)
+
+        expect(new Set(keys()).size).toBe(3)
+    })
+
+    it('a changed wire fee gets a new key, because the transfer keeps the fee it was made with', async () => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [{ speed: 'wire', feeUsd: '25.00', minimumUsd: '26.00', block: null }]
+        view.rerender()
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        // the fee is the backend's to set: it is part of the key only
+        expect(JSON.stringify(mockCreateOfframp.mock.calls[1][0])).not.toContain('25.00')
+    })
+})
+
 describe('useBridgeOfframpFlow — saved account the provider refused (TASK-23054)', () => {
     it('shows the mapped copy, refetches the saved accounts and offers to add the account again instead of Retry', async () => {
         mockCreateOfframp.mockResolvedValue({
@@ -615,6 +1161,172 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })
 
+    it('refused bank details offer to add the account again, and keep the saved account', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            error: 'The bank details of this account were refused.',
+            code: 'BANK_PAYOUT_ACCOUNT_REFUSED',
+            status: 422,
+        })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        mockFetchUser.mockClear()
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(view.result.current.onAddBankAccountAgain).toBeDefined()
+        expect(mockFetchUser).not.toHaveBeenCalled()
+        // the bank form submits this account again instead of selecting it
+        expect(mockSetRefusedBankAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'acct-1' }))
+    })
+
+    // the same amount is refused again, so Retry goes until the user changes the amount
+    it('a refused amount drops Retry, not the account action, until the amount changes', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            error: 'This amount cannot be sent to a bank.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        mockSetError.mockImplementation((next: typeof mockFlowError) => {
+            mockFlowError = next
+        })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        expect(view.result.current.onChangeAmount).toBeUndefined()
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        view.rerender()
+
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
+        expect(view.result.current.onChangeAmount).toBeDefined()
+
+        await act(async () => {
+            view.result.current.setAmountUsd('40')
+        })
+        expect(view.result.current.onChangeAmount).toBeUndefined()
+    })
+
+    it.each<[string, Record<string, string>, string]>([
+        ['USD', { amount: '50' }, '/withdraw?step=amount&amount=50'],
+        ['an amount typed in EUR', { destinationAmount: '45' }, '/withdraw?step=amount&destinationAmount=45'],
+        [
+            'USD typed for a EUR account',
+            { amount: '50', currency: 'eur' },
+            '/withdraw?step=amount&amount=50&amountCurrency=usd',
+        ],
+    ])('changing a refused amount opens the amount step, account kept: %s', async (_, params, url) => {
+        const { currency, ...search } = params
+        if (currency || search.destinationAmount) {
+            mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+            mockQuote = { rate: '0.9', sourceAmount: '50.00' }
+        }
+        mockCreateOfframp.mockResolvedValue({
+            error: 'This amount cannot be sent to a bank.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        mockSetError.mockImplementation((next: typeof mockFlowError) => {
+            mockFlowError = next
+        })
+        const view = renderFlow({ ...search, step: 'review' })
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        view.rerender()
+
+        act(() => view.result.current.onChangeAmount!())
+        expect(mockRouterReplace).toHaveBeenCalledWith(url)
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+        expect(mockSetSelectedMethod).not.toHaveBeenCalled()
+
+        // after a reload the amount step would fall back to the method list without a method
+        mockSelectedMethod = null
+        view.rerender()
+        act(() => view.result.current.onChangeAmount!())
+        expect(mockSetSelectedMethod).toHaveBeenCalledWith({ type: 'bridge', countryPath: 'us', title: 'To Bank' })
+    })
+
+    // "Withdraw $<balance>" changes the amount on the review alone: the amount step behind it still holds the old one
+    it.each<[string, string, Record<string, string>, string]>([
+        [
+            'USD account',
+            '/withdraw?step=amount&method=bank&amount=100',
+            { amount: '100' },
+            '/withdraw?step=amount&method=bank&amount=64.10',
+        ],
+        [
+            'EUR account, typed in EUR before',
+            '/withdraw?step=amount&method=bank&destinationAmount=90',
+            { destinationAmount: '90' },
+            '/withdraw?step=amount&method=bank&amount=64.10&amountCurrency=usd',
+        ],
+    ])(
+        'changing the refused balance offer opens that amount, not the earlier one: %s',
+        async (_, earlier, typed, url) => {
+            const here = () => `${window.location.pathname}${window.location.search}`
+            const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))))
+            mockIsBankFromSend = true
+            if (typed.destinationAmount) {
+                mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+                mockQuote = { rate: '0.9', sourceAmount: '64.10' }
+            }
+            // the browser's own history, as the router writes it
+            mockRouterReplace.mockImplementation((to: string) => window.history.replaceState(null, '', to))
+            window.history.pushState(null, '', '/send')
+            window.history.pushState(null, '', earlier)
+            window.history.pushState(null, '', '/withdraw/us/bank?step=review')
+            mockCreateOfframp.mockResolvedValue({ error: 'No.', code: 'BANK_PAYOUT_AMOUNT_REFUSED', status: 422 })
+            mockSetError.mockImplementation((next: typeof mockFlowError) => {
+                mockFlowError = next
+            })
+            const searchParams = { ...typed, step: 'review' }
+            const view = renderHook(() => useBridgeOfframpFlow(), {
+                // the review's URL keeps the offered amount across renders
+                wrapper: ({ children }: { children: React.ReactNode }) => (
+                    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+                        {children}
+                    </NuqsTestingAdapter>
+                ),
+            })
+            await act(async () => view.result.current.setAmountUsd('64.10'))
+            await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+            view.rerender()
+
+            act(() => view.result.current.onChangeAmount!())
+            await settle()
+            expect(here()).toBe(url)
+
+            // Back leaves through the pages before the review, never into the refused review
+            window.history.back()
+            await settle()
+            expect(here()).toBe(earlier)
+            window.history.back()
+            await settle()
+            expect(here()).toBe('/send')
+            mockRouterReplace.mockReset()
+        }
+    )
+
+    // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
+    it('a USD account is sent, and shown, the amount rounded down to the cent', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            data: { depositInstructions: { toAddress: '0xdead' }, transferId: 'tr-1' },
+        })
+        const view = renderFlow({ amount: '3.998', step: 'review' })
+        expect(view.result.current.amountToWithdraw).toBe('3.99')
+        expect(view.result.current.isSubmitReady).toBe(true)
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockCreateOfframp).toHaveBeenCalledWith(expect.objectContaining({ amount: '3.99' }))
+        expect(mockSendMoney).toHaveBeenCalledWith('0xdead', '3.99', expect.anything())
+    })
+
     it('any other create error keeps Retry', async () => {
         mockCreateOfframp.mockResolvedValue({ error: 'Bridge is down', status: 502 })
         const view = renderFlow({ amount: '50', step: 'review' })
@@ -623,6 +1335,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             view.result.current.handleCreateAndInitiateOfframp()
         })
 
+        expect(view.result.current.onChangeAmount).toBeUndefined()
         expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'Bridge is down' })
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })
@@ -659,6 +1372,24 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         mockAccounts = null
         renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
         expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('waits for /users/me too when the profile saved on the device is up (it holds no bank accounts)', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileRead = 'restored'
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+    })
+
+    it('a failed /users/me is the profile error, not an account that is gone: no redirect to the form', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileRead = 'failed'
+        const { result } = renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(result.current.savedAccountReadFailed).toBe(true)
     })
 
     // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever
@@ -1141,6 +1872,68 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
         expect(view.result.current.isSubmitReady).toBe(false)
         expect(mockCreateOfframp).not.toHaveBeenCalled()
         expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('sends the fee on screen, and shows what the backend says the bank receives', async () => {
+        mockSpeedOptions = [{ speed: 'ach', feeUsd: '1.25', bankReceivesUsd: '48.75', minimumUsd: '2.25', block: null }]
+        const view = await submit({ amount: '50', step: 'review' })
+
+        expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ amount: '50', quotedFeeUsd: '1.25' })
+        expect(view.result.current.usdSpeed).toMatchObject({ feeUsd: '1.25', receivedUsd: '48.75' })
+    })
+
+    it('sends no quoted fee when the backend priced nothing (an older API, a failed read)', async () => {
+        await submit({ amount: '50', step: 'review' })
+        expect(mockCreateOfframp.mock.calls[0][0]).not.toHaveProperty('quotedFeeUsd')
+    })
+
+    it('a fee that changed since the review: the new fee shows, nothing is sent, and the user confirms again', async () => {
+        const staleFee = { feeUsd: '1.25', bankReceivesUsd: '48.75' }
+        mockCreateOfframp.mockResolvedValue({ error: 'raw', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+
+        await waitFor(() =>
+            expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'withdraw.bank.feeChanged' })
+        )
+        expect(mockApplyFreshFee).toHaveBeenCalledWith('ach', staleFee)
+        expect(view.result.current.isFeeChange).toBe(true)
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('a fee that could not be read is unknown on the review, not free, and the withdrawal can go ahead', async () => {
+        mockSpeedOptions = usdPayoutSpeedOptions({ fees: null, amountUsd: 100 })
+        const view = await submit({ amount: '100', step: 'review' })
+
+        expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach', feeUsd: null, receivedUsd: null })
+        expect(sent()).not.toHaveProperty('quotedFeeUsd')
+        expect(sent().destination).toMatchObject({ paymentRail: 'ach' })
+    })
+
+    it('the notice of a changed fee goes when the user picks another speed', async () => {
+        const staleFee = { feeUsd: '20.50', bankReceivesUsd: '29.50' }
+        mockCreateOfframp.mockResolvedValue({ error: 'raw', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+        expect(view.result.current.isFeeChange).toBe(true)
+
+        act(() => view.result.current.usdSpeed!.onSelect('ach'))
+        expect(view.result.current.isFeeChange).toBe(false)
+        expect(mockSetError).toHaveBeenLastCalledWith({ showError: false, errorMessage: '' })
+    })
+
+    it('an amount that does not cover the fee is refused before anything is created', async () => {
+        mockSpeedOptions = [
+            { speed: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49', minimumUsd: '2.01', block: 'belowMinimum' },
+        ]
+        const view = renderFlow({ amount: '1.5', step: 'review' })
+        await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+
+        expect(mockSetError).toHaveBeenCalledWith({
+            showError: true,
+            errorMessage: 'withdraw.errors.minimumWithdrawal',
+        })
+        expect(mockCreateOfframp).not.toHaveBeenCalled()
     })
 
     it('offers no speed on a non-USD account', () => {

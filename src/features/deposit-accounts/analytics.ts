@@ -46,6 +46,12 @@ export function trackDetailsViewed(corridor: DepositCorridor, status: string): v
     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_DETAILS_VIEWED, { corridor, status })
 }
 
+// A first transfer starts in the holder's own bank. Keep this copy separate
+// from details shared with a payer and from completed deposits.
+export function trackIbanCopied(corridor: DepositCorridor): void {
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_IBAN_COPIED, { corridor })
+}
+
 /** `method` is how it left the app — the share sheet or the clipboard. */
 export function trackShared(corridor: DepositCorridor, method: 'share-sheet' | 'copy'): void {
     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_SHARED, { corridor, method })

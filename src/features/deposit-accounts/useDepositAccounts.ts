@@ -5,7 +5,12 @@ import { useAuth } from '@/context/authContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-error'
-import { claimDepositAccount, DepositClaimReverificationError, fetchDepositAccounts } from '@/services/deposit-accounts'
+import {
+    claimDepositAccount,
+    DepositClaimReverificationError,
+    fetchDepositAccounts,
+    type DepositAccountsSnapshot,
+} from '@/services/deposit-accounts'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import type { NextAction } from '@/types/capabilities'
 import type { GateState } from '@/utils/capability-gate'
@@ -34,6 +39,7 @@ import { pixCorridorGate, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { holdsSlot } from './resolveScreen'
 import type {
     ClaimableCorridor,
+    SwapFrom,
     UnavailableCorridor,
     DepositAccount,
     DepositAccountView,
@@ -73,6 +79,10 @@ export interface DepositClaimError {
      * rather than showing a backend sentence written for us.
      */
     unavailable: boolean
+    /** a swap that failed: the account it was to replace */
+    swapFrom?: SwapFrom
+    /** that account is closed already, so its details stopped working although nothing new opened */
+    closedCurrency?: string
 }
 
 export interface UseDepositAccountsResult {
@@ -110,9 +120,12 @@ export interface UseDepositAccountsResult {
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
     clearClaimError: () => void
-    claim: (corridor: DepositCorridor) => void
+    /** `confirmedSwap`: the account that the user agreed to close for this one. Never taken from the offer here. */
+    claim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
     refetch: () => void
 }
+
+type ClaimAttempt = { corridor: DepositCorridor; confirmedSwap?: SwapFrom }
 
 /**
  * Everything the get-paid flow needs, from the places that own it: which
@@ -206,9 +219,9 @@ export function useDepositAccounts({
     }, [dataUpdatedAt])
 
     const claim = useMutation({
-        mutationFn: claimDepositAccount,
-        onMutate: (method: string) => {
-            const corridor = method as DepositCorridor
+        // the swap travels with the attempt: a list read between two tries must not add an account to close
+        mutationFn: ({ corridor, confirmedSwap }: ClaimAttempt) => claimDepositAccount(corridor, confirmedSwap?.id),
+        onMutate: ({ corridor, confirmedSwap }: ClaimAttempt) => {
             // a fresh attempt owns the error slot: the previous corridor's
             // failure must not sit on this screen while this one is in flight
             setClaimError(undefined)
@@ -222,10 +235,13 @@ export function useDepositAccounts({
                 return next
             })
             trackClaimStarted(corridor)
-            return { userId, returnTo: currentReverificationDestination() }
+            return {
+                userId,
+                returnTo: currentReverificationDestination(),
+                swapFrom: confirmedSwap,
+            }
         },
-        onSuccess: (result, method: string, context) => {
-            const corridor = method as DepositCorridor
+        onSuccess: (result, { corridor }, context) => {
             if (result.outcome === 'opened') trackClaimed(corridor, DEPOSIT_RAILS[corridor].currency)
             if (result.outcome === 'endorsement_pending') trackEndorsementRequested(corridor)
             if (result.outcome === 'verification_required' && context?.userId === claimOwner.current) {
@@ -237,7 +253,7 @@ export function useDepositAccounts({
                 }
             }
         },
-        onError: (error: Error, method: string, context) => {
+        onError: (error: Error, { corridor }, context) => {
             if (
                 typeof DepositClaimReverificationError === 'function' &&
                 error instanceof DepositClaimReverificationError
@@ -247,13 +263,13 @@ export function useDepositAccounts({
                 }
                 return
             }
-            const corridor = method as DepositCorridor
             setClaimError({
                 corridor,
                 message: error.message,
                 code: wireErrorCode(error),
                 status: apiErrorStatus(error),
                 unavailable: isNotAvailableYet(error),
+                swapFrom: context?.swapFrom,
             })
             trackClaimFailed(corridor, error.message)
         },
@@ -406,7 +422,10 @@ export function useDepositAccounts({
         }
     }, [claimable])
 
-    const doClaim = useCallback((corridor: DepositCorridor) => claim.mutate(corridor), [claim])
+    const doClaim = useCallback(
+        (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => claim.mutate({ corridor, confirmedSwap }),
+        [claim]
+    )
     const clearClaimError = useCallback(() => setClaimError(undefined), [])
 
     return {
@@ -421,7 +440,7 @@ export function useDepositAccounts({
         isLoading: enabled && (!userId || query.isLoading || capabilitiesLoading),
         isError: query.isError,
         claimingCorridor,
-        claimError,
+        claimError: withClosedSwap(claimError, query.data),
         clearClaimError,
         claim: doClaim,
         refetch: () => {
@@ -432,6 +451,21 @@ export function useDepositAccounts({
             void query.refetch()
         },
     }
+}
+
+/**
+ * A failed swap can have closed the old account already. The read after the failure says so: the account is not
+ * listed any more, and nothing unlisted takes a slot. While the close has no answer yet, the API hides the
+ * account and still counts it, so it may be open.
+ */
+function withClosedSwap(
+    error: DepositClaimError | undefined,
+    read: DepositAccountsSnapshot | undefined
+): DepositClaimError | undefined {
+    const { swapFrom } = error ?? {}
+    if (!error || !swapFrom || !read || read.accounts.some((account) => account.id === swapFrom.id)) return error
+    if (read.accountsHeld !== read.accounts.filter(holdsSlot).length) return error
+    return { ...error, closedCurrency: swapFrom.currency }
 }
 
 /** is any account still provisioning AND still inside its own budget? */

@@ -902,6 +902,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/badge/wrapped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "WRAPPED_2026_DUAL" | "WRAPPED_2026_CRYPTO" | "WRAPPED_2026_REGULAR" | "WRAPPED_2026_RELAY" | "WRAPPED_2026_HOST" | "WRAPPED_2026_PASSPORT" | "WRAPPED_2026_SWITCH" | "WRAPPED_2026_TAP" | "WRAPPED_2026_QR" | "WRAPPED_2026_DEBUT" | "WRAPPED_2026_MUTUAL" | "WRAPPED_2026_ROUTES" | "WRAPPED_2026_MOVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "awarded": true
+                         *     }
+                         */
+                        "application/json": {
+                            awarded: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/badges/art/{file}": {
         parameters: {
             query?: never;
@@ -1372,6 +1423,8 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1422,6 +1475,20 @@ export interface paths {
                     content: {
                         "application/json": {
                             error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            bankReceivesUsd?: string;
+                            code?: string;
+                            error: string;
+                            feeUsd?: string;
                         };
                     };
                 };
@@ -1486,6 +1553,8 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1567,6 +1636,8 @@ export interface paths {
                             code?: string;
                             error: string;
                             userMessage?: string;
+                            bankReceivesUsd?: string;
+                            feeUsd?: string;
                         };
                     };
                 };
@@ -1636,7 +1707,9 @@ export interface paths {
         /** The rails a USD bank payout may use, and the fee for each */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    amountUsd?: string;
+                };
                 header: {
                     Authorization: string;
                 };
@@ -1656,9 +1729,18 @@ export interface paths {
                             currency: "USD";
                             minimumAfterFeeUsd: string;
                             rails: {
+                                bankReceivesUsd?: string;
                                 feeUsd: string;
                                 rail: "ach" | "ach_same_day" | "wire";
                             }[];
+                            schedule?: {
+                                active: boolean;
+                                bps: number;
+                                effectiveFrom: string | null;
+                                flatUsd: string;
+                                freeMonthlyUsd: string;
+                                freeRemainingUsd: string;
+                            };
                         };
                     };
                 };
@@ -6145,6 +6227,8 @@ export interface paths {
                                 payer: "peanut" | "provider";
                                 rails: string[];
                                 residency?: string;
+                                withdrawFreeMonthlyUsd?: string;
+                                withdrawPctFee?: string;
                             }[];
                             card: {
                                 issuanceUsd: string;
@@ -6968,6 +7052,10 @@ export interface paths {
                                 pixReturned?: true;
                                 /** @description On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount. */
                                 providerFeeBrl?: string;
+                                /** @description The reference the payer’s bank finds a returned bank deposit by, for the owner only. Absent when the provider gave none, and on a return that failed. */
+                                returnReference?: string;
+                                /** @description When the provider sent a returned bank deposit back, ISO 8601, for the owner only. */
+                                returnedAt?: string;
                                 /** @description On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards. */
                                 rewardsPaidBack?: {
                                     /** @description What Rewards paid back. */
@@ -18474,6 +18562,10 @@ export interface paths {
                             accountsHeld: number;
                             claimable: {
                                 blockedBy?: "account-limit" | "endorsement-pending" | "endorsement-required";
+                                /** Format: date-time */
+                                closedUnusedAt?: string;
+                                /** @enum {boolean} */
+                                closesIfUnused?: true;
                                 country: string;
                                 currency: string;
                                 matching: {
@@ -18483,6 +18575,8 @@ export interface paths {
                                 /** @enum {boolean} */
                                 preview?: true;
                                 railId: string;
+                                /** @enum {boolean} */
+                                reopens?: true;
                                 requirements?: {
                                     issues: string[];
                                     missing: string[];
@@ -18525,8 +18619,18 @@ export interface paths {
                                         };
                                     };
                                 };
+                                swapFrom?: {
+                                    currency: string;
+                                    id: string;
+                                };
                             }[];
                             depositAccounts: {
+                                closing?: {
+                                    canKeep: boolean;
+                                    /** Format: date-time */
+                                    closesAt: string;
+                                    kept: boolean;
+                                };
                                 country: string;
                                 currency: string;
                                 id: string;
@@ -18553,6 +18657,7 @@ export interface paths {
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
                                 };
                                 railId: string;
+                                reopened?: "same-details" | "new-details";
                                 rules?: {
                                     feePercent?: string;
                                     max?: {
@@ -18632,6 +18737,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         method: string;
+                        /** Format: uuid */
+                        swapFrom?: string;
                     };
                 };
             };
@@ -18644,6 +18751,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             depositAccount?: {
+                                closing?: {
+                                    canKeep: boolean;
+                                    /** Format: date-time */
+                                    closesAt: string;
+                                    kept: boolean;
+                                };
                                 country: string;
                                 currency: string;
                                 id: string;
@@ -18670,6 +18783,7 @@ export interface paths {
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
                                 };
                                 railId: string;
+                                reopened?: "same-details" | "new-details";
                                 rules?: {
                                     feePercent?: string;
                                     max?: {
@@ -18823,6 +18937,84 @@ export interface paths {
                             userMessage: string;
                         } | {
                             code?: string;
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/deposit-accounts/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "closesAt": "2027-02-27T00:00:00.000Z"
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: date-time */
+                            closesAt: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
                             error: string;
                         };
                     };
@@ -24829,7 +25021,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS";
+        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "BANK_PAYOUT_AMOUNT_REFUSED" | "BANK_PAYOUT_ACCOUNT_REFUSED" | "BANK_PAYOUT_REFUSED" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS" | "FEE_QUOTE_STALE";
         /** @enum {string} */
         BridgeKycStatus: "not_started" | "under_review" | "incomplete" | "approved" | "rejected";
         /** @enum {string} */

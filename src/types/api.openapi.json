@@ -64,6 +64,9 @@
 					"QR_INIT_INVALID_KEY",
 					"TRANSFER_ALREADY_CONFIRMED",
 					"BANK_ACCOUNT_NOT_USABLE",
+					"BANK_PAYOUT_AMOUNT_REFUSED",
+					"BANK_PAYOUT_ACCOUNT_REFUSED",
+					"BANK_PAYOUT_REFUSED",
 					"LINK_ALREADY_CLAIMED",
 					"CLAIM_RECIPIENT_NOT_ALLOWED",
 					"DEPOSIT_ACCOUNTS_NOT_AVAILABLE",
@@ -90,7 +93,8 @@
 					"WITHDRAWAL_IN_PROGRESS",
 					"PIX_QUOTE_EXPIRED",
 					"PIX_QR_AMOUNT_FIXED",
-					"PIX_PAYMENT_EXISTS"
+					"PIX_PAYMENT_EXISTS",
+					"FEE_QUOTE_STALE"
 				],
 				"type": "string"
 			},
@@ -1775,6 +1779,76 @@
 				}
 			}
 		},
+		"/badge/wrapped": {
+			"post": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"code": {
+										"enum": [
+											"WRAPPED_2026_DUAL",
+											"WRAPPED_2026_CRYPTO",
+											"WRAPPED_2026_REGULAR",
+											"WRAPPED_2026_RELAY",
+											"WRAPPED_2026_HOST",
+											"WRAPPED_2026_PASSPORT",
+											"WRAPPED_2026_SWITCH",
+											"WRAPPED_2026_TAP",
+											"WRAPPED_2026_QR",
+											"WRAPPED_2026_DEBUT",
+											"WRAPPED_2026_MUTUAL",
+											"WRAPPED_2026_ROUTES",
+											"WRAPPED_2026_MOVE"
+										],
+										"type": "string"
+									}
+								},
+								"required": [
+									"code"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"awarded": true
+								},
+								"schema": {
+									"properties": {
+										"awarded": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"awarded"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/badges/art/{file}": {
 			"get": {
 				"description": "Redirects to the badge art file in the configured bucket. Unknown names get 404.",
@@ -2652,6 +2726,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -2745,6 +2824,33 @@
 								"schema": {
 									"properties": {
 										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"feeUsd": {
 											"type": "string"
 										}
 									},
@@ -3047,6 +3153,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -3226,6 +3337,12 @@
 										},
 										"userMessage": {
 											"type": "string"
+										},
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"feeUsd": {
+											"type": "string"
 										}
 									},
 									"required": [
@@ -3357,6 +3474,15 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "query",
+						"name": "amountUsd",
+						"required": false,
+						"schema": {
+							"pattern": "^\\d{1,12}(\\.\\d{1,6})?$",
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -3377,6 +3503,9 @@
 										"rails": {
 											"items": {
 												"properties": {
+													"bankReceivesUsd": {
+														"type": "string"
+													},
 													"feeUsd": {
 														"type": "string"
 													},
@@ -3410,6 +3539,44 @@
 												"type": "object"
 											},
 											"type": "array"
+										},
+										"schedule": {
+											"properties": {
+												"active": {
+													"type": "boolean"
+												},
+												"bps": {
+													"type": "integer"
+												},
+												"effectiveFrom": {
+													"anyOf": [
+														{
+															"type": "string"
+														},
+														{
+															"type": "null"
+														}
+													]
+												},
+												"flatUsd": {
+													"type": "string"
+												},
+												"freeMonthlyUsd": {
+													"type": "string"
+												},
+												"freeRemainingUsd": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"active",
+												"effectiveFrom",
+												"bps",
+												"flatUsd",
+												"freeMonthlyUsd",
+												"freeRemainingUsd"
+											],
+											"type": "object"
 										}
 									},
 									"required": [
@@ -11308,6 +11475,14 @@
 													},
 													"residency": {
 														"type": "string"
+													},
+													"withdrawFreeMonthlyUsd": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
+													},
+													"withdrawPctFee": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
 													}
 												},
 												"required": [
@@ -12724,6 +12899,14 @@
 												},
 												"providerFeeBrl": {
 													"description": "On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount.",
+													"type": "string"
+												},
+												"returnReference": {
+													"description": "The reference the payer’s bank finds a returned bank deposit by, for the owner only. Absent when the provider gave none, and on a return that failed.",
+													"type": "string"
+												},
+												"returnedAt": {
+													"description": "When the provider sent a returned bank deposit back, ISO 8601, for the owner only.",
 													"type": "string"
 												},
 												"rewardsPaidBack": {
@@ -36955,6 +37138,16 @@
 															}
 														]
 													},
+													"closedUnusedAt": {
+														"format": "date-time",
+														"type": "string"
+													},
+													"closesIfUnused": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37008,6 +37201,12 @@
 													},
 													"railId": {
 														"type": "string"
+													},
+													"reopens": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
 													},
 													"requirements": {
 														"properties": {
@@ -37223,6 +37422,21 @@
 															"thirdPartyIndividual"
 														],
 														"type": "object"
+													},
+													"swapFrom": {
+														"properties": {
+															"currency": {
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															}
+														},
+														"required": [
+															"id",
+															"currency"
+														],
+														"type": "object"
 													}
 												},
 												"required": [
@@ -37239,6 +37453,26 @@
 										"depositAccounts": {
 											"items": {
 												"properties": {
+													"closing": {
+														"properties": {
+															"canKeep": {
+																"type": "boolean"
+															},
+															"closesAt": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"kept": {
+																"type": "boolean"
+															}
+														},
+														"required": [
+															"closesAt",
+															"canKeep",
+															"kept"
+														],
+														"type": "object"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37369,6 +37603,22 @@
 													},
 													"railId": {
 														"type": "string"
+													},
+													"reopened": {
+														"anyOf": [
+															{
+																"enum": [
+																	"same-details"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"new-details"
+																],
+																"type": "string"
+															}
+														]
 													},
 													"rules": {
 														"properties": {
@@ -37778,6 +38028,10 @@
 										"maxLength": 64,
 										"minLength": 1,
 										"type": "string"
+									},
+									"swapFrom": {
+										"format": "uuid",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -37797,6 +38051,26 @@
 									"properties": {
 										"depositAccount": {
 											"properties": {
+												"closing": {
+													"properties": {
+														"canKeep": {
+															"type": "boolean"
+														},
+														"closesAt": {
+															"format": "date-time",
+															"type": "string"
+														},
+														"kept": {
+															"type": "boolean"
+														}
+													},
+													"required": [
+														"closesAt",
+														"canKeep",
+														"kept"
+													],
+													"type": "object"
+												},
 												"country": {
 													"type": "string"
 												},
@@ -37927,6 +38201,22 @@
 												},
 												"railId": {
 													"type": "string"
+												},
+												"reopened": {
+													"anyOf": [
+														{
+															"enum": [
+																"same-details"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"new-details"
+															],
+															"type": "string"
+														}
+													]
 												},
 												"rules": {
 													"properties": {
@@ -38689,6 +38979,99 @@
 											"type": "object"
 										}
 									]
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/keep": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"closesAt": "2027-02-27T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"closesAt": {
+											"format": "date-time",
+											"type": "string"
+										}
+									},
+									"required": [
+										"closesAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
 								}
 							}
 						},

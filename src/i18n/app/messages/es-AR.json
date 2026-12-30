@@ -1,4 +1,30 @@
 {
+    "wrapped": {
+        "forYou": "Para vos",
+        "welcome": "¡Ya estás acá!",
+        "pickWish": "Elegí un deseo",
+        "catchWish": "Atrapá tu deseo",
+        "helloLine": "¡Qué bueno que estés acá!",
+        "unwrap": "Mantené para agitar",
+        "error": "Tu año no cargó. Revisá tu conexión e intentá de nuevo.",
+        "exportError": "No funcionó. Intentá de nuevo o sacá una captura de pantalla.",
+        "place": "Tocá o lanzá un sticker",
+        "screenshot": "Guardala con una captura de pantalla.",
+        "choice": "Elegí un póster",
+        "toss": "Lanzá a Peanut",
+        "aim": "Lanzá a Peanut hacia los stickers",
+        "tapTargets": "Tocá los stickers",
+        "makePoster": "Armar póster",
+        "swap": "Deslizá para cambiar de lugar",
+        "avatar": "Elegí un avatar",
+        "challenge": "Adiviná cuántos",
+        "receipt": "Tu ticket",
+        "role": "Elegí tu rol",
+        "line": {
+            "mutual": "Vos me pagaste y yo te pagué.",
+            "mate": "Argentina en mi ticket."
+        }
+    },
     "rateGate": {
         "title": "Tipo de cambio no disponible"
     },
@@ -47,7 +73,8 @@
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
             "continueIdCheck": "Continuá la verificación",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
-            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos",
+            "verifyIdentityUnlockFirst": "Primero pagá o agregá dinero"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -67,7 +94,7 @@
         },
         "history": {
             "networkErrorDescription": "Revisá tu conexión e intentá de nuevo.",
-            "errorDescription": "Por favor contactá a Soporte.",
+            "errorDescription": "Volvé a intentarlo en un momento.",
             "emptyDescription": "Empezá enviando o solicitando dinero"
         },
         "perk": {
@@ -154,7 +181,7 @@
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
             },
             "friendOffer": {
-                "title": "Gastá {target} para recibir {reward} de vuelta"
+                "title": "Gastá {target} para recibir {reward}"
             }
         },
         "pendingTasks": {
@@ -476,12 +503,11 @@
             "recipientGets": "Recibís"
         },
         "balanceNote": "Tu saldo de Peanut se muestra en USD. Donde se admitan transferencias bancarias en moneda local, podés retirar en esa moneda.",
-        "title": "Cotizaciones y comisiones",
         "converter": {
-            "youSendLocal": "Enviás ({currency})",
-            "youSendUsd": "Enviás desde tu saldo (USD)",
-            "youReceiveUsd": "Recibís en tu saldo",
-            "youReceiveLocal": "Recibís en tu banco ({currency})"
+            "sendFromPeanut": "Enviás desde Peanut",
+            "receiveInBank": "Recibís en el banco",
+            "sendFromBank": "Enviás desde el banco",
+            "receiveInPeanut": "Recibís en Peanut"
         }
     },
     "setup": {
@@ -881,9 +907,13 @@
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
-                "terminalFailed": "El pago falló. Contactá a soporte.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "terminalFailed": "El pago falló. Contactá a soporte."
+            },
+            "choice": {
+                "title": "Elegí cómo empezar",
+                "depositBody": "Sigue siendo tuyo. Gastalo o envialo cuando quieras.",
+                "sub": "Luego verificás tu identidad (3 min).",
+                "depositTitle": "Agregá {amount} para empezar"
             }
         },
         "iosCopy": {
@@ -1034,6 +1064,7 @@
             "regionalAccountRequiredDescription": "Necesitás una cuenta de Peanut para reclamar con este método. Los fondos llegan primero a tu cuenta y desde ahí podés retirarlos a Mercado Pago o Pix."
         },
         "actions": {
+            "alreadyHaveApp": "¿Tenés la app? Volvé atrás y tocá de nuevo el enlace para reclamar.",
             "invitedBy": "Invitación de {username}"
         },
         "minAmount": {
@@ -1046,10 +1077,11 @@
             "selectCountry": "País de la cuenta bancaria",
             "processAccountFailed": "No se pudo procesar la cuenta bancaria. Intentalo de nuevo.",
             "guestErrors": {
-                "overLimit": "Este enlace supera el límite de $100.000 para reclamar a una cuenta bancaria. Reclamalo a una billetera.",
+                "overLimit": "Este enlace supera el límite de $100.000 para reclamar a una cuenta bancaria. Reclamalo de otra forma.",
                 "alreadyClaimed": "Este enlace ya se reclamó a una cuenta bancaria.",
                 "notClaimable": "Este enlace ya no se puede reclamar.",
-                "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo a una billetera.",
+                "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo de otra forma.",
+                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclamalo de otra forma.",
                 "linkInvalid": "No pudimos verificar este enlace. Abrilo de nuevo e intentalo otra vez.",
                 "inProgress": "Este enlace se está reclamando ahora mismo. Esperá un momento e intentalo otra vez.",
                 "accountLimit": "Se agregaron demasiadas cuentas bancarias para este enlace. Contactá a soporte para reclamarlo."
@@ -1418,7 +1450,7 @@
             "doubleCheckSenderName": "Remitente: usá una cuenta bancaria a tu propio nombre (si el nombre no coincide, la transferencia rebota)",
             "doubleCheckRecipientName": "Destinatario: escribí el nombre exactamente como se muestra arriba",
             "etaAch": "Suele llegar en 1 día hábil, a veces hasta 3.",
-            "etaSepa": "Suele llegar en 1 día hábil.",
+            "etaSepa": "Suele llegar el mismo día hábil, o en dos como máximo.",
             "etaSpei": "Suele llegar en minutos.",
             "etaFps": "Suele llegar en minutos."
         },
@@ -1457,6 +1489,8 @@
             "notFound": "No encontramos una cuenta Pix con esta clave. Revisala e intentá de nuevo."
         },
         "bank": {
+            "acceptUpdatedTerms": "Al confirmar, aceptás nuestros <terms>términos actualizados</terms>.",
+            "feeChanged": "La comisión ahora es {fee}. Revisá y confirmá de nuevo.",
             "referenceTooShort": "Mínimo {min} caracteres, o dejala vacía.",
             "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contactá a soporte."
         },
@@ -1469,6 +1503,9 @@
         "bankForm": {
             "heading": "Ingresá los datos bancarios",
             "accountOwnerNameFull": "Ingresá nombre y apellido",
+            "companyNameShort": "Ingresá el nombre legal completo, por ejemplo con Inc. o LLC.",
+            "companyNameLong": "Los bancos de EE. UU. aceptan hasta {max} caracteres. Abreviá palabras, por ejemplo Intl por International.",
+            "companySavedOtherName": "Esta cuenta está guardada como {name}. Usá ese nombre o contactá a soporte.",
             "state": "Seleccioná el estado",
             "countryPlaceholder": "Seleccioná el país",
             "accountNumberCo": "El número de cuenta debe tener entre 5 y 20 dígitos",
@@ -1524,7 +1561,7 @@
         "payResidence": "Los pagos con Pix aún no están disponibles donde vivís.",
         "unavailable": "Pix no está disponible en este momento. Intentá de nuevo pronto.",
         "setup": {
-            "notAvailable": "No se pudo configurar Pix. Contactá a soporte.",
+            "notAvailable": "No se pudo configurar Pix.",
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
@@ -1534,15 +1571,15 @@
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó. Contactá a soporte.",
+            "stuck": "Este retiro no se completó. Contactá a soporte antes de volver a intentarlo.",
             "notACode": "Ingresá una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intentá de nuevo.",
             "quoteMoved": "La cotización cambió. Revisá los nuevos montos y confirmá de nuevo.",
-            "unconfirmed": "Aún sin confirmar. Revisá el Historial antes de intentar de nuevo.",
+            "unconfirmed": "Aún sin confirmar. Revisá Actividad antes de intentar de nuevo.",
             "errors": {
                 "inProgress": "Hay demasiados retiros por Pix todavía en camino. Intentá de nuevo más tarde.",
                 "quoteExpired": "La cotización tardó demasiado. Intentá de nuevo.",
-                "afterInit": "Revisá el Historial antes de intentar de nuevo.",
+                "afterInit": "Revisá Actividad antes de intentar de nuevo.",
                 "quoteChanged": "El monto cambió durante la cotización. Intentá de nuevo.",
                 "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Probá con otro navegador.",
                 "notConfirmed": "No pudimos confirmar este retiro. No se envió nada. Tocá Confirmar para intentar de nuevo."
@@ -1556,8 +1593,8 @@
             "depositOrderExpired": "La orden de depósito venció"
         },
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
-        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
-        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar más. Escribile a soporte si te vuelve a pasar.",
+        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Usá el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
@@ -2145,7 +2182,7 @@
             "manteca_action_incomplete": "Tu cuenta bancaria todavía no está lista. Completá la breve verificación para depositar y retirar pesos por transferencia.",
             "manteca_action_expired": "La configuración de tu cuenta bancaria venció. Completá la breve verificación para habilitar depósitos y retiros locales.",
             "manteca_action_correction_required": "Corregí la información para verificar tu cuenta bancaria.",
-            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR no se ven afectados.",
+            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR pueden pausarse durante la revisión.",
             "uk_resident_blocked": "Por regulaciones del Reino Unido, las transferencias bancarias no están disponibles para residentes del Reino Unido. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "residence_bank_restricted": "Las transferencias bancarias no están disponibles para residentes de tu país. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "identity_region_restricted": "Nuestro proveedor de verificación no acepta documentos emitidos en tu país. Volver a subirlos no va a cambiar el resultado.",
@@ -2189,6 +2226,8 @@
         },
         "qrScanner": {
             "scanToPay": "Escaneá para pagar",
+            "noQrInImage": "No hay ningún código QR en esta foto. Probá con otra.",
+            "photosAccessDenied": "Peanut no puede abrir tus fotos. Permití el acceso a Fotos en Configuración.",
             "cameraPermissionDenied": "Permiso de cámara denegado. Permití el acceso a la cámara en la configuración de tu navegador.",
             "cameraStillBusy": "La cámara sigue ocupada. Cerrá otras apps e intentalo de nuevo.",
             "cameraUnavailable": "No se pudo acceder a la cámara. Asegurate de haber concedido los permisos de cámara.",
@@ -2216,6 +2255,7 @@
         },
         "qrScannerOverlay": {
             "externalUrlIntro": "Peanut no admite este QR, pero podés abrirlo con tu navegador.",
+            "unrecognized": "Intentá de nuevo o usá otro código.",
             "externalUrlTrust": "¡Asegurate de confiar en este sitio web!",
             "pixRecurringBody": "Peanut no admite pagos PIX recurrentes: pedí un código QR de PIX normal.",
             "argentinaAliasBody": "No podés pagarle a otra persona por alias. Para pagar en un comercio, escaneá su código QR de pago. Para mover dinero a tu propia cuenta, usá Retirar.",
@@ -2230,7 +2270,7 @@
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
-            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2292,6 +2332,9 @@
         },
         "offlineScreen": {
             "description": "No se detectó conexión a internet. Revisá la configuración de tu red e intentalo de nuevo."
+        },
+        "backendErrorScreen": {
+            "slowDescription": "Revisá tu conexión a internet e intentalo de nuevo."
         },
         "peanutActionCard": {
             "requestTitle": "Pedí dinero",
@@ -2390,6 +2433,9 @@
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
+        "bankPayoutAmountRefused": "El banco no puede recibir este monto. No se movió dinero. Probá con otro monto.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. No se movió dinero. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
+        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió dinero. Revisá los datos o contactá a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualizá la página e intentalo de nuevo.",
@@ -2473,8 +2519,30 @@
         },
         "opened": {
             "heading": "Cuenta en {currency} lista",
-            "body": "Tus propios datos bancarios, listos para tu próximo pago.",
-            "cta": "Ver datos bancarios"
+            "body": "Consultá cómo hacer la transferencia y quién puede enviar dinero a esta cuenta.",
+            "trial": "Probá con {amount}",
+            "iban": "Copiá el IBAN.",
+            "sepa": "Desde tu propia cuenta bancaria, enviá {amount} por SEPA a este IBAN.",
+            "numbers": "Consultá el número de ruta y el de cuenta.",
+            "ach": "Desde tu propia cuenta bancaria, enviá {amount} por ACH con ambos números.",
+            "wireTitle": "Enviá por wire",
+            "wireDetails": "Revisá el destinatario y los datos para wire.",
+            "wire": "Ingresá los datos en la app de tu banco y revisá si hay comisión antes de enviar.",
+            "instantTitle": "Enviá por FedNow o RTP",
+            "instant": "Ingresá ambos números en la app de tu banco. Elegí envío instantáneo si está disponible.",
+            "gbpTitle": "Enviá libras",
+            "gbpDetails": "Revisá el titular, el código de banco y el número de cuenta.",
+            "gbp": "Usá esos datos para enviar por Faster Payments desde tu banco.",
+            "mxnTitle": "Enviá pesos por SPEI",
+            "mxnDetails": "Revisá la CLABE y los límites.",
+            "mxn": "Pegá la CLABE en la app de tu banco y enviá pesos por SPEI.",
+            "copTitle": "Enviá pesos por Bre-B",
+            "copDetails": "Consultá la llave Bre-B y los límites.",
+            "cop": "En la app de tu banco, elegí Bre-B y enviá pesos a esa llave.",
+            "copReferenceDetails": "Consultá la llave Bre-B y la referencia.",
+            "copReference": "En la app de tu banco, usá la llave e incluí siempre la referencia.",
+            "cta": "Ver datos bancarios",
+            "newDetails": "Tus datos bancarios son nuevos. Envialos a quienes te pagan."
         },
         "list": {
             "accountCounter": "{used} de {cap} usadas",
@@ -2498,7 +2566,13 @@
             "subheading": "Datos bancarios para recibir pagos. Compartilos con empleadores, clientes o plataformas como Deel.",
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
-            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>."
+            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
+            "swapConfirmBody": "Tu cuenta en {from} se cierra. Solo podés cambiar una vez.",
+            "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
+            "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
+            "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>.",
+            "closesIfUnused": "Se cierra si no la usás",
+            "benefitStable": "Compartilos una vez y listo"
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2507,7 +2581,8 @@
             "topUpCta": "Ingresar {currency} de otra forma",
             "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
-            "qrPayCta": "Pagá un código QR"
+            "qrPayCta": "Pagá un código QR",
+            "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo."
         },
         "share": {
             "textIntroOwn": "Estos son mis datos bancarios para cobrar en {currency}:",
@@ -2540,11 +2615,16 @@
             }
         },
         "rules": {
+            "youAndBusinesses": {
+                "value": "Vos y empresas",
+                "why": "Las transferencias de otras personas pueden devolverse. Contactá a soporte antes de enviar más de US$100.000."
+            },
             "anyoneAny": {
                 "why": "Se aceptan pagos de cualquier persona en esta moneda, por cualquier monto. Contactá a soporte antes de enviar más de US$100.000."
             },
             "ownOrBusinessAny": {
-                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000."
+                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000.",
+                "label": "Vos y empresas"
             },
             "ownAccount": {
                 "why": "Podés transferir desde tu propia cuenta bancaria. Contactá a soporte antes de enviar más de US$100.000."
@@ -2565,10 +2645,10 @@
                 "why": "Los pagos de otras personas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avisanos y lo resolvemos."
             },
             "stateRestricted": {
-                "line": "Solo vos podés ingresar plata, desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "ownName": {
-                "line": "Ingresá plata desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "monthlyLimit": {
                 "why": "Este límite se aplica al total de pagos recibidos en tu cuenta. Contactá a soporte si necesitás un límite mayor."
@@ -2590,11 +2670,13 @@
             }
         },
         "errors": {
-            "generic": "No pudimos abrir la cuenta. Probá de nuevo en un momento.",
+            "generic": "Volvé a intentarlo en un momento.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
-            "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
-            "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
+            "refused": "Volvé a intentarlo en unos minutos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
+        },
+        "payers": {
+            "onlyYouAndBusinessesFrom": "Solo vos y empresas, desde {min}"
         }
     },
     "provider": {
@@ -2645,21 +2727,20 @@
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
-            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "howStep3Body": "Usá tu saldo en los {months, plural, one {# mes} other {# meses}} posteriores a su activación.",
+            "friendFirstTargetBody": "Mirá el progreso de {handle}.",
+            "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos."
         },
-        "seasonRowBody": "Invitá hasta el {day}",
-        "seasonSheetBody": "Invitá amigos hasta el {day}.",
-        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
-        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
-        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
-        "friendFirstTargetTitle": "Ganá {reward}",
-        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
+        "howStep3Body": "Tenés {months, plural, one {# mes} other {# meses}} para usar las recompensas por invitaciones desde que están listas.",
+        "shareFriendOfferText": "¡Hola! Si cumplís los requisitos, gastá {spend} con tu Peanut Card o QR hasta el {day} para recibir {reward}.",
+        "seasonFirstStep": "Tu amigo recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "seasonMore": "Recibís <b>{reward}</b> más.",
+        "seasonBase": "Recibís <b>{reward}</b>.",
+        "youGet": "Recibís",
+        "friendFirstTargetBody": "Cuando {handle} gaste <b>{spend}</b>, recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "noInvitesBody": "Tus amigos aparecerán acá cuando se registren.",
+        "circleProgressHelp": "El aro rosa indica cuánto le falta a tu amigo para alcanzar su siguiente meta de gasto. Tocá su nombre para ver la meta y cuánto podés ganar."
     },
     "verification": {
         "drawers": {
@@ -2667,7 +2748,10 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
-            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine."
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
+            "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte.",
+            "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales.",
+            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no la hayas usado, podés cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"
@@ -2696,6 +2780,63 @@
         "body": {
             "ios": "Peanut necesita una versión más reciente de iOS. Actualizá tu dispositivo en Configuración y volvé a abrir la app.",
             "android": "Peanut necesita una versión más reciente de Android System WebView. Actualizalo desde Google Play y volvé a abrir la app."
+        }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobrá del exterior. Pagá donde vivís."
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobrá del"
+            },
+            "pair2": {
+                "label": "Pagá donde",
+                "word": "VIVÍS"
+            }
+        },
+        "page": {
+            "hub": {
+                "content": {
+                    "kicker": "EXPLORÁ"
+                }
+            }
+        },
+        "blog": {
+            "tags": {
+                "earn": {
+                    "kicker": "GANÁ"
+                }
+            }
+        },
+        "profile": {
+            "lead": "Enviá o pedí dinero",
+            "description": "Enviale o pedile dinero a {name} con un toque."
+        },
+        "invite": {
+            "cta": "Tocá para sumarte"
+        },
+        "badge": {
+            "cta": "Conseguí la tuya",
+            "description": "Sumate a Peanut y conseguí la tuya."
+        },
+        "claim": {
+            "kicker": "PARA VOS",
+            "intro": "{name} te mandó",
+            "cta": "Tocá para recibirla",
+            "title": "{name} te mandó {amount}"
+        },
+        "claimClosed": {
+            "sentOn": "{name} lo mandó el {day}",
+            "sentBy": "Lo mandó {name}"
+        },
+        "request": {
+            "cta": "Tocá para pagar",
+            "description": "Tocá para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "cta": "Tocá para poner tu parte",
+            "description": "{payers}. Tocá para poner tu parte."
         }
     }
 }

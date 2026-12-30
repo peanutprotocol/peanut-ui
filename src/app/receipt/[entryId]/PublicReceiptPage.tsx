@@ -24,7 +24,7 @@ export function PublicReceiptPage({
     transaction?: TransactionDetails
     /** Owner view: the client refetches the entry so the shared PDF cache never sees a cookie. */
     children?: React.ReactNode
-    /** Serialized server state; the production user query starts pending with no cached user. */
+    /** Serialized server state; the first client render uses it too, because the user query may start from the profile saved on the device. */
     initialAuthState?: ReceiptAuthState
 }) {
     const { user, isFetchingUser } = useAuth()

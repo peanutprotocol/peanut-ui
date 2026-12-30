@@ -33,7 +33,6 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { LOGO, WORDMARK } from '@/assets/brand'
 import { BankClaimType, useDetermineBankClaimType } from '@/hooks/useDetermineBankClaimType'
-import useSavedAccounts from '@/hooks/useSavedAccounts'
 import { tokenSelectorContext } from '@/context/tokenSelector.context'
 import { DEVCONNECT_CLAIM_METHODS, type PaymentMethod } from '@/constants/actionlist.consts'
 import useClaimLink from '../useClaimLink'
@@ -93,12 +92,13 @@ export default function SendLinkActionList({
     const [showMinAmountError, setShowMinAmountError] = useState(false)
     const [minAmountErrorInfo, setMinAmountErrorInfo] = useState<{ title: string; amount: number } | null>(null)
     const { claimType, senderCanReceiveBankOfframp } = useDetermineBankClaimType(claimLinkData?.sender?.userId ?? '')
-    const savedAccounts = useSavedAccounts()
     const { addParamStep } = useClaimLink()
     const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
     const [showInviteModal, setShowInviteModal] = useState(false)
     const knownDevice = useKnownPeanutDevice()
-    const { interceptGuestCta, storeHandoffModal } = useGuestStoreHandoff({ trackImpressionWhenGuest: !isLoggedIn })
+    const { interceptGuestCta, storeHandoffModal, opensStore } = useGuestStoreHandoff({
+        trackImpressionWhenGuest: !isLoggedIn,
+    })
     const {
         setSelectedTokenAddress,
         setSelectedChainID,
@@ -148,11 +148,8 @@ export default function SendLinkActionList({
                     )
                     setShowVerificationModal(true)
                 } else {
-                    if (savedAccounts.length) {
-                        setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
-                    } else {
-                        setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
-                    }
+                    // the methods show only to guests (`showAltRails`), who have no saved accounts
+                    setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
                 }
                 break
             case 'mercadopago':
@@ -259,6 +256,10 @@ export default function SendLinkActionList({
                         <Image src={WORDMARK} alt={tNav('peanutLogoAlt')} className="h-3 w-auto" />
                     </div>
                 </Button>
+            )}
+
+            {!isLoggedIn && opensStore && (
+                <p className="text-center text-body-s text-foreground-secondary">{t('actions.alreadyHaveApp')}</p>
             )}
 
             {SHOW_INVITE_MODAL_FOR_DEVCONNECT && isInviteLink && !isLoggedIn && username && (

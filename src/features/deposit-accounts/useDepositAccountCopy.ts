@@ -6,14 +6,7 @@ import { formatBankAmount } from '@/utils/currency'
 import { claimErrorKey } from './claimErrors'
 import { namedRails, type RailLabels } from './instructionRows'
 import { depositRuleLines, senderLimitKey, type DepositRuleKey } from './ruleLines'
-import type {
-    DepositCorridor,
-    DepositInstructions,
-    DepositRail,
-    DepositRowLabels,
-    DepositRules,
-    DepositSenderTerms,
-} from './types'
+import type { DepositCorridor, DepositInstructions, DepositRowLabels, DepositRules, DepositSenderTerms } from './types'
 
 /**
  * Catalog keys per corridor, written out rather than built by template so the
@@ -55,6 +48,17 @@ const ARRIVAL_SHORT_KEYS = {
     BANK_TRANSFER_AR: 'corridors.BANK_TRANSFER_AR.arrivalShort',
 } as const satisfies Record<DepositCorridor, string>
 
+/** The same timing as the value of one row in "Limits and fees"; the full sentence is behind its (i). */
+const ARRIVAL_ROW_KEYS = {
+    SEPA_EU: 'corridors.SEPA_EU.arrivalRow',
+    FASTER_PAYMENTS_GB: 'corridors.FASTER_PAYMENTS_GB.arrivalRow',
+    ACH_US: 'corridors.ACH_US.arrivalRow',
+    SPEI_MX: 'corridors.SPEI_MX.arrivalRow',
+    BANK_TRANSFER_CO: 'corridors.BANK_TRANSFER_CO.arrivalRow',
+    PIX_BR: 'corridors.PIX_BR.arrivalRow',
+    BANK_TRANSFER_AR: 'corridors.BANK_TRANSFER_AR.arrivalRow',
+} as const satisfies Record<DepositCorridor, string>
+
 /**
  * Every payment rail a corridor can name, written out for the same reason as
  * the corridor keys above: a rail Bridge starts returning without its copy
@@ -73,10 +77,11 @@ const RAIL_LABEL_KEYS = [
     'transfer_ar',
 ] as const
 
-/** one rule: the line the holder reads, and the explanation behind its (i) */
+/** one rule: the row the holder reads, and the explanation behind its (i) */
 export interface ResolvedRuleLine {
     key: DepositRuleKey
-    text: string
+    label: string
+    value: string
     why: string
 }
 
@@ -118,8 +123,8 @@ export function useDepositAccountCopy() {
     }, [t])
 
     /**
-     * The rules for one account: `text` for the holder reading their own
-     * screen, `why` for the (i) behind the line. The shared text carries only
+     * The rules for one account: a `label` and `value` for the holder reading
+     * their own screen, `why` for the (i) in the row. The shared text carries only
      * `senderLimit`, not the full rules (`buildShareText`).
      */
     const ruleLines = useCallback(
@@ -130,7 +135,8 @@ export function useDepositAccountCopy() {
                 const all = { user, ...values }
                 return {
                     key,
-                    text: t(`rules.${key}.line`, all),
+                    label: t(`rules.${key}.label`, all),
+                    value: t(`rules.${key}.value`, all),
                     why: t(`rules.${key}.why`, all),
                 }
             }),
@@ -155,22 +161,10 @@ export function useDepositAccountCopy() {
     const claimErrorBody = (code: string | undefined, status: number | undefined) =>
         t(`errors.${claimErrorKey(code, status)}`)
 
-    /**
-     * What the corridor costs, and where the rate behind it can be read.
-     *
-     * One sentence for every corridor, because the answer is the same one:
-     * Peanut charges nothing and the money arrives as USD. Only a corridor
-     * that actually converts links to the rate — a dollar account converts
-     * nothing, so a rate page would answer a question it never asked.
-     */
-    const feeLine = (rail: DepositRail): { text: string; ratesFor?: string } => {
-        if (rail.currency === 'USD') return { text: t('fees.noFee') }
-        return { text: t('fees.converted'), ratesFor: rail.currency }
-    }
-
     const railName = (corridor: DepositCorridor) => t(RAIL_NAME_KEYS[corridor])
     const arrivalDetail = (corridor: DepositCorridor) => t(ARRIVAL_DETAIL_KEYS[corridor])
     const arrivalShort = (corridor: DepositCorridor) => t(ARRIVAL_SHORT_KEYS[corridor])
+    const arrivalRow = (corridor: DepositCorridor) => t(ARRIVAL_ROW_KEYS[corridor])
 
     /**
      * The rails ONE account takes, for the heading above its details. The
@@ -195,7 +189,7 @@ export function useDepositAccountCopy() {
         accountRailName,
         arrivalDetail,
         arrivalShort,
+        arrivalRow,
         claimErrorBody,
-        feeLine,
     }
 }

@@ -14,24 +14,26 @@ const historyEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHis
  * Final-state entries are cacheable; intermediate states are fetched
  * fresh so the shared receipt URL always reflects the latest status.
  *
- * Wrapped in React `cache()`: generateMetadata and the page body both fetch
- * the same entry within one request — this dedupes the second BE roundtrip
- * and guarantees metadata and page render the same snapshot (two live
- * fetches could disagree if the entry settles between them).
+ * React `cache()` deduplicates reads with identical arguments. The public,
+ * time-limited metadata read and the authenticated page read have different
+ * arguments, so they fetch separately and can observe different snapshots.
  *
  * @param entryId The intent id (or sendlink pubkey, or perk_usage id)
  * @param kind The canonical TransactionIntentKind (or synthetic
  *             'PERK_REWARD' / 'REQUEST_POT'); routes the BE single-entry
  *             dispatcher to the right table.
+ * @param timeoutMs Gives up and aborts the read after this long (the link
+ *             preview's budget); the page itself waits.
  */
 export const getHistoryEntry = cache(
-    async (entryId: string, kind: string, authorization?: string): Promise<HistoryEntry | null> => {
+    async (entryId: string, kind: string, authorization?: string, timeoutMs?: number): Promise<HistoryEntry | null> => {
         let response: Response
         try {
             const safeEntryId = encodeURIComponent(entryId)
             const query = new URLSearchParams({ kind }).toString()
             response = await serverFetch(`/history/${safeEntryId}?${query}`, {
                 headers: authorization ? { Authorization: authorization } : undefined,
+                ...(timeoutMs ? { timeoutMs, signal: AbortSignal.timeout(timeoutMs) } : {}),
             })
         } catch (error) {
             throw new Error(`Unexpected error fetching history entry: ${error}`)

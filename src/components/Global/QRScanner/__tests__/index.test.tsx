@@ -11,12 +11,14 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * was copied on the button; the tap reads again and pays the fresh value.
  */
 import React from 'react'
-import { render as rtlRender, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { Clipboard } from '@capacitor/clipboard'
-import { isAndroidNative } from '@/utils/capacitor'
+import { isAndroidNative, isCapacitor, isIOSNativeBridge } from '@/utils/capacitor'
+import { Camera } from '@capacitor/camera'
 import { captureException } from '@sentry/nextjs'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
+import { canOpenAppSettings, openAppSettings } from '@/utils/native-settings'
 
 const mockToastError = jest.fn()
 
@@ -32,8 +34,24 @@ jest.mock('@capacitor/app', () => ({
     },
 }))
 // isCapacitor: the DS Button's haptic asks on every tap
-jest.mock('@/utils/capacitor', () => ({ isAndroidNative: jest.fn(), isCapacitor: () => false }))
+jest.mock('@/utils/capacitor', () => ({
+    isAndroidNative: jest.fn(),
+    isCapacitor: jest.fn(() => false),
+    isIOSNativeBridge: jest.fn(() => false),
+}))
+// the native photo library: only reachable inside the app
+jest.mock('@capacitor/camera', () => ({
+    Camera: { getPhoto: jest.fn() },
+    CameraResultType: { Uri: 'uri' },
+    CameraSource: { Photos: 'PHOTOS' },
+}))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+jest.mock('@/utils/native-settings', () => ({
+    canOpenAppSettings: jest.fn(() => false),
+    openAppSettings: jest.fn().mockResolvedValue(true),
+}))
+// jsdom has no canvas to decode with; the library boundary stands in
+jest.mock('qr-scanner', () => ({ __esModule: true, default: { scanImage: jest.fn() } }))
 // general.utils transitively imports env-requiring constants; the scanner uses none of it
 jest.mock('@/utils/general.utils', () => ({}))
 jest.mock('@/components/0_Bruddle/Toast', () => ({
@@ -49,16 +67,29 @@ jest.mock('../CameraPermissionDrawer', () => ({
     __esModule: true,
     // mirrors the real contract: Try again + Dismiss, and a paste button ONLY
     // if a caller were to pass onPaste (it must not — the assertion relies on it)
-    default: ({ onRetry, onClose, onPaste }: { onRetry: () => void; onClose: () => void; onPaste?: () => void }) => (
+    default: ({
+        onRetry,
+        onClose,
+        onPaste,
+        onUploadImage,
+    }: {
+        onRetry: () => void
+        onClose: () => void
+        onPaste?: () => void
+        onUploadImage: () => void
+    }) => (
         <div>
             <button onClick={onRetry}>{'Try again'}</button>
             <button onClick={onClose}>{'Dismiss'}</button>
+            <button onClick={onUploadImage}>{'Photos'}</button>
             {onPaste && <button onClick={onPaste}>{'Paste'}</button>}
         </div>
     ),
 }))
 const cameraState = { error: null as string | null, isPermissionDenied: false }
 const mockClose = jest.fn()
+// stable like the hook's own ref: a new object each render would end the session every render
+const mockScanLock = { current: false }
 jest.mock('../useQRScanner', () => ({
     useQRScanner: () => ({
         ...cameraState,
@@ -68,9 +99,11 @@ jest.mock('../useQRScanner', () => ({
         close: mockClose,
         toggleCamera: jest.fn(),
         retryCamera: jest.fn(),
+        scanLockRef: mockScanLock,
     }),
 }))
 
+import QrScannerLib from 'qr-scanner'
 import QRScanner from '../index'
 
 const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRender>[1], 'wrapper'>) =>
@@ -78,7 +111,11 @@ const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRend
 
 const mockRead = Clipboard.read as jest.MockedFunction<typeof Clipboard.read>
 const mockIsAndroidNative = isAndroidNative as jest.MockedFunction<typeof isAndroidNative>
+const mockIsCapacitor = isCapacitor as jest.MockedFunction<typeof isCapacitor>
+const mockIsIOSNativeBridge = isIOSNativeBridge as jest.MockedFunction<typeof isIOSNativeBridge>
+const mockGetPhoto = Camera.getPhoto as jest.Mock
 const mockCaptureException = captureException as jest.MockedFunction<typeof captureException>
+const mockScanImage = QrScannerLib.scanImage as unknown as jest.Mock
 
 // all-lowercase: viem isAddress enforces checksum on mixed-case forms
 const ADDRESS = '0xab5801a7d398351b8be11c439e05c5b3259aec9b'
@@ -97,6 +134,8 @@ beforeEach(() => {
     resetBackHandlersForTests()
     cameraState.error = null
     cameraState.isPermissionDenied = false
+    mockScanLock.current = false
+    ;(canOpenAppSettings as jest.Mock).mockReturnValue(false)
 })
 
 // The camera-unavailable ERROR view keeps a paste path (pasting a Pix code
@@ -130,6 +169,13 @@ describe('camera permission denied: the modal keeps one primary + Dismiss', () =
         expect(screen.getByText('Dismiss')).toBeInTheDocument()
         expect(screen.queryByText('Paste')).toBeNull()
     })
+})
+
+it('names the close and switch-camera buttons for screen readers', async () => {
+    mockIsAndroidNative.mockReturnValue(false)
+    renderScanner()
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Switch camera' })).toBeInTheDocument()
 })
 
 describe('Android hardware back', () => {
@@ -427,4 +473,216 @@ it('Android: re-reads the label on native resume, and stops listening on close',
 
     unmount()
     expect(mockRemoveAppListener).toHaveBeenCalled()
+})
+
+describe('upload image', () => {
+    const bitmap = { width: 400, height: 400, close: jest.fn() }
+    beforeEach(() => {
+        // jsdom has no image decoding; the size is all decodeQrImage reads from it
+        global.createImageBitmap = jest.fn().mockResolvedValue(bitmap)
+        mockIsCapacitor.mockReturnValue(false)
+        mockIsIOSNativeBridge.mockReturnValue(false)
+    })
+
+    const pickImage = async () => {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const file = new File(['png'], 'qr.png', { type: 'image/png' })
+        await act(async () => {
+            fireEvent.change(input, { target: { files: [file] } })
+        })
+        return file
+    }
+
+    it('the button opens the image picker', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+        expect(input).toHaveAttribute('accept', 'image/*')
+    })
+
+    it('a decoded Pix QR goes down the same path as paste', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+
+        const onScan = renderScanner()
+        const file = await pickImage()
+
+        expect(global.createImageBitmap).toHaveBeenCalledWith(file)
+        expect(mockScanImage).toHaveBeenCalledWith(bitmap, expect.objectContaining({ returnDetailedScanResult: true }))
+        expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('while an image decodes, Photos shows a spinner, Paste waits and a second pick is not offered', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        let finishDecode: (value: { data: string; cornerPoints: [] }) => void = () => {}
+        mockScanImage.mockReturnValue(new Promise((resolve) => (finishDecode = resolve)))
+
+        const onScan = renderScanner()
+        const photos = await screen.findByRole('button', { name: 'Photos' })
+        const paste = screen.getByRole('button', { name: 'Paste' })
+        await pickImage()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        expect(within(photos).getByRole('status')).toBeInTheDocument()
+        expect(paste).toBeDisabled()
+        fireEvent.click(photos)
+        expect(openPicker).not.toHaveBeenCalled()
+
+        await act(async () => finishDecode({ data: PIX_CODE, cornerPoints: [] }))
+        expect(onScan).toHaveBeenCalledTimes(1)
+        expect(paste).toBeEnabled()
+        expect(within(photos).queryByRole('status')).toBeNull()
+        fireEvent.click(photos)
+        expect(openPicker).toHaveBeenCalledTimes(1)
+    })
+
+    it('while the camera routes a code, Photos and Paste do nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanLock.current = true
+        const onScan = renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Paste' })))
+        expect(openPicker).not.toHaveBeenCalled()
+        expect(Clipboard.read).not.toHaveBeenCalled()
+        expect(onScan).not.toHaveBeenCalled()
+    })
+
+    it('a decode that finishes after the scanner closed pays nothing and says nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        let finishDecode: (value: { data: string; cornerPoints: [] }) => void = () => {}
+        mockScanImage.mockReturnValue(new Promise((resolve) => (finishDecode = resolve)))
+        const onScan = jest.fn().mockResolvedValue({ success: true })
+        const { unmount } = render(<QRScanner onScan={onScan} />)
+        await screen.findByRole('button', { name: 'Photos' })
+
+        await pickImage()
+        expect(mockScanLock.current).toBe(true)
+        unmount()
+        expect(mockScanLock.current).toBe(false)
+
+        await act(async () => finishDecode({ data: PIX_CODE, cornerPoints: [] }))
+        expect(onScan).not.toHaveBeenCalled()
+        expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('an image with no QR says so above the buttons until the next pick, and pays nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanImage.mockRejectedValue('No QR code found')
+
+        const onScan = renderScanner()
+        await pickImage()
+
+        expect(onScan).not.toHaveBeenCalled()
+        expect(mockToastError).not.toHaveBeenCalled()
+        const message = screen.getByTestId('qr-photo-message')
+        expect(message).toHaveTextContent('No QR code in this photo. Try another one.')
+        // above the Photos button in document order
+        expect(
+            message.compareDocumentPosition(screen.getByRole('button', { name: 'Photos' })) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+
+        mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+        await pickImage()
+        expect(screen.queryByTestId('qr-photo-message')).toBeNull()
+        expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+    })
+
+    it('stays reachable when the camera permission is denied', async () => {
+        Object.assign(cameraState, { isPermissionDenied: true, error: null })
+        mockIsAndroidNative.mockReturnValue(false)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByText('Photos'))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+    })
+
+    it('the Android app keeps the file input: its old shell crashes inside the camera plugin', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        mockIsCapacitor.mockReturnValue(true)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: /Photos/ }))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+        expect(mockGetPhoto).not.toHaveBeenCalled()
+    })
+
+    describe('in the iOS app', () => {
+        const photoBlob = new Blob(['jpeg'], { type: 'image/jpeg' })
+        beforeEach(() => {
+            mockIsAndroidNative.mockReturnValue(false)
+            mockIsCapacitor.mockReturnValue(true)
+            mockIsIOSNativeBridge.mockReturnValue(true)
+            global.fetch = jest.fn().mockResolvedValue({ blob: async () => photoBlob }) as jest.Mock
+        })
+
+        it('opens the photo library itself, not the file input with its second camera', async () => {
+            mockGetPhoto.mockResolvedValue({ webPath: 'capacitor://localhost/_capacitor_file_/photo.jpg' })
+            mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+            const onScan = renderScanner()
+            const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+            const openFileInput = jest.spyOn(input, 'click')
+
+            await act(async () => {
+                fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+            })
+
+            expect(openFileInput).not.toHaveBeenCalled()
+            expect(mockGetPhoto).toHaveBeenCalledWith({ source: 'PHOTOS', resultType: 'uri', width: 1600 })
+            expect(global.createImageBitmap).toHaveBeenCalledWith(photoBlob)
+            expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        })
+
+        it('a cancelled pick says nothing and leaves Photos ready', async () => {
+            mockGetPhoto.mockRejectedValueOnce(new Error('User cancelled photos app'))
+            const onScan = renderScanner()
+            const photos = await screen.findByRole('button', { name: 'Photos' })
+
+            await act(async () => fireEvent.click(photos))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).not.toHaveBeenCalled()
+
+            mockGetPhoto.mockResolvedValueOnce({ webPath: 'capacitor://localhost/_capacitor_file_/photo.jpg' })
+            mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+            await act(async () => fireEvent.click(photos))
+            expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        })
+
+        it('a picker failure shows the generic error and pays nothing', async () => {
+            mockGetPhoto.mockRejectedValueOnce(new Error('Unable to access photo library'))
+            const onScan = renderScanner()
+            await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).toHaveBeenCalledWith('Something went wrong. Please try again or contact support.')
+        })
+
+        it('a denied photo grant stays on screen with Open Settings and is not reported as a bug', async () => {
+            ;(canOpenAppSettings as jest.Mock).mockReturnValue(true)
+            mockGetPhoto.mockRejectedValueOnce(new Error('User denied access to photos'))
+            mockCaptureException.mockClear()
+            const onScan = renderScanner()
+            await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).not.toHaveBeenCalled()
+            expect(screen.getByTestId('qr-photo-message')).toHaveTextContent(
+                'Peanut can’t open your photos. Allow Photos access in Settings.'
+            )
+            fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
+            expect(openAppSettings).toHaveBeenCalledTimes(1)
+            expect(mockCaptureException).not.toHaveBeenCalled()
+        })
+    })
 })
