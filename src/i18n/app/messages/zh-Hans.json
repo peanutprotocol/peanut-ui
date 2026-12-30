@@ -5441,6 +5441,7 @@
             "copyIban": "复制 IBAN",
             "cta": "查看银行账户信息",
             "reopened": "{currency} 账户已重新开通",
+            "reopenedWithDigits": "{currency} 账户 {digits} 已重新开通",
             "sameDetails": "你的银行账户信息没有变化。",
             "newDetails": "你有新的银行账户信息，请发给向你付款的人。"
         },
@@ -5515,6 +5516,7 @@
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
             "closesIfUnusedBody": "我们会提前 30 天发邮件通知你。",
             "reopenTitle": "重新开通 {currency} 账户",
+            "reopenTitleWithDigits": "重新开通 {currency} 账户 {digits}",
             "closedUnusedReopen": "因为你一直没有使用，该账户已于{day}关闭。",
             "notReopenedYet": "账户尚未重新开通",
             "notOpenedYet": "账户尚未开通",
@@ -5838,6 +5840,7 @@
         },
         "paused": {
             "title": "{currency} 账户已暂停",
+            "titleWithDigits": "{currency} 账户 {digits} 已暂停",
             "cta": "重新启用",
             "switchingTitle": "正在重新启用 {currency} 账户",
             "switchingBody": "可能需要几分钟。",

@@ -2456,6 +2456,7 @@ const HUB = '/add-money?method=bank'
 const PAUSED_EUR: ClaimableCorridor = {
     ...CLAIMABLE_EUR,
     reopens: true,
+    closedAccountLast4: '3000',
     paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
     closedUnusedAt: '2026-08-01T14:05:00.000Z',
 }
@@ -8945,7 +8946,14 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/deposit-accounts': [
                 {
                     depositAccounts: [],
-                    claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z', reopens: true }],
+                    claimable: [
+                        {
+                            ...CLAIMABLE_EUR,
+                            closedUnusedAt: '2027-01-28T14:05:00.000Z',
+                            reopens: true,
+                            closedAccountLast4: '3000',
+                        },
+                    ],
                 },
                 { depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' }], claimable: [] },
             ],

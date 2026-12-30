@@ -16,6 +16,7 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { maskedDigits } from '../accountDigits'
 import { corridorNeedsReference } from '../instructionRows'
 import { payersSubheadingKey } from '../payersSubheading'
 import { formatBankAmount } from '@/utils/currency'
@@ -113,6 +114,7 @@ export function ClaimAccountContent({
     const swapFrom = terms?.swapFrom
     // we closed their last account here, and the API asks our provider for that one before it opens a new one
     const reopens = !swapFrom && !!terms?.reopens
+    const closedLast4 = reopens ? terms?.closedAccountLast4 : undefined
     const [confirmsSwap, setConfirmsSwap] = useState(false)
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
@@ -166,9 +168,12 @@ export function ClaimAccountContent({
     }
     const heading = swapFrom
         ? t('claim.swapTitle', { currency })
-        : paused
-          ? t('paused.title', { currency })
-          : t(reopens ? 'claim.reopenTitle' : 'claim.heading', { currency })
+        : closedLast4
+          ? t(paused ? 'paused.titleWithDigits' : 'claim.reopenTitleWithDigits', {
+                currency,
+                digits: maskedDigits(closedLast4),
+            })
+          : t(paused ? 'paused.title' : reopens ? 'claim.reopenTitle' : 'claim.heading', { currency })
     const cta = swapFrom
         ? t('claim.swapTitle', { currency })
         : paused

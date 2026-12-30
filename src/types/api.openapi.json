@@ -37329,6 +37329,9 @@
 															}
 														]
 													},
+													"closedAccountLast4": {
+														"type": "string"
+													},
 													"closedUnusedAt": {
 														"format": "date-time",
 														"type": "string"

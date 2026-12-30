@@ -5441,6 +5441,7 @@
             "copyIban": "Copiar IBAN",
             "cta": "Ver dados bancários",
             "reopened": "Conta em {currency} reaberta",
+            "reopenedWithDigits": "Conta em {currency} {digits} reaberta",
             "sameDetails": "Seus dados bancários são os mesmos.",
             "newDetails": "Seus dados bancários são novos. Envie-os para quem paga você."
         },
@@ -5515,6 +5516,7 @@
             "swapTopUpBody": "Adicione {currency} uma única vez. A conta em {from} continua aberta.",
             "closesIfUnusedBody": "Avisamos por e-mail 30 dias antes.",
             "reopenTitle": "Reabrir conta em {currency}",
+            "reopenTitleWithDigits": "Reabrir conta em {currency} {digits}",
             "closedUnusedReopen": "Ela foi fechada em {day} porque você não estava usando.",
             "notReopenedYet": "Ainda não foi reaberta",
             "notOpenedYet": "Ainda não foi aberta",
@@ -5838,6 +5840,7 @@
         },
         "paused": {
             "title": "Conta em {currency} pausada",
+            "titleWithDigits": "Conta em {currency} {digits} pausada",
             "cta": "Ativar de novo",
             "switchingTitle": "Reativando a conta em {currency}",
             "switchingBody": "Isso pode levar alguns minutos.",
