@@ -8,12 +8,13 @@ import type { DepositRules, DepositSenderTerms } from './types'
  * Every rule a user reads — on the hub, on the details, on the claim step and
  * in the text that leaves the app — comes through here, so the app can never
  * say one thing beside the numbers and another inside them. The catalog holds
- * three strings per key: `line` addresses the holder, `payer` addresses
- * whoever is paying them, and `why` is the longer explanation behind the (i).
+ * three strings per key: a row's `label` and `value`, and `why`, the longer
+ * explanation behind the (i).
  */
 export type DepositRuleKey =
     | 'providerHeld'
     | 'anyoneAny'
+    | 'youAndBusinesses'
     | 'ownOrBusinessAny'
     | 'ownAccount'
     | 'ownAccountMax'
@@ -81,7 +82,10 @@ export function depositRuleLines(
     const own = ownAccountLine(rules, formatMoney)
     const business = businessKey(matching, rules)
     const individuals = individualLines(matching, rules, formatMoney)
-    if (own.key === 'ownAccount' && business === 'businessAny') {
+    const businessMay = business === 'businessAny' || business === 'businessAllowed'
+    if (own.key === 'ownAccount' && businessMay && individuals[0].key === 'individualNotYet') {
+        lines.push({ key: 'youAndBusinesses' })
+    } else if (own.key === 'ownAccount' && business === 'businessAny') {
         if (individuals[0].key === 'individualAny') lines.push({ key: 'anyoneAny' })
         else lines.push({ key: 'ownOrBusinessAny' }, ...individuals)
     } else {
@@ -106,6 +110,21 @@ export function depositRuleLines(
     }
 
     return lines
+}
+
+/** who alone may pay in, as a key under depositAccounts.payers */
+export type OnlyPayersKey = 'onlyYou' | 'onlyYouAndBusinesses'
+
+/**
+ * Whether other people cannot pay into this account. The closed "Limits and
+ * fees" row says it, because a holder who shares the details with a friend has
+ * to know it first (TASK-25982). Everything else waits inside.
+ */
+export function onlyPayersKey(lines: { key: DepositRuleKey }[]): OnlyPayersKey | undefined {
+    const has = (key: DepositRuleKey) => lines.some((line) => line.key === key)
+    if (has('ownName') || has('stateRestricted')) return 'onlyYou'
+    if (has('youAndBusinesses')) return 'onlyYouAndBusinesses'
+    return undefined
 }
 
 /** a corridor's limit on who may pay in, as a key under depositAccounts.senderLimit */

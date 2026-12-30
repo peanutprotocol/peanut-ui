@@ -1,6 +1,6 @@
 'use client'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -19,11 +19,9 @@ import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { corridorNeedsReference } from '../instructionRows'
 import { payersSubheadingKey } from '../payersSubheading'
-import { formatEffectiveDate } from '@/utils/format.utils'
 import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
-import { DepositFeeLine } from './DepositFeeLine'
-import { DepositRuleList } from './DepositRuleList'
+import { DepositLimitsAccordionItem } from './DepositLimitsAccordionItem'
 
 /** Section 8A of the terms; DocsLink retargets it at the reader's locale. */
 const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
@@ -37,8 +35,8 @@ const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
  * the CTA rather than stacked into the page.
  *
  * Who may pay in is stated here, behind one closed toggle in the details
- * screen's card style, in the lines the details screen uses and through the
- * same resolver and `DepositRuleList`: the backend runs it before an account
+ * screen's card style, in the rows the details screen uses and through the
+ * same resolver and `DepositLimitsAccordionItem`: the backend runs it before an account
  * exists and returns the terms as `claimable`. A user who reads
  * "anyone can pay you" only AFTER opening the account was deciding blind, and
  * on the corridors where a stranger's payment is sent back that is the one
@@ -56,6 +54,7 @@ export function ClaimAccountContent({
     error,
     onContactSupport,
     isWaiting = false,
+    isRefused = false,
     isUnavailable = false,
     isPaused = false,
     onTopUp,
@@ -73,6 +72,8 @@ export function ClaimAccountContent({
     onContactSupport?: () => void
     /** the provider has not answered yet, so nothing failed */
     isWaiting?: boolean
+    /** the provider refuses every retry: support is the only way on */
+    isRefused?: boolean
     /** the backend refused to open an account for this user at all */
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
@@ -89,7 +90,7 @@ export function ClaimAccountContent({
     // catalog does not carry two English strings with two translations.
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
-    const locale = useLocale()
+    const format = useFormatter()
     // the user's one account, never used, which this one replaces
     const swapFrom = terms?.swapFrom
     // we closed their last account here, and the API asks our provider for that one before it opens a new one
@@ -100,7 +101,7 @@ export function ClaimAccountContent({
     const providerId = rail.provider === 'bridge' ? bridgeProviderId : null
 
     // The floor is one of these lines, and the screen states each rule once.
-    const rules = terms ? ruleLines(terms.matching, terms.rules, userName) : undefined
+    const rules = terms ? ruleLines(terms.matching, terms.rules, userName) : []
     // The terms were resolved without one input, and only the dollar rail
     // reads it: the state on the user's residence can forbid a third-party
     // payment outright. The lines below are the rail's published terms without
@@ -109,8 +110,6 @@ export function ClaimAccountContent({
     const statePending = terms?.preview === true && rail.currency === 'USD'
 
     const goodToKnow = [
-        // what it costs, before the account is opened
-        <DepositFeeLine key="fee" rail={rail} />,
         // A euro account is a shared SEPA one, so the IBAN can
         // be issued in another EU country — said plainly here so
         // a user who reached it by picking, say, France is not
@@ -132,12 +131,17 @@ export function ClaimAccountContent({
                         currency: rail.currency,
                     })}
                     description={
-                        // we closed the last account here because no money arrived: say so before offering a new one
+                        // we closed the last account here because it was not used: say so before offering a new one
                         swapFrom
                             ? t('claim.swapBody', { from: swapFrom.currency })
                             : terms?.closedUnusedAt
                               ? t(reopens ? 'claim.closedUnusedReopen' : 'claim.closedUnused', {
-                                    day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '',
+                                    currency: rail.currency,
+                                    day: format.dateTime(new Date(terms.closedUnusedAt), {
+                                        month: 'long',
+                                        day: 'numeric',
+                                        timeZone: 'UTC',
+                                    }),
                                 })
                               : t(payersSubheadingKey(terms?.rules))
                     }
@@ -180,36 +184,26 @@ export function ClaimAccountContent({
                     )}
                 </ListGroup>
 
-                {(rules || swapFrom) && (
-                    <Accordion type="single" collapsible>
-                        {rules && (
-                            <Accordion.Item value="who-can-pay">
-                                <Accordion.Trigger>{t('claim.whoCanPay')}</Accordion.Trigger>
-                                <Accordion.Content className="flex flex-col gap-3">
-                                    <DepositRuleList lines={rules} />
-                                    {statePending && (
-                                        <p className="text-body-xs text-foreground-secondary">
-                                            {t('claim.statePending')}
-                                        </p>
-                                    )}
-                                </Accordion.Content>
-                            </Accordion.Item>
+                <Accordion type="single" collapsible>
+                    <DepositLimitsAccordionItem rail={rail} rules={rules}>
+                        {statePending && (
+                            <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
                         )}
-                        {/* a swap keeps the one Callout for what it closes */}
-                        {swapFrom && (
-                            <Accordion.Item value="good-to-know">
-                                <Accordion.Trigger>{tGlobal('balanceWarningModal.goodToKnow')}</Accordion.Trigger>
-                                <Accordion.Content className="flex flex-col gap-3">
-                                    {goodToKnow.map((fact, index) => (
-                                        <p key={index} className="text-body-xs text-foreground-secondary">
-                                            {fact}
-                                        </p>
-                                    ))}
-                                </Accordion.Content>
-                            </Accordion.Item>
-                        )}
-                    </Accordion>
-                )}
+                    </DepositLimitsAccordionItem>
+                    {/* a swap keeps the one Callout for what it closes */}
+                    {swapFrom && (
+                        <Accordion.Item value="good-to-know">
+                            <Accordion.Trigger title={tGlobal('balanceWarningModal.goodToKnow')} />
+                            <Accordion.Content className="flex flex-col gap-3">
+                                {goodToKnow.map((fact, index) => (
+                                    <p key={index} className="text-body-xs text-foreground-secondary">
+                                        {fact}
+                                    </p>
+                                ))}
+                            </Accordion.Content>
+                        </Accordion.Item>
+                    )}
+                </Accordion>
             </div>
             {/*
              * The CTA ends the page (only the terms line follows it), and that
@@ -256,7 +250,9 @@ export function ClaimAccountContent({
                             !isWaiting ? 'claim.errorTitle' : reopens ? 'claim.notReopenedYet' : 'claim.notOpenedYet'
                         )}
                         ctas={
-                            onContactSupport ? [{ label: t('gate.supportCta'), onClick: onContactSupport }] : undefined
+                            onContactSupport && !isRefused
+                                ? [{ label: t('gate.supportCta'), onClick: onContactSupport }]
+                                : undefined
                         }
                     >
                         {error}
@@ -268,7 +264,12 @@ export function ClaimAccountContent({
                 ) : (
                     <Callout priority="helper" title={tGlobal('balanceWarningModal.goodToKnow')} items={goodToKnow} />
                 )}
-                {!isUnavailable && !isPaused && (
+                {isRefused && (
+                    <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                        {t('gate.supportCta')}
+                    </Button>
+                )}
+                {!isUnavailable && !isPaused && !isRefused && (
                     <>
                         <Button
                             variant="primary"
