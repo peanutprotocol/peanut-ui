@@ -1,5 +1,7 @@
 'use client'
 
+import { useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Field } from '@/components/0_Bruddle/Field'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -31,6 +33,7 @@ import {
 } from '@/utils/capability-gate'
 import { useBridgeBankFlow } from '../useBridgeBankFlow'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.utils'
 
@@ -82,6 +85,10 @@ export function BridgeBankOnrampView() {
         onrampData,
     } = useBridgeBankFlow()
     const bridgeProviderId = useBridgeProviderId()
+    const tWithdraw = useTranslations('withdraw')
+    const tapBeforeTos = useRef<{ amount: string; fee: number } | null>(null)
+    const acceptedKeys = useAcceptedBridgeTosKeys(user?.user?.userId)
+    const [afterTos, setAfterTos] = useState<{ fee: number; actionKey: string | undefined } | null>(null)
     // Peanut's fee on this currency, from the same quote the API charges with;
     // 0 everywhere but EUR, and on EUR while the fee is off. EUR waits for the
     // quote: without it the fee line cannot show, and the transfer would carry
@@ -174,6 +181,51 @@ export function BridgeBankOnrampView() {
     }
 
     if (urlState.step === 'inputAmount') {
+        const tosActionKey = resolveBridgeTosActionKey({
+            capabilities,
+            nextActions,
+            currency: localCurrency,
+            country: selectedCountry.id,
+        })
+        const continueDisabled =
+            !parseFloat(rawTokenAmount) ||
+            parseFloat(rawTokenAmount) < minimumAmount ||
+            error.showError ||
+            !!validationError ||
+            isCreatingOnramp ||
+            limitsValidation.isBlocking ||
+            // Without a rate the limit check can't run.
+            (localCurrency !== 'USD' && (isRateLoading || isRateError)) ||
+            feeQuotePending
+
+        const handleContinue = () => {
+            setAfterTos(null)
+            if (gate.kind === 'accept-tos') {
+                // A new tap confirms the updated fee without asking for the same signature again.
+                if (tosActionKey && afterTos?.actionKey === tosActionKey && acceptedKeys.has(tosActionKey)) {
+                    void handleWarningConfirm()
+                    return
+                }
+                tapBeforeTos.current = { amount: rawTokenAmount, fee: peanutFee }
+            }
+            handleAmountContinue()
+        }
+
+        const resumeAfterTos = (acceptedActionKey: string | undefined) => {
+            hideTos()
+            const tapped = tapBeforeTos.current
+            tapBeforeTos.current = null
+            if (!tapped) return
+            // The account can still list the signed terms while Bridge updates it.
+            const sameTerms = gate.kind === 'accept-tos' && acceptedActionKey && acceptedActionKey === tosActionKey
+            if (gate.kind !== 'ready' && !sameTerms) return
+            if (continueDisabled || tapped.amount !== rawTokenAmount || tapped.fee !== peanutFee) {
+                setAfterTos({ fee: tapped.fee, actionKey: acceptedActionKey })
+                return
+            }
+            void handleWarningConfirm()
+        }
+
         // the card is the only thing that can replace the amount message, so the
         // message rule reads the same props the card is rendered from
         const limitsCardProps = getLimitsWarningCardProps({
@@ -239,22 +291,18 @@ export function BridgeBankOnrampView() {
                         </Callout>
                     )}
                     <AttentionSlot id="bank-transfer" context={{ advisoryDeadline: advisoryDeadline ?? null }} />
+                    {afterTos && !feeQuotePending && afterTos.fee !== peanutFee && (
+                        <Callout priority="info">
+                            {tWithdraw('bank.feeChanged', {
+                                fee: formatDepositFee(parseFloat(rawTokenAmount), localCurrency, peanutFee),
+                            })}
+                        </Callout>
+                    )}
                     <Button
                         variant="primary"
                         shadowSize="4"
-                        onClick={handleAmountContinue}
-                        disabled={
-                            !parseFloat(rawTokenAmount) ||
-                            parseFloat(rawTokenAmount) < minimumAmount ||
-                            error.showError ||
-                            !!validationError ||
-                            isCreatingOnramp ||
-                            limitsValidation.isBlocking ||
-                            // fail closed: without a rate the limit check can't run, so don't
-                            // let an unchecked deposit through on a failed FX fetch
-                            (localCurrency !== 'USD' && (isRateLoading || isRateError)) ||
-                            feeQuotePending
-                        }
+                        onClick={handleContinue}
+                        disabled={continueDisabled}
                         className="w-full"
                         loading={
                             isCreatingOnramp ||
@@ -332,16 +380,8 @@ export function BridgeBankOnrampView() {
                 <BridgeTosStep
                     visible={showBridgeTos}
                     country={selectedCountry?.id}
-                    actionKey={resolveBridgeTosActionKey({
-                        capabilities,
-                        nextActions,
-                        currency: localCurrency,
-                        country: selectedCountry?.id,
-                    })}
-                    onComplete={() => {
-                        hideTos()
-                        handleWarningConfirm()
-                    }}
+                    actionKey={tosActionKey}
+                    onComplete={resumeAfterTos}
                     onSkip={hideTos}
                 />
             </PageStack>

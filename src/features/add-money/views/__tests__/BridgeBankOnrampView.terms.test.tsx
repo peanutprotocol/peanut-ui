@@ -5,9 +5,10 @@
  * and "any bank deposit" would read the US one.
  */
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
+import { __resetBridgeTosAcceptedForTests } from '@/hooks/useBridgeTosAccepted'
 import { deriveGate, type GateScope } from '@/utils/capability-gate'
 import type { NextAction, RailCapability, RailOperation } from '@/types/capabilities'
 
@@ -19,6 +20,7 @@ jest.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (k
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
 const TOS: NextAction = { key: 'accept-tos', kind: 'accept-tos', purpose: 'accept-bridge-tos' }
+const SEPA_TOS: NextAction = { key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge-sepa' }
 const bankRail = (id: RailCapability['id'], method: string, country: string, currency: string): RailCapability => ({
     id,
     provider: 'bridge',
@@ -29,23 +31,33 @@ const bankRail = (id: RailCapability['id'], method: string, country: string, cur
     status: 'enabled',
 })
 const usd = bankRail('bridge.ach_us', 'ACH_US', 'US', 'USD')
-const eur: RailCapability = {
-    ...bankRail('bridge.sepa_eu', 'SEPA_EU', 'EU', 'EUR'),
+const eurReady = bankRail('bridge.sepa_eu', 'SEPA_EU', 'EU', 'EUR')
+const eurWithTerms = (action: NextAction): RailCapability => ({
+    ...eurReady,
     status: 'requires-info',
-    blockingActions: [TOS.key],
+    blockingActions: [action.key],
     reason: { code: 'tos_required', userMessage: 'Accept the terms to continue.' },
     resolved: {
         status: 'fixable',
         blocking: { code: 'tos_required', userMessage: 'Accept the terms to continue.', selfHealable: true },
-        nextAction: TOS,
+        nextAction: action,
     },
-}
+})
+const eur = eurWithTerms(TOS)
 let mockRails: RailCapability[] = []
-const mockCapabilities = () => withFeatureReport({ rails: mockRails, nextActions: [TOS] })
+const mockCapabilities = () =>
+    withFeatureReport({ rails: mockRails, nextActions: mockRails.flatMap((rail) => rail.resolved?.nextAction ?? []) })
 const mockGateFor = (op: RailOperation, scope?: GateScope) =>
     deriveGate({ ...mockCapabilities(), isLoading: false, identityVerified: true }, op, scope)
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({ capabilities: mockCapabilities(), nextActions: [TOS], gateFor: mockGateFor }),
+    useCapabilities: () => {
+        const capabilities = mockCapabilities()
+        return {
+            capabilities,
+            nextActions: capabilities.nextActions,
+            gateFor: (op: RailOperation, scope?: GateScope) => mockGateFor(op, scope),
+        }
+    },
 }))
 
 const mockCreateOnramp = jest.fn()
@@ -76,25 +88,25 @@ jest.mock('@/hooks/useBankRegionIntent', () => ({ useBankRegionIntent: () => () 
 jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'bridge' }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ balance: undefined }) }))
-jest.mock('@/hooks/useCurrency', () => ({
-    useCurrency: () => ({ price: { buy: 1, sell: 1 }, isLoading: false, isError: false, refetch: jest.fn() }),
-}))
-jest.mock('@/hooks/useOnrampQuote', () => ({
-    useOnrampQuote: () => ({ peanutFee: 0, isLoading: false, isError: false, refetch: jest.fn() }),
-}))
-jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isBlocking: false, isWarning: false }),
-}))
+const mockRate = { price: { buy: 1, sell: 1 }, isLoading: false, isError: false, refetch: jest.fn() }
+const mockQuote = { peanutFee: 0, isLoading: false, isError: false, refetch: jest.fn() }
+const mockLimits = { isBlocking: false, isWarning: false }
+jest.mock('@/hooks/useCurrency', () => ({ useCurrency: () => mockRate }))
+jest.mock('@/hooks/useOnrampQuote', () => ({ useOnrampQuote: () => mockQuote }))
+jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({ useLimitsValidation: () => mockLimits }))
 jest.mock('@/features/paperwork-verification/analytics', () => ({ useKycControl: () => ({ track: jest.fn() }) }))
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ DEPOSIT_ACCOUNTS_QUERY_KEY: ['accounts'] }))
 jest.mock('@/app/actions/users', () => ({
     getBridgeTosLink: async () => ({ data: { tosLink: 'https://compliance.test/tos' } }),
 }))
 
+let mockCloseIframe: (source: string) => Promise<void>
 jest.mock('@/components/Global/IframeWrapper', () => ({
     __esModule: true,
-    default: ({ visible, onClose }: { visible: boolean; onClose: (source: string) => void }) =>
-        visible ? <button data-testid="accept-terms" onClick={() => onClose('tos_accepted')} /> : null,
+    default: ({ visible, onClose }: { visible: boolean; onClose: typeof mockCloseIframe }) => {
+        mockCloseIframe = onClose
+        return visible ? <div data-testid="accept-terms" /> : null
+    },
 }))
 jest.mock('@/components/Kyc/BridgeTermsCard', () => ({ BridgeTermsCard: () => null }))
 jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: () => null }))
@@ -113,21 +125,42 @@ import { BridgeBankOnrampView } from '../BridgeBankOnrampView'
 
 const termsStep = () => screen.queryByText('bridgeTos.title')
 const tapContinue = () => {
-    render(
+    const page = () => (
         <NuqsTestingAdapter searchParams={{ step: 'inputAmount', amount: '100' }}>
             <BridgeBankOnrampView />
         </NuqsTestingAdapter>
     )
+    const { rerender } = render(page())
     fireEvent.click(screen.getByRole('button', { name: 'continue' }))
+    return () => rerender(page())
+}
+
+const acceptTerms = async (refresh?: () => void) => {
+    const rerender = tapContinue()
+    fireEvent.click(screen.getAllByRole('button', { name: 'continue' }).at(-1)!)
+    await screen.findByTestId('accept-terms')
+    if (refresh) {
+        refresh()
+        rerender()
+    }
+    await act(async () => mockCloseIframe('tos_accepted'))
+    await waitFor(() => expect(termsStep()).toBeNull())
 }
 
 beforeEach(() => {
     jest.clearAllMocks()
+    __resetBridgeTosAcceptedForTests()
     mockCreateOnramp.mockResolvedValue({})
+    mockRails = [usd, eur]
+    mockQuote.peanutFee = 0
+    mockQuote.isLoading = false
+    mockQuote.isError = false
+    mockRate.isLoading = false
+    mockRate.isError = false
+    mockLimits.isBlocking = false
 })
 
 it('Continue opens the terms, also while another bank account of the person works', () => {
-    mockRails = [usd, eur]
     expect(mockGateFor('deposit', { channel: 'bank', country: 'EU' }).kind).toBe('accept-tos')
     expect(mockGateFor('deposit', { channel: 'bank' }).kind).toBe('ready')
     tapContinue()
@@ -136,13 +169,57 @@ it('Continue opens the terms, also while another bank account of the person work
 
 it('accepted terms start the deposit once and do not open again while the account still asks for them', async () => {
     mockRails = [eur]
-    tapContinue()
-    fireEvent.click(screen.getAllByRole('button', { name: 'continue' }).at(-1)!)
-    fireEvent.click(await screen.findByTestId('accept-terms'))
+    await acceptTerms()
 
-    await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(termsStep()).toBeNull())
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(termsStep()).toBeNull()
     expect(mockCreateOnramp).toHaveBeenCalledTimes(1)
+})
+
+it('continues when the account is ready and the displayed fee is unchanged', async () => {
+    mockQuote.peanutFee = 0.003
+    await acceptTerms(() => {
+        mockRails = [usd, eurReady]
+    })
+    expect(mockCreateOnramp).toHaveBeenCalledTimes(1)
+})
+
+it('stops for SEPA terms that replace the signed base terms on the EUR account', async () => {
+    await acceptTerms(() => {
+        mockRails = [usd, eurWithTerms(SEPA_TOS)]
+    })
+    expect(mockCreateOnramp).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'continue' }))
+    expect(termsStep()).toBeInTheDocument()
+})
+
+it.each([
+    [0, 0.003],
+    [0.003, 0],
+])('requires another tap when the fee moves from %s to %s during terms', async (shown, now) => {
+    mockQuote.peanutFee = shown
+    await acceptTerms(() => {
+        mockQuote.peanutFee = now
+    })
+    expect(mockCreateOnramp).not.toHaveBeenCalled()
+    expect(screen.getByText('bank.feeChanged')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'continue' }))
+    await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
+    expect(termsStep()).toBeNull()
+})
+
+it.each([
+    ['the fee quote is loading', () => void (mockQuote.isLoading = true)],
+    ['the fee quote failed', () => void (mockQuote.isError = true)],
+    ['the exchange rate is loading', () => void (mockRate.isLoading = true)],
+    ['the exchange rate failed', () => void (mockRate.isError = true)],
+    ['limits block the amount', () => void (mockLimits.isBlocking = true)],
+] as const)('does not create after terms when %s', async (_, refresh) => {
+    await acceptTerms(() => {
+        mockRails = [usd, eurReady]
+        refresh()
+    })
+    // a loading button has another name, and it is the only one left
+    expect(screen.getByRole('button')).toBeDisabled()
+    expect(mockCreateOnramp).not.toHaveBeenCalled()
 })

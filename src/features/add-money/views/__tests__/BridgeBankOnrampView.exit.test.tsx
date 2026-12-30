@@ -12,6 +12,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 const mockOnBack = jest.fn()
 let mockFlow: Record<string, any> = {}
 jest.mock('../../useBridgeBankFlow', () => ({ useBridgeBankFlow: () => mockFlow }))
+jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
 // the EUR fee quote; no fee, so the screen is the one these tests pin
 jest.mock('@/hooks/useOnrampQuote', () => ({
     useOnrampQuote: () => ({ peanutFee: 0, isLoading: false, isError: false, refetch: jest.fn() }),

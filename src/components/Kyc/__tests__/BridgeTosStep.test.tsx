@@ -381,6 +381,7 @@ describe('BridgeTosStep', () => {
         })
         expect(onAccepted).toHaveBeenCalledTimes(1)
         expect(onComplete).toHaveBeenCalledTimes(1)
+        expect(onComplete).toHaveBeenCalledWith('accept-tos')
 
         const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
         expect(result.current.has('accept-tos')).toBe(true)
