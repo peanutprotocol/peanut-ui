@@ -27,12 +27,17 @@ export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null
     const rails: UsdPayoutRailFees['rails'] = []
     for (const entry of value.rails) {
         if (!isRecord(entry) || typeof entry.rail !== 'string' || !isUsdAmount(entry.feeUsd)) return null
-        if (entry.bankReceivesUsd !== undefined && !isUsdAmount(entry.bankReceivesUsd)) return null
+        if (!isUsdAmount(entry.railFeeUsd) || !isUsdAmount(entry.minimumUsd)) return null
         if (!isKnownRail(entry.rail)) continue
+        const { feeUsd, railFeeUsd, minimumUsd, bankReceivesUsd, totalUsd } = entry
+        const hasSum = bankReceivesUsd !== undefined || totalUsd !== undefined
+        if (hasSum && (!isUsdAmount(bankReceivesUsd) || !isUsdAmount(totalUsd))) return null
         rails.push({
             rail: entry.rail,
-            feeUsd: entry.feeUsd,
-            ...(entry.bankReceivesUsd === undefined ? {} : { bankReceivesUsd: entry.bankReceivesUsd }),
+            feeUsd,
+            railFeeUsd,
+            minimumUsd,
+            ...(isUsdAmount(bankReceivesUsd) && isUsdAmount(totalUsd) ? { bankReceivesUsd, totalUsd } : {}),
         })
     }
     const schedule = parseSchedule(value.schedule)
@@ -42,21 +47,31 @@ export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null
 // Words about the fee, never a price: a schedule this build cannot read leaves the fees above standing.
 function parseSchedule(value: unknown): UsdPayoutRailFees['schedule'] {
     if (!isRecord(value) || typeof value.active !== 'boolean' || typeof value.bps !== 'number') return undefined
-    const { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd } = value
+    const { active, bps, effectiveFrom, flatUsd, sameDayUsd, freeMonthlyUsd, freeRemainingUsd } = value
     if (effectiveFrom !== null && typeof effectiveFrom !== 'string') return undefined
-    if (!isUsdAmount(flatUsd) || !isUsdAmount(freeMonthlyUsd) || !isUsdAmount(freeRemainingUsd)) return undefined
-    return { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd }
+    if (![flatUsd, sameDayUsd, freeMonthlyUsd, freeRemainingUsd].every(isUsdAmount)) return undefined
+    return {
+        active,
+        bps,
+        effectiveFrom,
+        flatUsd,
+        sameDayUsd,
+        freeMonthlyUsd,
+        freeRemainingUsd,
+    } as UsdPayoutRailFees['schedule']
 }
 
 /** What a USD payout costs now and what reaches the bank after it. */
 export interface UsdPayoutFeeQuote {
     feeUsd: string
     bankReceivesUsd: string
+    /** What leaves the balance for it, the fee included. */
+    totalUsd: string
 }
 
 /** The fresh numbers a 409 FEE_QUOTE_STALE carries, or undefined for any other refusal. */
 export function parseStaleFeeQuote(body: unknown): UsdPayoutFeeQuote | undefined {
     if (!isRecord(body) || body.code !== API_ERROR_CODES.FEE_QUOTE_STALE) return undefined
-    if (!isUsdAmount(body.feeUsd) || !isUsdAmount(body.bankReceivesUsd)) return undefined
-    return { feeUsd: body.feeUsd, bankReceivesUsd: body.bankReceivesUsd }
+    if (!isUsdAmount(body.feeUsd) || !isUsdAmount(body.bankReceivesUsd) || !isUsdAmount(body.totalUsd)) return undefined
+    return { feeUsd: body.feeUsd, bankReceivesUsd: body.bankReceivesUsd, totalUsd: body.totalUsd }
 }

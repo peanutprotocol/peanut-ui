@@ -10,7 +10,7 @@ import {
 } from '../../bank-reference'
 import { AccountType, type Account } from '@/interfaces/interfaces'
 import { getBankPayout } from '@/utils/bridge.utils'
-import { usdAmountReceived, usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdRailFees } from '../../usd-payout-speed'
+import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdRailFees } from '../../usd-payout-speed'
 
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({
     __esModule: true,
@@ -43,13 +43,17 @@ const Harness = ({
     onAddBankAccountAgain,
     onChangeAmount,
     usdSpeed,
+    amount = '50',
+    limitsValidation,
 }: {
+    limitsValidation?: React.ComponentProps<typeof WithdrawBankReviewView>['limitsValidation']
     rail: string
+    amount?: string
     usdSpeed?: React.ComponentProps<typeof WithdrawBankReviewView>['usdSpeed']
     isLoading?: boolean
     account?: Account
     showError?: boolean
-    bankAmount?: { amount?: string; rate?: string; enteredInBankCurrency: boolean }
+    bankAmount?: { amount?: string; rate?: string }
     onRetryQuote?: () => void
     isSubmitReady?: boolean
     onAddBankAccountAgain?: () => void
@@ -62,8 +66,8 @@ const Harness = ({
     return (
         <WithdrawBankReviewView
             bankAccount={account}
-            amount="50"
-            payout={{ currency, bankConvertsTo, enteredInBankCurrency: false, ...bankAmount }}
+            amount={amount}
+            payout={{ currency, bankConvertsTo, ...bankAmount }}
             isRateLoading={false}
             fromSendFlow={false}
             isLoading={isLoading}
@@ -82,6 +86,7 @@ const Harness = ({
             onChangeAmount={onChangeAmount}
             providerId="bridge-eea"
             usdSpeed={usdSpeed}
+            limitsValidation={limitsValidation}
             {...noAddMoney}
         />
     )
@@ -277,13 +282,7 @@ describe('WithdrawBankReviewView — the account is the only country on the scre
         ({ ...ibanAccount, type, details: { ...ibanAccount.details, countryCode } }) as unknown as Account
 
     it('a euro IBAN gets a EUR rate and no conversion notice', () => {
-        renderWithIntl(
-            <Harness
-                rail="sepa"
-                account={accountFrom('DEU')}
-                bankAmount={{ rate: '0.8955', enteredInBankCurrency: false }}
-            />
-        )
+        renderWithIntl(<Harness rail="sepa" account={accountFrom('DEU')} bankAmount={{ rate: '0.8955' }} />)
 
         expect(screen.queryByText('Bridge sends EUR to the bank')).not.toBeInTheDocument()
         expect(screen.getByText('1 USD ≈ 0.90 EUR')).toBeInTheDocument()
@@ -295,18 +294,14 @@ describe('WithdrawBankReviewView — the account is the only country on the scre
         ['SWE', 'Sweden'],
         ['CHE', 'Switzerland'],
     ])('an IBAN from %s (%s) is paid EUR: EUR rate and amount, and the conversion notice', (countryCode) => {
-        // Konrad, 2026-09-25: a UK IBAN quoted "1 USD = 0.7508 GBP" and "≈ £…"
+        // Konrad, 2026-09-25: a UK IBAN quoted "1 USD = 0.7508 GBP" and "£…"
         // while the transfer paid EUR over SEPA
         renderWithIntl(
-            <Harness
-                rail="sepa"
-                account={accountFrom(countryCode)}
-                bankAmount={{ rate: '0.8955', amount: '44.78', enteredInBankCurrency: false }}
-            />
+            <Harness rail="sepa" account={accountFrom(countryCode)} bankAmount={{ rate: '0.8955', amount: '44.78' }} />
         )
 
         expect(screen.getByText('1 USD ≈ 0.90 EUR')).toBeInTheDocument()
-        expect(screen.getByTestId('secondary')).toHaveTextContent('≈ €44.78')
+        expect(screen.getByTestId('headline')).toHaveTextContent('€44.78')
         expect(screen.queryByText(/GBP|PLN|SEK|CHF|£/)).not.toBeInTheDocument()
         expect(screen.getByText('Bridge sends EUR to the bank')).toBeInTheDocument()
     })
@@ -316,31 +311,27 @@ describe('WithdrawBankReviewView — the account is the only country on the scre
             <Harness
                 rail="faster_payments"
                 account={accountFrom('GBR', AccountType.GB)}
-                bankAmount={{ rate: '0.7508', amount: '37.54', enteredInBankCurrency: false }}
+                bankAmount={{ rate: '0.7508', amount: '37.54' }}
             />
         )
 
         expect(screen.getByText('1 USD ≈ 0.75 GBP')).toBeInTheDocument()
-        expect(screen.getByTestId('secondary')).toHaveTextContent('≈ £37.54')
+        expect(screen.getByTestId('headline')).toHaveTextContent('£37.54')
         expect(screen.queryByText('Bridge sends EUR to the bank')).not.toBeInTheDocument()
     })
 
     it("a Lithuanian IBAN is euro, so it never borrows another country's currency", () => {
         // the W1 case: the flag said Lithuania while the rate said zloty
-        renderWithIntl(
-            <Harness
-                rail="sepa"
-                account={accountFrom('LTU')}
-                bankAmount={{ rate: '0.8955', enteredInBankCurrency: false }}
-            />
-        )
+        renderWithIntl(<Harness rail="sepa" account={accountFrom('LTU')} bankAmount={{ rate: '0.8955' }} />)
 
         expect(screen.getByText('1 USD ≈ 0.90 EUR')).toBeInTheDocument()
         expect(screen.queryByText('Bridge sends EUR to the bank')).not.toBeInTheDocument()
     })
 
     it('a US account converts nothing: no rate row, one amount', () => {
-        renderWithIntl(<Harness rail="ach" account={accountFrom('USA', AccountType.US)} />)
+        renderWithIntl(
+            <Harness rail="ach" account={accountFrom('USA', AccountType.US)} bankAmount={{ amount: '50.00' }} />
+        )
 
         expect(screen.queryByText('Exchange rate')).not.toBeInTheDocument()
         expect(screen.getByTestId('headline')).toHaveTextContent('$50')
@@ -358,10 +349,10 @@ describe('WithdrawBankReviewView — the provider row (TASK-23295)', () => {
         expect(screen.getByText('Provider')).toBeInTheDocument()
         const brand = screen.getByText('Bridge')
         expect(screen.getByRole('button', { name: 'About Bridge' })).toBeInTheDocument()
-        // the row follows the fee, in the same money group
-        const fee = screen.getByText('Fee')
-        expect(fee.compareDocumentPosition(brand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        expect(fee.closest('.ds-data-row-group')).toContainElement(brand)
+        // the row follows the total, in the same money group
+        const total = screen.getByText('Total')
+        expect(total.compareDocumentPosition(brand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(total.closest('.ds-data-row-group')).toContainElement(brand)
     })
 
     it('says nothing about what the bank statement shows', () => {
@@ -372,29 +363,36 @@ describe('WithdrawBankReviewView — the provider row (TASK-23295)', () => {
 
 describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', () => {
     const usAccount = { ...ibanAccount, type: AccountType.US, routingNumber: '021000021' } as unknown as Account
+    const cost = (feeUsd: number) => ({
+        feeUsd: feeUsd.toFixed(2),
+        bankReceivesUsd: '100.00',
+        totalUsd: (100 + feeUsd).toFixed(2),
+    })
     const fees = (isOn: boolean): UsdRailFees => ({
         minimumAfterFeeUsd: '1.00',
         rails: [
-            { rail: 'ach', feeUsd: isOn ? '0.30' : '0.00' },
-            { rail: 'ach_same_day', feeUsd: isOn ? '5.30' : '0.00' },
-            { rail: 'wire', feeUsd: isOn ? '20.30' : '20.00' },
+            { rail: 'ach', railFeeUsd: '0.00', minimumUsd: '1.00', ...cost(isOn ? 0.3 : 0) },
+            { rail: 'ach_same_day', railFeeUsd: isOn ? '5.00' : '0.00', minimumUsd: '1.00', ...cost(isOn ? 5.3 : 0) },
+            { rail: 'wire', railFeeUsd: '20.00', minimumUsd: '21.00', ...cost(isOn ? 20.3 : 20) },
         ],
-        ...(isOn && { schedule: { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' } }),
+        ...(isOn && { schedule: { active: true, bps: 30, flatUsd: '0.00' } }),
     })
+    /** $100 typed: what the bank gets. */
     const Review = ({ isOn }: { isOn: boolean }) => {
         const [selected, onSelect] = React.useState<UsdPayoutSpeed>('ach')
-        const options = usdPayoutSpeedOptions({ fees: fees(isOn), amountUsd: 100 })
+        const options = usdPayoutSpeedOptions({ fees: fees(isOn) })
         const option = options.find(({ speed }) => speed === selected)!
         return (
             <Harness
                 rail={selected}
                 account={usAccount}
+                amount={option.quote!.totalUsd}
+                bankAmount={{ amount: option.quote!.bankReceivesUsd }}
                 usdSpeed={{
                     options,
                     selected,
                     onSelect,
-                    feeUsd: option.feeUsd,
-                    receivedUsd: usdAmountReceived(100, option.feeUsd!),
+                    quote: option.quote!,
                     isFeeLoading: false,
                     hasPayoutFee: option.hasPayoutFee,
                     monthlyAllowance: null,
@@ -402,6 +400,7 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
             />
         )
     }
+    const valueOf = (label: string) => screen.getByText(label).closest<HTMLElement>('.ds-data-row')!
     const feeRow = () => screen.getByText('Fee').closest<HTMLElement>('.ds-data-row')!
     const pickWire = () => {
         const wire = screen.getByRole('tab', { name: 'Wire' })
@@ -413,17 +412,21 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
     it('shows the total of each speed in the row, and what it is made of in the tooltip', () => {
         renderWithIntl(<Review isOn />)
         expect(feeRow()).toHaveTextContent('$0.30')
+        expect(valueOf('Total')).toHaveTextContent('$100.30')
         openFeeInfo()
         expect(screen.getByRole('tooltip')).toHaveTextContent(/^0\.3%$/)
 
         fireEvent.click(screen.getByRole('switch', { name: 'Same day +$5' }))
         expect(feeRow()).toHaveTextContent('$5.30')
-        expect(screen.getByText('$94.70')).toBeInTheDocument()
+        expect(valueOf('Total')).toHaveTextContent('$105.30')
         expect(screen.getByRole('tooltip')).toHaveTextContent('0.3% + $5')
 
         pickWire()
         expect(feeRow()).toHaveTextContent('$20.30')
-        expect(screen.getByText('$79.70')).toBeInTheDocument()
+        expect(valueOf('Total')).toHaveTextContent('$120.30')
+        // whatever the speed, the bank gets the dollars typed
+        expect(valueOf('Bank gets')).toHaveTextContent('$100')
+        expect(screen.getByTestId('headline')).toHaveTextContent('$100')
         expect(screen.getByRole('tooltip')).toHaveTextContent('0.3% + $20')
     })
 
@@ -433,7 +436,8 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
         expect(live).toHaveTextContent('FeeFree')
         pickWire()
         expect(live).toHaveTextContent('Fee$20')
-        expect(live).toHaveTextContent('Bank receives$80')
+        expect(live).toHaveTextContent('Bank gets$100')
+        expect(live).toHaveTextContent('Total$120')
         expect(live).toHaveAttribute('aria-atomic', 'true')
     })
 
@@ -442,12 +446,12 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
         expect(feeRow()).toHaveTextContent('Free')
         expect(within(feeRow()).queryByRole('button')).toBeNull()
         expect(screen.getByRole('switch', { name: 'Same day' })).toBeInTheDocument()
-        expect(screen.queryByText(/updated terms/)).toBeNull()
+        expect(screen.queryByRole('link', { name: 'Terms of Service' })).toBeNull()
     })
 
     it('keeps the terms that a confirm accepts on screen', () => {
         renderWithIntl(<Review isOn />)
-        expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument()
     })
 })
 
@@ -498,41 +502,68 @@ describe('WithdrawBankReviewView — the account owner row', () => {
     })
 })
 
-describe('WithdrawBankReviewView — the amount leads in the currency the user typed (TASK-23054)', () => {
-    it('typed in EUR: the bank amount leads, the USD from the balance follows', () => {
-        renderWithIntl(
-            <Harness rail="sepa" bankAmount={{ amount: '2000', rate: '0.8955', enteredInBankCurrency: true }} />
-        )
-        expect(screen.getByTestId('headline')).toHaveTextContent('≈ €2,000')
+describe('WithdrawBankReviewView — what the bank gets leads (TASK-26382)', () => {
+    it('a converted payout: the bank amount leads, the dollars follow, and there is no Fee row', () => {
+        renderWithIntl(<Harness rail="sepa" bankAmount={{ amount: '2000', rate: '0.8955' }} />)
+        expect(screen.getByTestId('headline')).toHaveTextContent('€2,000')
         expect(screen.getByTestId('secondary')).toHaveTextContent('$50')
         expect(screen.getByText('1 USD ≈ 0.90 EUR')).toBeInTheDocument()
+        const rowOf = (label: string) => screen.getByText(label).closest('.ds-data-row')
+        expect(rowOf('Bank gets')).toHaveTextContent('€2,000')
+        // Peanut's part is in the rate: "Fee $0" would not be true
+        expect(screen.queryByText('Fee')).toBeNull()
+        expect(rowOf('Total')).toHaveTextContent('$50')
     })
 
-    it('typed in USD: the USD leads, the bank amount follows as an estimate', () => {
-        renderWithIntl(
-            <Harness rail="sepa" bankAmount={{ amount: '44.78', rate: '0.8955', enteredInBankCurrency: false }} />
-        )
-        expect(screen.getByTestId('headline')).toHaveTextContent('$50')
-        expect(screen.getByTestId('secondary')).toHaveTextContent('≈ €44.78')
-    })
-
-    it('before the first rate loads, shows the USD alone', () => {
+    it('before the bank amount is known, the total never stands in its place', () => {
         renderWithIntl(<Harness rail="sepa" />)
-        expect(screen.getByTestId('headline')).toHaveTextContent('$50')
+        expect(screen.getByTestId('headline')).toHaveTextContent('-')
+        expect(screen.getByTestId('headline')).not.toHaveTextContent('$')
         expect(screen.getByTestId('secondary')).toBeEmptyDOMElement()
+    })
+
+    it('the whole dollar balance: the top amount is what the bank gets, not the total', () => {
+        renderWithIntl(
+            <Harness
+                rail="ach"
+                amount="100"
+                account={{ ...ibanAccount, type: AccountType.US } as unknown as Account}
+                bankAmount={{ amount: '99.70' }}
+            />
+        )
+        expect(screen.getByTestId('headline')).toHaveTextContent('$99.70')
+        expect(screen.getByTestId('secondary')).toBeEmptyDOMElement()
+    })
+
+    it('a total over the limit says how much can go', () => {
+        renderWithIntl(
+            <Harness
+                rail="sepa"
+                bankAmount={{ amount: '2000', rate: '0.8955' }}
+                limitsValidation={
+                    {
+                        isBlocking: true,
+                        isWarning: false,
+                        remainingLimit: 1000,
+                        totalLimit: 1000,
+                        limitCurrency: 'USD',
+                        daysUntilReset: null,
+                        message: null,
+                        isLoading: false,
+                    } as React.ComponentProps<typeof WithdrawBankReviewView>['limitsValidation']
+                }
+            />
+        )
+        expect(screen.getByText('You can withdraw up to $1,000.')).toBeInTheDocument()
     })
 
     // a failed 30-second refresh: the review, and any step open over it, stays
     it('a failed quote refresh is an inline error with a retry, on the same review', () => {
         const onRetryQuote = jest.fn()
         renderWithIntl(
-            <Harness
-                rail="sepa"
-                bankAmount={{ amount: '2000', rate: '0.8955', enteredInBankCurrency: true }}
-                onRetryQuote={onRetryQuote}
-            />
+            <Harness rail="sepa" bankAmount={{ amount: '2000', rate: '0.8955' }} onRetryQuote={onRetryQuote} />
         )
-        expect(screen.getByTestId('headline')).toHaveTextContent('≈ €2,000')
+        expect(screen.getByTestId('headline')).toHaveTextContent('€2,000')
         expect(
             screen.getByText('Exchange rates are temporarily unavailable. Please try again in a moment.')
         ).toBeInTheDocument()
@@ -549,7 +580,7 @@ describe('WithdrawBankReviewView — the amount leads in the currency the user t
                 rail="sepa"
                 showError
                 isSubmitReady={false}
-                bankAmount={{ amount: '2000', rate: '0.8955', enteredInBankCurrency: true }}
+                bankAmount={{ amount: '2000', rate: '0.8955' }}
                 onRetryQuote={onRetryQuote}
             />
         )
@@ -582,7 +613,11 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         initial: Speed
         wireBlock?: 'belowMinimum' | 'accountCannotTake' | null
         wireFeeUsd?: string
-        monthlyAllowance?: { freeMonthlyUsd: string; freeRemainingUsd: string; percent: number } | null
+        monthlyAllowance?: {
+            freeMonthlyUsd: string
+            freeRemainingUsd: string
+            fee: { percent: number; fixedUsd: number }
+        } | null
         /** no price yet: the read runs, or it failed */
         unpriced?: 'loading' | 'failed'
         changedFee?: string
@@ -592,11 +627,16 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         // the flow hook holds the speed in the URL; the harness holds it here
         const [selected, setSelected] = React.useState<Speed>(initial)
         const feeUsd = selected === 'wire' ? wireFeeUsd : '0.00'
+        const quote = { feeUsd, bankReceivesUsd: (50 - Number(feeUsd)).toFixed(2), totalUsd: '50.00' }
         return (
             <WithdrawBankReviewView
                 bankAccount={usAccount}
                 amount="50"
-                payout={{ currency: 'usd', bankConvertsTo: null, enteredInBankCurrency: false }}
+                payout={{
+                    currency: 'usd',
+                    bankConvertsTo: null,
+                    amount: unpriced ? undefined : quote.bankReceivesUsd,
+                }}
                 isRateLoading={false}
                 fromSendFlow={false}
                 isLoading={false}
@@ -617,17 +657,23 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                     options: unpriced
                         ? []
                         : [
-                              { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
+                              {
+                                  speed: 'ach',
+                                  railFeeUsd: '0.00',
+                                  minimumUsd: '1.00',
+                                  hasPayoutFee: false,
+                                  block: null,
+                              },
                               {
                                   speed: 'ach_same_day',
-                                  feeUsd: '0.00',
+                                  railFeeUsd: '0.00',
                                   minimumUsd: '1.00',
                                   hasPayoutFee: false,
                                   block: null,
                               },
                               {
                                   speed: 'wire',
-                                  feeUsd: wireFeeUsd,
+                                  railFeeUsd: '20.00',
                                   minimumUsd: '21.00',
                                   hasPayoutFee,
                                   block: wireBlock,
@@ -638,8 +684,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                         onSelect(speed)
                         setSelected(speed)
                     },
-                    feeUsd: unpriced ? null : feeUsd,
-                    receivedUsd: unpriced ? null : selected === 'wire' ? '30.00' : '50.00',
+                    quote: unpriced ? null : quote,
                     isFeeLoading: unpriced === 'loading',
                     hasPayoutFee,
                     monthlyAllowance,
@@ -667,7 +712,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
     })
 
     it('says how much of the free month is left while the payout fee is on, and nothing while it is off', () => {
-        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', fee: { percent: 0.5, fixedUsd: 0 } }
         const { unmount } = renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
         fireEvent.click(within(row('Fee')).getByRole('button', { name: 'More info' }))
         expect(screen.getByRole('tooltip')).toHaveTextContent('No 0.5% fee on your first $1,000 a month. $40 left.')
@@ -678,7 +723,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
     })
 
     it('says plainly when the free month is used up', () => {
-        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '0.00', percent: 0.5 }
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '0.00', fee: { percent: 0.5, fixedUsd: 0 } }
         renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
         fireEvent.click(within(row('Fee')).getByRole('button', { name: 'More info' }))
         expect(screen.getByRole('tooltip')).toHaveTextContent(
@@ -686,12 +731,21 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         )
     })
 
+    it('names a flat fee in dollars, never as 0%', () => {
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '0.00', fee: { percent: 0, fixedUsd: 1 } }
+        renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
+        fireEvent.click(within(row('Fee')).getByRole('button', { name: 'More info' }))
+        expect(screen.getByRole('tooltip')).toHaveTextContent("You have used this month's free $1,000. The fee is $1.")
+    })
+
     it.each(['loading', 'failed'] as const)(
         'never calls the withdrawal free while its fee is unknown: %s',
         (unpriced) => {
             renderWithIntl(<UsdHarness initial="ach" unpriced={unpriced} />)
             expect(row('Fee')).not.toHaveTextContent('Free')
-            expect(row('Bank receives')).not.toHaveTextContent('$')
+            expect(row('Bank gets')).not.toHaveTextContent('$')
+            // the amount alone would look like the price
+            expect(row('Total')).not.toHaveTextContent('$')
             expect(screen.queryByRole('heading', { name: 'Send by' })).toBeNull()
         }
     )
@@ -699,12 +753,12 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
     it("asks to accept the updated terms for the payout fee, and not for the wire's own $20 (today's price)", () => {
         const { unmount } = renderWithIntl(<UsdHarness initial="wire" />)
         expect(row('Fee')).toHaveTextContent('$20')
-        expect(screen.queryByText(/updated terms/)).toBeNull()
+        expect(screen.queryByRole('link', { name: 'Terms of Service' })).toBeNull()
         unmount()
 
         renderWithIntl(<UsdHarness initial="wire" wireFeeUsd="20.30" hasPayoutFee />)
-        expect(screen.getByText(/By confirming, you accept our/)).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: 'updated terms' })).toHaveAttribute(
+        expect(screen.getByText(/By confirming, you accept Peanut's updated/)).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(
             'href',
             expect.stringContaining('/terms')
         )
@@ -733,7 +787,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(screen.getByText('Same or next business day')).toBeInTheDocument()
         expect(row('Arrives')).toHaveTextContent('1–3 business days')
         expect(row('Fee')).toHaveTextContent('Free')
-        expect(row('Bank receives')).toHaveTextContent(/\$50(\.00)?/)
+        expect(row('Bank gets')).toHaveTextContent(/\$50(\.00)?/)
         expect(row('Routing number')).toHaveTextContent('021000021')
     })
 
@@ -767,7 +821,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(tab(/^Wire/)).toHaveAttribute('aria-selected', 'true')
         expect(row('Arrives')).toHaveTextContent('Within hours on a business day')
         expect(row('Fee')).toHaveTextContent(/\$20(\.00)?/)
-        expect(row('Bank receives')).toHaveTextContent(/\$30(\.00)?/)
+        expect(row('Bank gets')).toHaveTextContent(/\$30(\.00)?/)
         // the wire memo field replaces the 10-character ACH one
         expect(referenceInput()).toHaveAttribute('maxlength', '140')
     })

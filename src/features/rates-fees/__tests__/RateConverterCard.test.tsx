@@ -177,8 +177,8 @@ it('names all three prices with a percentage and a same-day fee, and takes off t
         }
     )
     expect(feeTooltip()).toBe('To a US bank 0.3%Same day +$5Wire +$20')
-    expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('997')
-    expect(screen.getByText('0.3% ($3)')).toBeInTheDocument()
+    expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('997.01')
+    expect(screen.getByText('0.3% ($2.99)')).toBeInTheDocument()
 })
 
 describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
@@ -193,14 +193,14 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
         render(<Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={feeSchedule} />, {
             wrapper: IntlWrapper,
         })
-        expect(screen.getByText('98.50')).toBeInTheDocument()
-        expect(screen.getByText('0.5% ($0.50)')).toBeInTheDocument()
+        expect(screen.getByText('98.51')).toBeInTheDocument()
+        expect(screen.getByText('0.5% ($0.49)')).toBeInTheDocument()
         expect(screen.getByText('$1')).toBeInTheDocument()
     })
 
     it.each([
         ['500', '500', '$0'],
-        ['2000', '1,995', '$5'],
+        ['2000', '1,995.02', '$4.98'],
         // half a cent goes up before it comes off, as the API does
         ['1001', '1,000.99', '$0.01'],
     ])('charges only what is above the free month: %s', (amount, received, fee) => {
@@ -226,6 +226,23 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
         expect(feeTooltip()).toMatch(/Wire \+\$\d+USD withdrawals: no 0\.5% fee on the first \$1,000 a month\.$/)
     })
 
+    it.each([
+        ['500', '$0'],
+        ['1500', '$1'],
+    ])('with a fixed part alone, the fee on %s is %s', (amount, fee) => {
+        const flatOnly: FxFeeSchedule = {
+            ...FALLBACK_FEE_SCHEDULE,
+            bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.id === 'usd-ach-out' ? { ...row, flatFee: '1', withdrawFreeMonthlyUsd: '1000.00' } : row
+            ),
+        }
+        render(
+            <Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={flatOnly} amount={amount} />,
+            { wrapper: IntlWrapper }
+        )
+        expect(screen.getByText('Peanut fee').parentElement?.parentElement).toHaveTextContent(fee)
+    })
+
     it('names no withdrawal fee when dollars are added', () => {
         render(<Harness initial="USD" direction="add" onSelect={jest.fn()} feeSchedule={feeSchedule} amount="500" />, {
             wrapper: IntlWrapper,
@@ -236,7 +253,7 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
 
     it.each([
         ['500', '500', false],
-        ['1500', '1,496.50', true],
+        ['1500', '1,496.52', true],
     ])('waives a fixed part inside the free month too: %s', (amount, received, charged) => {
         const withFreeMonth: FxFeeSchedule = {
             ...feeSchedule,

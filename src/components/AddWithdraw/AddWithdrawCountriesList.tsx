@@ -35,7 +35,7 @@ import {
     useBankWithdrawKycDraft,
 } from '@/features/withdraw/BankWithdrawKycDraft'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from '@/features/withdraw/useWithdrawAmount'
-import { bankAmountCurrency } from '@/features/withdraw/bank-amount'
+import { bankAmountCurrency, isUsdBankAccount } from '@/features/withdraw/bank-amount'
 import { withdrawAmountStepUrl } from '@/features/withdraw/routes'
 import { liveRailsForCountry } from '@/features/destinations/country-rails'
 import { type Account } from '@/interfaces/interfaces'
@@ -395,7 +395,12 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         const isSameCurrency = !!currency && currency === bankAmountCurrency(withdrawFlow?.refusedBankAccount)
         return withdrawAmountStepUrl({
             method: isBankFromSend ? methodParam : null,
-            amount: urlAmount,
+            // the amount step of a dollar account reads `amount`
+            amount:
+                urlAmount ||
+                (isUsdBankAccount(account) && isUsdBankAccount(withdrawFlow?.refusedBankAccount)
+                    ? destinationAmount
+                    : ''),
             destinationAmount: isSameCurrency ? destinationAmount : null,
             amountCurrency: isSameCurrency && urlAmount && !destinationAmount ? 'usd' : null,
         })

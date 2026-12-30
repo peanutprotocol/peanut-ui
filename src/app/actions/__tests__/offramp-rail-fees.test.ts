@@ -14,8 +14,8 @@ const FEES = {
     currency: 'USD',
     minimumAfterFeeUsd: '1.00',
     rails: [
-        { rail: 'ach_same_day', feeUsd: '0.00' },
-        { rail: 'wire', feeUsd: '20.00' },
+        { rail: 'ach_same_day', feeUsd: '0.00', railFeeUsd: '0.00', minimumUsd: '1.00' },
+        { rail: 'wire', feeUsd: '20.00', railFeeUsd: '20.00', minimumUsd: '21.00' },
     ],
 }
 
@@ -28,6 +28,15 @@ describe('getUsdPayoutRailFees', () => {
         expect(mockServerFetch).toHaveBeenCalledWith('/bridge/offramp/rail-fees', { method: 'GET' })
         expect(data).toEqual(FEES)
         expect(error).toBeUndefined()
+    })
+
+    it.each([
+        [{ bankReceives: '100.00' }, 'bankReceives=100.00'],
+        [{ amountUsd: '100.00' }, 'amountUsd=100.00'],
+    ])('asks for the price of %j', async (sum, query) => {
+        mockServerFetch.mockResolvedValue({ ok: true, json: async () => FEES })
+        await getUsdPayoutRailFees(sum)
+        expect(mockServerFetch).toHaveBeenCalledWith(`/bridge/offramp/rail-fees?${query}`, { method: 'GET' })
     })
 
     // PEANUT-UI-V2F: the demo layer answered `{}`, which reached render code typed as a table.

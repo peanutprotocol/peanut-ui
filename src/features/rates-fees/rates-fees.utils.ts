@@ -255,10 +255,20 @@ export function getMonthlyFreeUsd(
     return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
 }
 
-/** The percentage fee on a USD withdrawal in dollars, rounded to the cent as the API does before it takes it off. */
-export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUsd: number): number {
-    const chargedCents = Math.max(0, Math.round((amountUsd - monthlyFreeUsd) * 100))
-    return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
+/**
+ * The percentage fee inside a USD withdrawal of `totalUsd`, in dollars, as the API counts it: on what the bank
+ * gets, rounded to the cent, for the largest sum whose own total fits.
+ */
+export function usdPayoutPctFee(totalUsd: number, pctFee: number, monthlyFreeUsd: number, flatFeeUsd = 0): number {
+    const bps = Math.round(pctFee * 10_000)
+    const freeCents = Math.round(monthlyFreeUsd * 100)
+    const available = Math.round((totalUsd - flatFeeUsd) * 100)
+    if (available <= freeCents) return 0
+    const feeCents = (bankCents: number) => Math.round((Math.max(0, bankCents - freeCents) * bps) / 10_000)
+    // the exact share, a cent above it, then down to the first that fits
+    let bankCents = Math.floor((available * 10_000 + freeCents * bps) / (10_000 + bps)) + 1
+    while (bankCents + feeCents(bankCents) > available) bankCents--
+    return (available - bankCents) / 100
 }
 
 /** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */

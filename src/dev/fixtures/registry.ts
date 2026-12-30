@@ -1384,12 +1384,12 @@ const REQUEST_PAID_EXTERNAL_ENTRY = {
     extraData: { kind: 'P2P_REQUEST_FULFILL', usdAmount: '400' },
 }
 
-// A USD wire withdrawal (TASK-23054): $100 sent, a $20 wire fee withheld.
+// A USD wire withdrawal (TASK-23054, TASK-26382): the bank got $100, with the $20 wire fee and 0.3% on top.
 const WIRE_WITHDRAWAL_ENTRY = {
     uuid: 'fixture-wire-withdrawal',
     type: 'TRANSACTION_INTENT',
     timestamp: new Date('2026-08-14T10:00:00.000Z'),
-    amount: '100',
+    amount: '120.3',
     chainId: '42161',
     tokenSymbol: 'USDC',
     tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
@@ -1397,8 +1397,18 @@ const WIRE_WITHDRAWAL_ENTRY = {
     userRole: 'SENDER',
     senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
     recipientAccount: { identifier: '938636999398030', type: 'US', isUser: false },
-    currency: { amount: '80.00', code: 'USD' },
-    extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '100', payoutFeeUsd: 20, payoutRail: 'wire' },
+    currency: { amount: '100.00', code: 'USD' },
+    extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '120.3', payoutFeeUsd: 20.3, payoutRail: 'wire' },
+}
+
+// A euro withdrawal (TASK-26382): Peanut's part is in the rate, so no fee is named.
+const EUR_WITHDRAWAL_ENTRY = {
+    ...WIRE_WITHDRAWAL_ENTRY,
+    uuid: 'fixture-eur-withdrawal',
+    amount: '109.88',
+    recipientAccount: { identifier: 'ES9121000418450200051332', type: 'IBAN', isUser: false },
+    currency: { amount: '100.00', code: 'EUR' },
+    extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '109.88' },
 }
 
 const CRYPTO_WITHDRAWAL_ENTRY = {
@@ -3920,6 +3930,145 @@ const withdrawBankAddMoney = (
     ...cardAddMoney(about, WITHDRAW_BANK_USER, depositAccounts, extra),
     route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
 })
+/**
+ * The fee table for $100, as the API prices it (TASK-26382): what the bank must get with the fee on top, or
+ * ("Withdraw $100") a total that the fee comes out of. 0.3% and $5 for same day, or no fee but the wire's $20.
+ */
+const usdRailFees = (isOn: boolean, sum: 'bank' | 'total') => {
+    const rail = (name: string, railFeeUsd: string, minimumUsd: string, onTop: number, inTotal: number) => {
+        const fee = sum === 'bank' ? onTop : inTotal
+        const bank = sum === 'bank' ? 100 : 100 - fee
+        return {
+            rail: name,
+            feeUsd: fee.toFixed(2),
+            railFeeUsd,
+            minimumUsd,
+            bankReceivesUsd: bank.toFixed(2),
+            totalUsd: (bank + fee).toFixed(2),
+        }
+    }
+    return {
+        currency: 'USD',
+        minimumAfterFeeUsd: '1.00',
+        rails: isOn
+            ? [
+                  rail('ach', '0.00', '1.00', 0.3, 0.3),
+                  rail('ach_same_day', '5.00', '6.00', 5.3, 5.28),
+                  rail('wire', '20.00', '21.00', 20.3, 20.24),
+              ]
+            : [
+                  rail('ach', '0.00', '1.00', 0, 0),
+                  rail('ach_same_day', '0.00', '1.00', 0, 0),
+                  rail('wire', '20.00', '21.00', 20, 20),
+              ],
+        ...(isOn && {
+            schedule: {
+                active: true,
+                effectiveFrom: '2026-01-01T00:00:00.000Z',
+                bps: 30,
+                flatUsd: '0.00',
+                sameDayUsd: '5.00',
+                freeMonthlyUsd: '0.00',
+                freeRemainingUsd: '0.00',
+            },
+        }),
+    }
+}
+const usdWithdrawal = (
+    about: string,
+    route: string,
+    { isOn, balance = '500' }: { isOn: boolean; balance?: string }
+): Fixture => ({
+    route,
+    about,
+    balance,
+    sessionStorage: route.startsWith('/withdraw?') ? WITHDRAW_ADD_MONEY_DRAFT : undefined,
+    responses: {
+        'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+        'GET /bridge/offramp/rail-fees': usdRailFees(isOn, 'bank'),
+        'GET /bridge/offramp/rail-fees?amountUsd=100.00': usdRailFees(isOn, 'total'),
+    },
+})
+const USD_AMOUNT_ROUTE = '/withdraw?step=amount&amount=100&addMoneyReturn=1'
+const USD_REVIEW_ROUTE = '/withdraw/usa/bank?step=review&account=fixture-us-1'
+/** TASK-26382: the bank gets exactly the dollars typed, and the fee is on top. */
+const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
+    'withdraw-usd-amount-fee': usdWithdrawal(
+        '$100 typed for a US bank with the 0.3% fee on: the bank gets $100, the fee is $0.30, the total $100.30.',
+        USD_AMOUNT_ROUTE,
+        { isOn: true }
+    ),
+    'withdraw-usd-amount-free': usdWithdrawal(
+        '$100 typed for a US bank with no fee: no rows under the amount.',
+        USD_AMOUNT_ROUTE,
+        { isOn: false }
+    ),
+    'withdraw-usd-amount-short-by-fee': usdWithdrawal(
+        '$100 typed with $100 in the balance and the fee on: $0.30 short, Add $0.30 or Withdraw $99.70, what the bank gets of it.',
+        USD_AMOUNT_ROUTE,
+        { isOn: true, balance: '100' }
+    ),
+    'withdraw-usd-review-ach': usdWithdrawal(
+        '$100 for the bank by standard ACH with the fee on: total $100.30.',
+        `${USD_REVIEW_ROUTE}&destinationAmount=100`,
+        { isOn: true }
+    ),
+    'withdraw-usd-review-same-day': usdWithdrawal(
+        '$100 for the bank by same-day ACH with the fee on: total $105.30.',
+        `${USD_REVIEW_ROUTE}&destinationAmount=100&speed=ach_same_day`,
+        { isOn: true }
+    ),
+    'withdraw-usd-review-wire': usdWithdrawal(
+        '$100 for the bank by wire with the fee on: total $120.30.',
+        `${USD_REVIEW_ROUTE}&destinationAmount=100&speed=wire`,
+        { isOn: true }
+    ),
+    'withdraw-usd-review-ach-free': usdWithdrawal(
+        '$100 for the bank by standard ACH with no fee: total $100.',
+        `${USD_REVIEW_ROUTE}&destinationAmount=100`,
+        { isOn: false }
+    ),
+    'withdraw-usd-review-wire-free': usdWithdrawal(
+        "$100 for the bank by wire with no payout fee: the wire's own $20 on top.",
+        `${USD_REVIEW_ROUTE}&destinationAmount=100&speed=wire`,
+        { isOn: false }
+    ),
+    'withdraw-usd-review-everything': usdWithdrawal(
+        'The whole balance of $100 with the fee on: the fee comes out of it, and the top says $99.70, what the bank gets.',
+        `${USD_REVIEW_ROUTE}&amount=100`,
+        { isOn: true, balance: '100' }
+    ),
+    'withdraw-usd-review-everything-free': usdWithdrawal(
+        'The whole balance of $100 with no fee: the bank gets $100.',
+        `${USD_REVIEW_ROUTE}&amount=100`,
+        { isOn: false, balance: '100' }
+    ),
+    'withdraw-usd-review-short-by-fee': usdWithdrawal(
+        '$100 for the bank with $100 in the balance and the fee on: $0.30 short on the review, Add $0.30 or Withdraw $99.70.',
+        `${USD_REVIEW_ROUTE}&destinationAmount=100`,
+        { isOn: true, balance: '100' }
+    ),
+    'withdraw-usd-review-fee-unread': {
+        ...usdWithdrawal(
+            '$100 for the bank and the fee cannot be read: Withdraw stays off and Retry reads it again.',
+            `${USD_REVIEW_ROUTE}&destinationAmount=100`,
+            { isOn: true }
+        ),
+        // the read is tried twice first
+        waitFor: 'text=We could not read the fee.',
+        rejects: { 'GET /bridge/offramp/rail-fees': { status: 503, body: { error: 'down' } } },
+    },
+    'withdraw-eur-review': {
+        route: '/withdraw/spain/bank?step=review&account=fixture-iban-1&destinationAmount=100',
+        about: "€100 typed for a Spanish IBAN: the bank gets exactly €100, no Fee row because Peanut's part is in the rate, total $109.88.",
+        balance: '500',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[0]] },
+            'GET /bridge/offramp/quote': { rate: '0.9101265', sourceAmount: '109.88', destinationAmount: '100' },
+        },
+    },
+}
+
 const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-add-money': withdrawBankAddMoney(
         'Withdraw $10 to a US bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows; Add opens the add-money drawer on this step.',
@@ -3987,6 +4136,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...REQUEST_PAY_ADD_MONEY_FIXTURES,
     ...POT_ADD_MONEY_FIXTURES,
     ...WITHDRAW_BANK_ADD_MONEY_FIXTURES,
+    ...USD_WITHDRAWAL_FIXTURES,
     ...SETUP_REDESIGN_FIXTURES,
     'setup-signup-reserved': {
         capture: {
@@ -5522,68 +5672,28 @@ export const FIXTURES: Record<string, Fixture> = {
     // receives. The fee is the backend's.
     'withdraw-usd-speed': {
         route: '/withdraw',
-        about: 'USD withdrawal review: ACH (same day optional) or wire, with the wire fee and what the bank receives.',
+        about: 'USD withdrawal, type 100: ACH (same day optional) or wire, with the wire fee, what the bank gets and the total.',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
-            'GET /bridge/offramp/rail-fees': {
-                currency: 'USD',
-                minimumAfterFeeUsd: '1.00',
-                rails: [
-                    { rail: 'ach', feeUsd: '0.00' },
-                    { rail: 'ach_same_day', feeUsd: '0.00' },
-                    { rail: 'wire', feeUsd: '20.00' },
-                ],
-            },
+            'GET /bridge/offramp/rail-fees': usdRailFees(false, 'bank'),
         },
     },
-    // TASK-26216: the same review with the fee on, 0.30% on every rail and
-    // $5 more by same-day ACH, as the API states it for $100. The Fee row has the total of the picked speed.
-    'withdraw-usd-same-day-fee': {
-        route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
-        about: 'USD withdrawal review with the fee on: it is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
+    // TASK-26216: the review with the USD payout fee on and a free part of each month, of which $40 is left.
+    // The fee is off in production until the terms change.
+    'withdraw-usd-payout-fee': {
+        route: `${USD_REVIEW_ROUTE}&destinationAmount=100`,
+        about: 'USD withdrawal review with a free month: the info icon at the fee says how much of it is left.',
         balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
             'GET /bridge/offramp/rail-fees': {
-                currency: 'USD',
-                minimumAfterFeeUsd: '1.00',
-                rails: [
-                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
-                    { rail: 'ach_same_day', feeUsd: '5.30', bankReceivesUsd: '94.70' },
-                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
-                ],
-                schedule: {
-                    active: true,
-                    effectiveFrom: '2027-01-01T00:00:00.000Z',
-                    bps: 30,
-                    flatUsd: '0.00',
-                    freeMonthlyUsd: '0.00',
-                    freeRemainingUsd: '0.00',
-                },
-            },
-        },
-    },
-    // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
-    // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
-    // The fee is off in production until the terms change.
-    'withdraw-usd-payout-fee': {
-        route: '/withdraw',
-        about: 'USD withdrawal review with the payout fee on: type 100, and the review shows the fee and what the bank receives, and the info icon at the fee how much of the free month is left.',
-        responses: {
-            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
-            'GET /bridge/offramp/rail-fees': {
-                currency: 'USD',
-                minimumAfterFeeUsd: '1.00',
-                rails: [
-                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
-                    { rail: 'ach_same_day', feeUsd: '0.30', bankReceivesUsd: '99.70' },
-                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
-                ],
+                ...usdRailFees(true, 'bank'),
                 schedule: {
                     active: true,
                     effectiveFrom: '2026-01-01T00:00:00.000Z',
                     bps: 50,
                     flatUsd: '0.00',
+                    sameDayUsd: '5.00',
                     freeMonthlyUsd: '1000.00',
                     freeRemainingUsd: '40.00',
                 },
@@ -7746,6 +7856,14 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] },
             'GET /users/history': { entries: [WIRE_WITHDRAWAL_ENTRY], hasMore: false },
             'GET /history/fixture-wire-withdrawal': WIRE_WITHDRAWAL_ENTRY,
+        },
+    },
+    'history-withdraw-eur': {
+        route: '/history?tx=fixture-eur-withdrawal',
+        about: 'A completed euro withdrawal: what was converted and the rate, and no Fee row.',
+        responses: {
+            'GET /users/history': { entries: [EUR_WITHDRAWAL_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-withdrawal': EUR_WITHDRAWAL_ENTRY,
         },
     },
     // a bank deposit still on its way keeps the bank wording; a Pix one reads "Adding by Pix"

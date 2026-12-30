@@ -1,18 +1,24 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
+import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { DataRowGroup } from '@/components/0_Bruddle/DataRowGroup'
 import { Field } from '@/components/0_Bruddle/Field'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import AmountInput from '@/components/Global/AmountInput'
+import Card from '@/components/Global/Card'
 import NavHeader from '@/components/Global/NavHeader'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps } from '@/features/limits/utils'
 import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
 import { shouldShowAmountError } from '@/features/limits/amount-error-gating'
 import { type FlowErrorState } from '@/interfaces/interfaces'
+import { formatBankAmount } from '@/utils/currency'
 import { type FC } from 'react'
 import { useTranslations } from 'next-intl'
+import { spendableBalanceOffer } from '../amount-validation'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
+import { type UsdPayoutQuote } from '../usd-payout-speed'
 import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawAmountViewProps {
@@ -48,6 +54,11 @@ interface WithdrawAmountViewProps {
         /** The field's currency toggle: 'USD' when the user types the USD amount instead. */
         onDenominationChange: (symbol: string) => void
     }
+    /**
+     * Set for a dollar bank account (TASK-26382): the field takes what the bank gets, in cents. `quote` is what
+     * that costs by standard ACH, shown while there is a fee.
+     */
+    usdBank?: { quote: UsdPayoutQuote | null }
     /** The amount is above the balance: "Add $X" and "Withdraw $<balance>" replace Continue (TASK-25467). */
     shortfall?: WithdrawShortfall
     /** A new value fills the balance into the field, as a tap on the balance row does. */
@@ -71,10 +82,12 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
     isCryptoWithdraw,
     limitsValidation,
     bankAmount,
+    usdBank,
     shortfall,
     fillBalanceRequest,
 }) => {
     const tCommon = useTranslations('common')
+    const tBank = useTranslations('withdraw.bank')
 
     // only show limits card for bank/manteca withdrawals, not crypto
     const showLimitsCard = !isCryptoWithdraw && (limitsValidation?.isBlocking || limitsValidation?.isWarning)
@@ -112,7 +125,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             walletBalance={walletBalance}
                             // the balance row is USD and the field is the bank currency:
                             // floor the USD to cents first so the fill never quotes above it
-                            balanceFillAmount={(Math.floor(balanceFillAmount * 100) / 100) * bankAmount.rate}
+                            balanceFillAmount={(spendableBalanceOffer(balanceFillAmount, 0) ?? 0) * bankAmount.rate}
                             onBalanceFilled={onBalanceFilled}
                             fillBalanceRequest={fillBalanceRequest}
                         />
@@ -123,7 +136,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             primaryDenomination={{
                                 symbol: '$',
                                 price: 1,
-                                decimals: 6, // we want USDC decimals to be able to pay exactly
+                                // USDC decimals, to be able to pay exactly; a bank takes cents
+                                decimals: usdBank ? 2 : 6,
                             }}
                             walletBalance={walletBalance}
                             balanceFillAmount={balanceFillAmount}
@@ -133,6 +147,19 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                         />
                     )}
                 </Field>
+
+                {usdBank?.quote && Number(usdBank.quote.feeUsd) > 0 && (
+                    <Card position="solo" className="w-full px-4 py-0" data-testid="withdraw-amount-cost">
+                        <DataRowGroup>
+                            <DataRow
+                                label={tBank('bankReceives')}
+                                value={formatBankAmount(usdBank.quote.bankReceivesUsd, 'USD')}
+                            />
+                            <DataRow label={tBank('fee')} value={formatBankAmount(usdBank.quote.feeUsd, 'USD')} />
+                            <DataRow label={tBank('total')} value={formatBankAmount(usdBank.quote.totalUsd, 'USD')} />
+                        </DataRowGroup>
+                    </Card>
+                )}
 
                 {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
 

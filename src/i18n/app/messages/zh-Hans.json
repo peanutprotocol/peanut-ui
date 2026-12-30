@@ -2850,7 +2850,7 @@
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
             "speedSameDayBelowMinimum": "至少需要 {amount}。",
-            "acceptUpdatedTerms": "确认即表示你接受我们<terms>更新后的条款</terms>。",
+            "acceptUpdatedTerms": "确认即表示你接受 Peanut 更新后的<terms>服务条款</terms>。",
             "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
             "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",
             "freeMonthlyUsed": "你已用完本月 {free} 的免费额度。手续费为 {percent}。",
@@ -2870,7 +2870,9 @@
             "payoutSenderWire": "付款来自 Bridge，而非你本人姓名。",
             "bankAccount": "银行账户",
             "transferProcessing": "提现处理中",
-            "confirmPending": "你的转账正在处理中。资金已成功在链上发送。确认可能需要几分钟。如果 30 分钟内未在交易记录中看到该笔提现，请联系客服。"
+            "confirmPending": "你的转账正在处理中。资金已成功在链上发送。确认可能需要几分钟。如果 30 分钟内未在交易记录中看到该笔提现，请联系客服。",
+            "feeUnavailable": "无法读取手续费。",
+            "total": "总计"
         },
         "manteca": {
             "youJustWithdrew": "已提现",
@@ -3002,7 +3004,8 @@
             "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。",
             "refusedCurrency": "提现币种与此账户不符。款项正在退回你的余额。",
             "refusedTaxId": "你只能提现到本人名下的银行账户。款项正在退回你的余额。",
-            "refused": "我们的支付合作伙伴无法接受这笔提现。款项正在退回你的余额。"
+            "refused": "我们的支付合作伙伴无法接受这笔提现。款项正在退回你的余额。",
+            "totalAboveBalance": "加上手续费共 {total}，超过你的余额。"
         },
         "resolvesTo": "解析为",
         "withdrawToBank": "添加新的银行账户",
@@ -3226,7 +3229,8 @@
             "converted": "已兑换",
             "bank": "银行",
             "pixTransactionId": "Pix 交易 ID",
-            "pixPayerNote": "由 {legalName}（{taxId}）通过其银行 {bank} 经 Pix 发送。"
+            "pixPayerNote": "由 {legalName}（{taxId}）通过其银行 {bank} 经 Pix 发送。",
+            "total": "总计"
         },
         "returnedReason": "银行退回了这笔付款。",
         "returnedReasonThirdParty": "此账户不接受来自他人账户的转账。",

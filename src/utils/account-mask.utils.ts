@@ -17,10 +17,8 @@ import { formatIban, shortenStringLong } from './general.utils'
  */
 
 type MaskMode =
-    /** "**** **** **** 0217" — keep last 4, format in groups of 4. IBAN/CLABE/CBU/CVU. */
+    /** "**** 0217": four stars and the last 4. Every bank account number, short enough for one receipt row. */
     | 'last-4'
-    /** Last 4 of account number; routing number stays plain. US ACH / GB sort code. */
-    | 'last-4-account-only'
     /** Truncate at 32 chars with ellipsis. PIX (email/phone/CPF/UUID — masking corrupts). */
     | 'truncate-32'
     /** Show as-is. Manteca aliases — short user-chosen strings. */
@@ -66,9 +64,11 @@ const MASK_RULES: Record<string, MaskRule> = {
     CVU: { mode: 'last-4' },
     BANK_CBU: { mode: 'last-4' },
     BANK_CVU: { mode: 'last-4' },
-    US: { mode: 'last-4-account-only' },
-    BANK_ACH: { mode: 'last-4-account-only' },
-    GB: { mode: 'last-4-account-only' },
+    US: { mode: 'last-4' },
+    BANK_ACH: { mode: 'last-4' },
+    BANK_GB: { mode: 'last-4' },
+    BANK_CO: { mode: 'last-4' },
+    GB: { mode: 'last-4' },
     PIX: { mode: 'truncate-32' },
     BANK_PIX: { mode: 'truncate-32' },
     MANTECA: { mode: 'plain' },
@@ -105,18 +105,6 @@ export function maskAccountIdentifier(
 
     switch (rule.mode) {
         case 'last-4': {
-            const cleaned = identifier.replace(/\s+/g, '')
-            if (cleaned.length <= 4) return cleaned
-            const last4 = cleaned.slice(-4)
-            // Format as **** **** **** 1234 (groups of 4).
-            return `**** **** **** ${last4}`
-        }
-        case 'last-4-account-only': {
-            // For US ACH the saved identifier shape is variable — sometimes the
-            // routing number is included, sometimes only the account number.
-            // The conservative move: show the last 4 digits of whatever we
-            // have. If a future BE shape exposes routingNumber separately, a
-            // richer rendering ("Bank · **** 6789") slots in here.
             const cleaned = identifier.replace(/\s+/g, '')
             if (cleaned.length <= 4) return cleaned
             return `**** ${cleaned.slice(-4)}`

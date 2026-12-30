@@ -50,6 +50,7 @@ import {
 import { forgetAllInformationRequestDrafts } from '@/features/information-requests/answerTextDraft'
 import { forgetAllMantecaLimitIncreaseDrafts } from '@/features/limits/mantecaLimitIncreaseDraft'
 import { forgetPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
+import { keepCreateAttempt } from '@/features/withdraw/create-attempt'
 import { forgetWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
 import { clearSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
 import { forgetAllMantecaOpenDepositCaches } from '@/components/AddMoney/utils/mantecaOpenDepositCache'
@@ -466,6 +467,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         forgetAllMantecaOpenDepositCaches()
         // So does a Pix withdraw form not yet sent: it holds the Pix key.
         forgetPixWithdrawDraft(user?.user.userId)
+        // and a confirmed bank withdrawal not yet paid: it holds the reference the user typed
+        keepCreateAttempt(user?.user.userId, null)
         // and the payee of a bill split that never opened
         clearSplitPayee(user?.user.userId)
         // and a withdraw step kept for "Add $X": it holds an account or a destination address
