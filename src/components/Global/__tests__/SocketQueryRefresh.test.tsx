@@ -642,6 +642,27 @@ describe('live Home totals', () => {
         }
     )
 
+    it.each(['latest', 'infinite'])('leaves an inactive %s read stale if it predates a card notice', async (kind) => {
+        const { client } = watch()
+        const key = [TRANSACTIONS, kind, { limit: 17 }]
+        let finish!: (value: string[]) => void
+        const read = jest.fn(
+            () =>
+                new Promise<string[]>((resolve) => {
+                    finish = resolve
+                })
+        )
+        const old = client.fetchQuery({ queryKey: key, queryFn: read, staleTime: 30_000, gcTime: 30_000 })
+        emit('rain_card_balance_changed', { reason: 'transaction_completed' })
+        await advance(2200)
+        finish(['old'])
+        await old
+        await advance(30)
+        expect(read).toHaveBeenCalledTimes(1)
+        expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+        const fresh = await client.fetchQuery({ queryKey: key, queryFn: async () => ['new'], staleTime: 30_000 })
+        expect(fresh).toEqual(['new'])
+    })
     it('catches up a slow Activity read without delaying the wallet correction', async () => {
         const { client, wallet, history } = watch()
         let finish!: (entries: string[]) => void

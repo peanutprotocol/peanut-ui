@@ -272,11 +272,10 @@ export const useWallet = () => {
     // Total spendable balance: smart-account balance + Rain collateral. What the
     // payment screens show, what useSpendBundle can route this instant, and what
     // every affordability gate runs on.
-    const availableSpendableBalance = useMemo(() => {
+    const rawSpendableBalance = useMemo(() => {
         if (balance === undefined) return undefined
         return computeAvailableSpendable(balance, rainOverview?.balance?.spendingPower)
     }, [balance, rainOverview?.balance?.spendingPower])
-    const rawSpendableBalance = availableSpendableBalance
 
     // The spendable total plus a card top-up on its way to Rain, for Home only.
     // Summed in cents before the clamp: a top-up pays a card debt first.
@@ -333,10 +332,12 @@ export const useWallet = () => {
     const smartReadFailed =
         Boolean(isSmartBalanceError) || (smartErrorUpdatedAt > 0 && smartErrorUpdatedAt > smartDataUpdatedAt)
     const rainReadFailed =
-        Boolean(rainOverviewError) ||
-        (rainErrorUpdatedAt > 0 && rainErrorUpdatedAt > rainDataUpdatedAt) ||
-        rainBalanceUnavailable
-    const hasReadError = !demoMode && (smartReadFailed || rainReadFailed)
+        Boolean(rainOverviewError) || (rainErrorUpdatedAt > 0 && rainErrorUpdatedAt > rainDataUpdatedAt)
+    const queryFailed = !demoMode && (smartReadFailed || rainReadFailed)
+    const hasReadError = queryFailed || (!demoMode && rainBalanceUnavailable)
+    // A failed refetch leaves one old value in the query cache. Neither a
+    // withdrawal nor a newly opened screen can use that pair as live funds.
+    const availableSpendableBalance = hasReadError || rechecking ? undefined : rawSpendableBalance
     const isRetryingBalance = anyFetching || Boolean(isSmartQueryFetching) || Boolean(isRainQueryFetching)
     useEffect(() => {
         if (isRetryingBalance || !isRainReady || demoMode || hasReadError) return
@@ -363,7 +364,7 @@ export const useWallet = () => {
             resolveSpendableBalanceState({
                 demoMode,
                 // A newly mounted reader has no stable total yet. It must not show the mixed pair either.
-                liveTotal: !demoMode && isRetryingBalance ? stableTotal : liveTotal,
+                liveTotal: queryFailed || (!demoMode && isRetryingBalance) ? stableTotal : liveTotal,
                 isRainKnown: isRainReady,
                 hasReadError,
                 stableTotal,
@@ -378,6 +379,7 @@ export const useWallet = () => {
         demoMode,
         rawSpendableBalance,
         rawTotalBalance,
+        queryFailed,
         isRainReady,
         hasReadError,
         stableForUser,

@@ -18,7 +18,7 @@ export function useLiveBalanceRefresh(userId: string | undefined, username: stri
     const client = useQueryClient()
     const followUp = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-    const pendingFeed = useRef<Promise<void> | undefined>(undefined)
+    const pendingFeed = useRef<Promise<unknown> | undefined>(undefined)
     const needsPair = useRef(false)
     const refresh = useCallback(
         (reason: 'payment' | 'card' | 'reconnect' | 'resume', history?: Promise<void>) => {
@@ -26,7 +26,13 @@ export function useLiveBalanceRefresh(userId: string | undefined, username: stri
             const card = { queryKey: [RAIN_CARD_OVERVIEW_QUERY_KEY, userId] }
             const cardInFlight = client.isFetching(card) > 0
             const walletInFlight = client.isFetching(wallet) > 0
-            const feedInFlight = !history && client.isFetching(feed) > 0
+            const feedInFlight = client.isFetching({ ...feed, type: history ? 'inactive' : 'all' }) > 0
+            const recentInFlight = client.isFetching(recent) > 0
+            // Invalidation waits only for active readers. A request can finish
+            // after its screen closes and mark old data fresh again. Join only
+            // reads already running, without starting any work on idle screens.
+            const joinInactive = (filter: { queryKey: string[] }) =>
+                client.refetchQueries({ ...filter, type: 'inactive', fetchStatus: 'fetching' }, join)
             const shouldReadCard = () => {
                 const overview = client.getQueryData<RainCardOverview>(card.queryKey)
                 return (
@@ -48,7 +54,7 @@ export function useLiveBalanceRefresh(userId: string | undefined, username: stri
                 needsPair.current ||
                 walletInFlight ||
                 feedInFlight ||
-                client.isFetching(recent)
+                recentInFlight
             const readBalance = () => {
                 const readCard = needsPair.current || shouldReadCard()
                 return Promise.all([
@@ -56,11 +62,16 @@ export function useLiveBalanceRefresh(userId: string | undefined, username: stri
                     readCard && client.invalidateQueries(card, join),
                 ])
             }
-            const first = readBalance()
+            const first = Promise.all([
+                readBalance(),
+                walletInFlight && joinInactive(wallet),
+                cardInFlight && joinInactive(card),
+            ])
             const activity = history ?? client.invalidateQueries({ queryKey: [TRANSACTIONS] }, join)
+            const home = recentInFlight ? Promise.all([activity, joinInactive(recent)]) : activity
             // A typed row merges into Activity. A card or return notice
             // carries no row and needs another page read if it joined an old one.
-            if (feedInFlight) pendingFeed.current = activity
+            if (feedInFlight) pendingFeed.current = Promise.all([activity, joinInactive(feed)])
             if (!checkAgain) return
 
             clearTimeout(followUp.current)
@@ -81,7 +92,7 @@ export function useLiveBalanceRefresh(userId: string | undefined, username: stri
                     pendingFeed.current = undefined
                     void client.invalidateQueries(feed, join)
                 })
-                void activity.then(() => {
+                void home.then(() => {
                     if (followUp.current === timer) void client.invalidateQueries(recent, join)
                 })
             }, CHECK_AGAIN_MS)

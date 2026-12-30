@@ -3,6 +3,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { readLastKnownSpendable } from '@/hooks/wallet/lastKnownSpendable'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { BalanceSection } from '@/features/home/views/BalanceSection'
 import { HomeMotionProvider } from '../AppShell/HomeMotionProvider'
 import { SocketQueryRefresh } from '../SocketQueryRefresh'
@@ -19,6 +20,11 @@ const mockSocket = {
 const mockRead = jest.fn()
 const mockCard = jest.fn()
 const mockAddress = '0x1111111111111111111111111111111111111111'
+jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
+jest.mock('@/features/add-money/drawer/AddMoneyDrawer', () => ({ AddMoneyDrawer: () => null }))
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('@/services/websocket', () => ({ getWebSocketInstance: () => mockSocket }))
 jest.mock('@/app/actions/clients', () => ({ peanutPublicClient: { readContract: () => mockRead() } }))
 jest.mock('@/services/rain', () => ({ rainApi: { getOverview: () => mockCard() } }))
@@ -84,6 +90,7 @@ async function openHome(client = new QueryClient({ defaultOptions: { queries: { 
 afterEach(() => {
     onlineManager.setOnline(true)
     localStorage.clear()
+    sessionStorage.clear()
     jest.useRealTimers()
 })
 
@@ -187,4 +194,105 @@ it('holds a card read that crossed a transfer while the corrective read is offli
     await advance(2200)
     expect(amount()).toHaveTextContent('113.75')
     expect(readLastKnownSpendable('test')).toBe(113_750_000n)
+})
+
+it('keeps a short withdrawal open when the wallet recheck fails, then recovers on a successful read', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
+    const amount = await openHome(client)
+    const { result } = renderHook(
+        () => {
+            const wallet = useWallet()
+            const drawer = useAddMoneyAction({
+                place: 'withdraw_crypto',
+                step: 'withdraw',
+                urlState: {},
+                targetUsd: 110,
+                balanceSettled: wallet.isSpendableBalanceSettled,
+                spendableUsd:
+                    wallet.isSpendableBalanceReady && wallet.availableSpendableBalance !== undefined
+                        ? Number(wallet.availableSpendableBalance) / 1_000_000
+                        : undefined,
+            })
+            return { wallet, drawer }
+        },
+        { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> }
+    )
+    act(() => result.current.drawer.openAddMoney())
+    expect(result.current.drawer.gapUsd).toBe(6.25)
+    let finish!: (value: bigint) => void
+    mockRead.mockReturnValueOnce(
+        new Promise<bigint>((resolve) => {
+            finish = resolve
+        })
+    )
+    const poll = client.refetchQueries({ queryKey: ['balance'] })
+    await advance()
+    mockCard.mockResolvedValue(card(2300))
+    mockRead.mockRejectedValue(new Error('wallet unavailable'))
+    act(() => mockHandlers.get('rain_card_balance_changed')!({}))
+    await advance()
+    finish(100_750_000n)
+    await poll
+    await advance(10_000)
+    expect(client.getQueryState(['balance', mockAddress])?.status).toBe('error')
+    expect(result.current.drawer.isOpen).toBe(true)
+    expect(result.current.wallet.isSpendableBalanceSettled).toBe(false)
+    expect(result.current.wallet.spendableBalanceDecimal).toBeUndefined()
+    expect(result.current.wallet.availableSpendableBalance).toBeUndefined()
+    expect(result.current.wallet.hasSufficientSpendableBalance('110')).toBe(false)
+    expect(amount()).toHaveTextContent('103.75')
+    expect(readLastKnownSpendable('test')).toBe(103_750_000n)
+    mockRead.mockResolvedValue(80_750_000n)
+    await client.refetchQueries({ queryKey: ['balance'] })
+    await advance()
+    expect(result.current.wallet.isSpendableBalanceSettled).toBe(true)
+    expect(result.current.drawer.gapUsd).toBe(6.25)
+    expect(result.current.drawer.isOpen).toBe(true)
+    mockRead.mockResolvedValue(90_750_000n)
+    await client.refetchQueries({ queryKey: ['balance'] })
+    await advance()
+    expect(result.current.drawer.isOpen).toBe(false)
+    expect(amount()).toHaveTextContent('113.75')
+})
+
+it('invalidates a poll that finishes while Home has no balance readers', async () => {
+    jest.useFakeTimers()
+    mockRead.mockResolvedValue(100_750_000n)
+    mockCard.mockResolvedValue(card(300))
+    const client = new QueryClient()
+    const screen = (home: boolean) => (
+        <QueryClientProvider client={client}>
+            <SocketQueryRefresh />
+            {home && (
+                <HomeMotionProvider>
+                    <HomeBalance />
+                </HomeMotionProvider>
+            )}
+        </QueryClientProvider>
+    )
+    const view = render(screen(true), { wrapper: withNuqsTestingAdapter({ searchParams: '' }) })
+    await advance()
+    const amount = () => view.container.querySelector('[aria-live="polite"]')
+    expect(amount()).toHaveTextContent('103.75')
+
+    let finish!: (value: bigint) => void
+    mockRead.mockReturnValueOnce(
+        new Promise<bigint>((resolve) => {
+            finish = resolve
+        })
+    )
+    const poll = client.refetchQueries({ queryKey: ['balance'] })
+    await advance()
+    view.rerender(screen(false))
+    mockRead.mockResolvedValue(80_750_000n)
+    mockCard.mockResolvedValue(card(2300))
+    act(() => mockHandlers.get('rain_card_balance_changed')!({}))
+    await advance(2200)
+    finish(100_750_000n)
+    await poll
+    await advance()
+    view.rerender(screen(true))
+    await advance()
+    expect(amount()).toHaveTextContent('103.75')
+    expect(readLastKnownSpendable('test')).toBe(103_750_000n)
 })
