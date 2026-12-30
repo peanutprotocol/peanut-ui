@@ -1095,6 +1095,26 @@ describe('KycGateCheckout, one device at a time', () => {
         expect(window.localStorage.getItem(HOLD_KEY)).toBeNull()
     })
 
+    test('no address while another device pays: the account is read again once, not on every render', async () => {
+        mockCreateFulfilmentAddress.mockRejectedValue(new Error('409'))
+        const reads = jest.fn()
+        const Parent = () => {
+            const [, render] = React.useState(0)
+            // as KycGateOnVerify does: a new function each time, and a read that renders again
+            return checkout(
+                {},
+                jest.fn(() => {
+                    reads()
+                    render((n) => n + 1)
+                })
+            )
+        }
+        wrap(<Parent />)
+        await waitFor(() => expect(reads).toHaveBeenCalled())
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(reads).toHaveBeenCalledTimes(1)
+    })
+
     test('$9.12 of $10 leaves $0.88, on the button and in the transfer', async () => {
         mockGetCharge.mockResolvedValue({
             uuid: CHARGE,

@@ -150,6 +150,9 @@ export function KycGateCheckout({
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
+    // the parent passes a new function on every render: an effect that depended on it would read the account in a loop
+    const onPaidRef = useRef(onPaid)
+    onPaidRef.current = onPaid
 
     useEffect(() => {
         clearConfetti()
@@ -276,12 +279,12 @@ export function KycGateCheckout({
             () => {
                 // a tap in the meantime has a hold of its own
                 if (readDeviceHold(chargeId) === holdId) writeDeviceHold(chargeId, null)
-                onPaid()
+                onPaidRef.current()
             },
             // kept: the next payment from this device, or the next visit, gives it back
             () => undefined
         )
-    }, [chargeId, isPayingBalance, isSendPending, onPaid])
+    }, [chargeId, isPayingBalance, isSendPending])
 
     // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
     const gateProcessing =
@@ -319,8 +322,8 @@ export function KycGateCheckout({
 
     // no address is given while another device pays: read the gate, which then says so
     useEffect(() => {
-        if (isAddressError) onPaid()
-    }, [isAddressError, onPaid])
+        if (isAddressError) onPaidRef.current()
+    }, [isAddressError])
 
     const rawRecipient = freshCharge?.requestLink?.recipientAddress
     const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
