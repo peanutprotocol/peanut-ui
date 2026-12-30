@@ -27,6 +27,9 @@ import {
 } from '@/features/withdraw/bank-reference'
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
+import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
+import { getLimitsWarningCardProps } from '@/features/limits/utils'
+import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 import { usdFeePartsText } from '@/features/withdraw/fee-text'
@@ -67,6 +70,8 @@ interface WithdrawBankReviewViewProps {
     /** the error says that the fee changed: the user confirms the new amounts, nothing failed */
     isFeeChange?: boolean
     balanceErrorMessage: string | null
+    /** The total is over the user's limit: says so, and submit stays disabled. */
+    limitsValidation?: ReturnType<typeof useLimitsValidation>
     /** The limits of the rail's reference field; null when the rail takes none. */
     referenceSpec: BankReferenceSpec | null
     /** `withdraw.bank` key for the rail's payout note; null when we have nothing true to say. */
@@ -118,6 +123,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     error,
     isFeeChange = false,
     balanceErrorMessage,
+    limitsValidation,
     referenceSpec,
     payoutNoteKey,
     payoutDefaultReferenceNoteKey,
@@ -177,6 +183,10 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
           : Number(usdSpeed.quote.feeUsd) > 0
             ? formatBankAmount(Number(usdSpeed.quote.feeUsd), 'USD')
             : t('bank.speedFree')
+
+    const limitsCardProps = limitsValidation?.isBlocking
+        ? getLimitsWarningCardProps({ validation: limitsValidation, flowType: 'offramp', currency: 'USD' })
+        : null
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
         if (!referenceSpec) return undefined
@@ -358,6 +368,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
             {(usdSpeed?.hasPayoutFee || convertedFeeUsd !== null) && <UpdatedTermsLine />}
+            {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
             {onRetryQuote && (
                 <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />
             )}
