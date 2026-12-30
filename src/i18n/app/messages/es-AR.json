@@ -2572,7 +2572,8 @@
             "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
             "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
             "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>.",
-            "closesIfUnused": "Se cierra si no la usás"
+            "closesIfUnused": "Se cierra si no la usás",
+            "benefitStable": "Compartilos una vez y listo"
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2673,7 +2674,6 @@
             "generic": "Volvé a intentarlo en un momento.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "Volvé a intentarlo en unos minutos.",
-            "providerRefused": "Volver a intentarlo no va a servir. Escribinos y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
         }
     },

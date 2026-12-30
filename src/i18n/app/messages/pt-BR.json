@@ -5493,7 +5493,7 @@
             "subheadingBusinessPayers": "Dados bancários para receber pagamentos. Compartilhe com empregadores, empresas ou plataformas como a Deel.",
             "subheadingOwnAccounts": "Dados bancários para receber pagamentos de contas no seu nome.",
             "statePending": "As regras do seu estado são confirmadas quando você abre a conta.",
-            "benefitStable": "Compartilhe uma só vez",
+            "benefitStable": "Compartilhe uma vez, use sempre",
             "benefitBalance": "Chega em USD no saldo do Peanut",
             "conditionNoReference": "Sem referência nem código para lembrar.",
             "conditionReference": "Se seus dados mostrarem uma referência, toda transferência precisa dela para ser associada à sua conta.",
@@ -5502,7 +5502,7 @@
             "faqSepaShared": "Uma conta em euros (SEPA) funciona em toda a zona do euro. O IBAN pode ser emitido em outro país da UE.",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
             "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
-            "closedUnused": "Sua conta anterior em {currency} foi fechada porque você não estava usando. Esta terá novos dados bancários.",
+            "closedUnused": "Sua conta anterior em {currency} foi fechada porque você não estava usando. Esta terá dados novos.",
             "swapTitle": "Trocar para {currency}",
             "swapBody": "É grátis e só uma vez.",
             "swapCloses": "O dinheiro enviado para ela volta para quem enviou.",
@@ -5697,7 +5697,7 @@
                 "why": "Transferências de outras pessoas podem ser devolvidas. Fale com o suporte antes de enviar mais de US$ 100.000."
             },
             "providerHeld": {
-                "label": "No seu nome",
+                "label": "Conta no seu nome",
                 "value": "Não",
                 "why": "O dinheiro que entra continua chegando ao seu saldo no Peanut. O nome na conta não é o seu, então um formulário de folha de pagamento que confere o nome precisa do titular mostrado acima."
             },
@@ -5742,12 +5742,12 @@
                 "why": "Pagamentos de empresas não estão confirmados nesta moeda. Os dados funcionam; se algum pagamento voltar, nos avise e a gente resolve."
             },
             "individualAny": {
-                "label": "Outras pessoas",
+                "label": "Outros",
                 "value": "Qualquer valor",
                 "why": "Pagamentos de outras pessoas são aceitos nesta moeda, então você pode passar estes dados a quem for te pagar."
             },
             "individualCap": {
-                "label": "Outras pessoas",
+                "label": "Outros",
                 "value": "Menos de {cap} por vez",
                 "why": "Um pagamento único de outra pessoa tem limite de {cap}. Uma empresa pode pagar qualquer valor. Para receber mais de {cap} de uma pessoa em um único pagamento, fale com o suporte."
             },
@@ -5757,17 +5757,17 @@
                 "why": "Familiares que compartilham o seu sobrenome podem pagar qualquer valor nesta moeda; os demais têm o limite por pagamento."
             },
             "individualVolume": {
-                "label": "Outras pessoas",
+                "label": "Outros",
                 "value": "Até {limit} no total",
                 "why": "O total que outras pessoas podem pagar nesta conta tem limite de {limit}. O período que esse total cobre não é publicado, então fale com o suporte antes de um pagamento grande. Uma empresa pode pagar qualquer valor."
             },
             "individualNotYet": {
-                "label": "Outras pessoas",
+                "label": "Outros",
                 "value": "Ainda não",
                 "why": "Pagamentos de outras pessoas ainda não estão disponíveis nesta conta."
             },
             "individualUnconfirmed": {
-                "label": "Outras pessoas",
+                "label": "Outros",
                 "value": "Não confirmada",
                 "why": "Pagamentos de outras pessoas não estão confirmados nesta moeda. Os dados funcionam; se algum pagamento voltar, nos avise e a gente resolve."
             },
@@ -5813,7 +5813,7 @@
             "residenceRestricted": "Os dados bancários não estão disponíveis onde você mora. Se você mudou, fale com o suporte.",
             "accountLimit": "Você atingiu o limite de contas. No momento, não é possível abrir outra conta bancária.",
             "refused": "Tente de novo em alguns minutos.",
-            "providerRefused": "Tentar de novo não vai adiantar. Fale com a gente e vamos verificar.",
+            "providerRefused": "Nossa equipe pode verificar.",
             "tooManyAttempts": "Muitas tentativas. Espere um minuto e tente de novo."
         },
         "fees": {

@@ -167,7 +167,7 @@ describe('the claim error a user reads', () => {
         )
 
         expect(screen.getByText(messages.depositAccounts.errors.providerRefused)).toBeInTheDocument()
-        // "Trying again won’t help" stands over no button that tries again
+        // the provider says no again, so no button tries again
         expect(screen.queryByTestId('claim-account')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta }))
         expect(onContactSupport).toHaveBeenCalledWith('SEPA_EU', 'blocked')

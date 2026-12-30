@@ -5494,7 +5494,7 @@
             "subheadingOwnAccounts": "用于接收来自你本人名下账户付款的银行账户信息。",
             "statePending": "开户时会确认各州的规定。",
             "benefitStable": "分享一次，每次收款都能用",
-            "benefitBalance": "以美元到账 Peanut 余额",
+            "benefitBalance": "以美元存入 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
             "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
@@ -5697,7 +5697,7 @@
                 "why": "其他人的转账可能会被退回。发送超过 100,000 美元前，请联系客服。"
             },
             "providerHeld": {
-                "label": "以你本人名义开立",
+                "label": "账户在你本人名下",
                 "value": "否",
                 "why": "存入的钱仍会进入你的 Peanut 余额。账户户名并非你本人，因此若工资单需要核对户名，请填写上方显示的账户持有人。"
             },
@@ -5813,7 +5813,7 @@
             "residenceRestricted": "你所在地区不支持银行账户信息。如果你已搬家，请联系客服。",
             "accountLimit": "账户数量已达上限，暂时无法增开银行账户。",
             "refused": "请几分钟后再试。",
-            "providerRefused": "重试也无法解决。请联系我们，我们会为你查看。",
+            "providerRefused": "我们的团队可以帮你查看。",
             "tooManyAttempts": "尝试次数过多。请等一分钟后再试。"
         },
         "fees": {

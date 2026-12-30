@@ -5493,7 +5493,7 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compártelos con empleadores, empresas o plataformas como Deel.",
             "subheadingOwnAccounts": "Datos bancarios para recibir pagos desde cuentas a tu nombre.",
             "statePending": "Las reglas de tu estado se confirman cuando abres la cuenta.",
-            "benefitStable": "Se comparten una sola vez",
+            "benefitStable": "Compártelos una vez y listo",
             "benefitBalance": "Llega en USD al saldo de Peanut",
             "conditionNoReference": "Sin referencia ni concepto que recordar.",
             "conditionReference": "Si tus datos muestran una referencia, cada transferencia debe incluirla para que se asigne a tu cuenta.",
@@ -5697,7 +5697,7 @@
                 "why": "Las transferencias de otras personas pueden devolverse. Contacta a soporte antes de enviar más de US$100.000."
             },
             "providerHeld": {
-                "label": "A tu nombre",
+                "label": "Cuenta a tu nombre",
                 "value": "No",
                 "why": "El dinero que entra igual llega a tu saldo de Peanut. El nombre de la cuenta no es el tuyo, así que un formulario de nómina que revise el nombre necesita el titular que se muestra arriba."
             },
@@ -5742,12 +5742,12 @@
                 "why": "Los pagos de empresas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avísanos y lo resolvemos."
             },
             "individualAny": {
-                "label": "Otras personas",
+                "label": "Otros",
                 "value": "Cualquier monto",
                 "why": "Se aceptan pagos de otras personas en esta moneda, así que puedes dar estos datos a quien te pague."
             },
             "individualCap": {
-                "label": "Otras personas",
+                "label": "Otros",
                 "value": "Menos de {cap} por pago",
                 "why": "Un pago único de otra persona tiene un límite de {cap}. Una empresa puede pagar cualquier monto. Para recibir más de {cap} de una persona en un solo pago, escribe a soporte."
             },
@@ -5757,17 +5757,17 @@
                 "why": "Los familiares que comparten tu apellido pueden pagar cualquier monto en esta moneda; el resto tiene el límite por pago."
             },
             "individualVolume": {
-                "label": "Otras personas",
+                "label": "Otros",
                 "value": "Hasta {limit} en total",
                 "why": "El total que otras personas pueden pagar a esta cuenta tiene un límite de {limit}. El periodo que cubre ese total no se publica, así que escribe a soporte antes de un pago grande. Una empresa puede pagar cualquier monto."
             },
             "individualNotYet": {
-                "label": "Otras personas",
+                "label": "Otros",
                 "value": "Todavía no",
                 "why": "Los pagos de otras personas aún no están disponibles en esta cuenta."
             },
             "individualUnconfirmed": {
-                "label": "Otras personas",
+                "label": "Otros",
                 "value": "Sin confirmar",
                 "why": "Los pagos de otras personas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avísanos y lo resolvemos."
             },
@@ -5813,7 +5813,7 @@
             "residenceRestricted": "Los datos bancarios no están disponibles donde vives. Si te mudaste, contacta a soporte.",
             "accountLimit": "Llegaste al límite de cuentas. Por ahora no se puede abrir otra cuenta bancaria.",
             "refused": "Vuelve a intentarlo en unos minutos.",
-            "providerRefused": "Volver a intentarlo no va a servir. Escríbenos y lo revisamos.",
+            "providerRefused": "Nuestro equipo puede revisarlo.",
             "tooManyAttempts": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
         },
         "fees": {

@@ -5697,7 +5697,7 @@
                 "why": "Transfers from other people may be returned. Contact support before sending more than US$100,000."
             },
             "providerHeld": {
-                "label": "In your own name",
+                "label": "Account in your name",
                 "value": "No",
                 "why": "Money paid in still lands in your Peanut balance. The name on the account is not your own, so a payroll form that checks the name needs the account holder shown above."
             },
@@ -5813,7 +5813,7 @@
             "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You’ve reached your account limit. You can’t open another bank account right now.",
             "refused": "Try again in a few minutes.",
-            "providerRefused": "Trying again won’t help. Message us and we’ll look into it.",
+            "providerRefused": "Our team can look into it.",
             "tooManyAttempts": "Too many attempts. Wait a minute, then try again."
         },
         "fees": {
