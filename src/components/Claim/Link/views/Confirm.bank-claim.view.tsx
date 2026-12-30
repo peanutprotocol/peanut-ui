@@ -138,6 +138,7 @@ export function ConfirmBankClaimView({
                         </Button>
                     ) : error ? (
                         <Button
+                            stationary
                             variant="primary"
                             shadowSize="4"
                             onClick={onConfirm}
@@ -150,6 +151,7 @@ export function ConfirmBankClaimView({
                         </Button>
                     ) : (
                         <Button
+                            stationary
                             variant="primary"
                             shadowSize="4"
                             onClick={onConfirm}

@@ -23,6 +23,27 @@ beforeAll(() => {
 })
 
 describe('DrawerContent accessibility', () => {
+    it('keeps the selected body and title through the exit, then uses the new selection on reopen', () => {
+        const sheet = (name: string | null) => (
+            <Drawer open={!!name}>
+                <DrawerContent accessibleTitle={name ?? ''}>{name && <span>{name} details</span>}</DrawerContent>
+            </Drawer>
+        )
+        const view = render(sheet('First'))
+        const dialog = screen.getByRole('dialog')
+        view.rerender(sheet(null))
+        expect(dialog).toHaveAttribute('data-state', 'closed')
+        expect(dialog).toHaveAttribute('inert')
+        expect(dialog).toHaveAccessibleName('First')
+        expect(dialog).toHaveTextContent('First details')
+        view.rerender(sheet('Second'))
+        expect(dialog).toHaveAttribute('data-state', 'open')
+        expect(dialog).not.toHaveAttribute('inert')
+        expect(dialog).toHaveAccessibleName('Second')
+        expect(dialog).toHaveTextContent('Second details')
+        expect(dialog).not.toHaveTextContent('First')
+    })
+
     it('renders a visually hidden DialogTitle from accessibleTitle', () => {
         render(
             <Drawer open>

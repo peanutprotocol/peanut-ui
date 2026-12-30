@@ -26,6 +26,7 @@ import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerCountryAllowsOffer, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { twMerge } from '@/utils/tw'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
@@ -60,20 +61,36 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 // A link without an offer starts in the plain share modal. Once the link has shown an offer,
 // a campaign refresh can withdraw it, but only a deliberate tap can open the share modal.
 function RewardsInvite({
+    active,
     requested,
     offer,
     username,
     onClose,
 }: {
+    active: boolean
     requested: boolean
     offer: ReturnType<typeof referralOfferValues> | null
     username: string
     onClose: () => void
 }) {
-    const [startedWithOffer] = useState(!!offer)
-    if (!requested && (startedWithOffer || offer)) return null
+    const [startedWithOffer, setStartedWithOffer] = useState<boolean | null>(null)
+    const initialOffer = active ? (startedWithOffer ?? !!offer) : null
+    if (initialOffer !== startedWithOffer) setStartedWithOffer(initialOffer)
+    const visible = requested || (initialOffer === false && !offer)
+
+    // Let the dialog finish closing. Each new open needs a fresh mount to count its impression.
+    const [modal, setModal] = useState({ visible: false, opens: 0 })
+    if (visible !== modal.visible) setModal({ visible, opens: modal.opens + (visible ? 1 : 0) })
+    if (!modal.opens) return null
     return (
-        <InviteFriendsModal visible onClose={onClose} username={username} source="rewards_page" inviteOffer={offer} />
+        <InviteFriendsModal
+            key={modal.opens}
+            visible={visible}
+            onClose={onClose}
+            username={username}
+            source="rewards_page"
+            inviteOffer={offer}
+        />
     )
 }
 
@@ -199,7 +216,7 @@ export function RewardsV3Screen() {
                 />
                 <div className="flex flex-col gap-6">
                     {showOfferCard ? (
-                        <div className="flex flex-col gap-4">
+                        <div className={twMerge('flex flex-col gap-4', inviting && !empty && 'app-arrival')}>
                             <RewardsOfferCard
                                 offer={offer}
                                 me={personFrom(user?.user)}
@@ -361,18 +378,17 @@ export function RewardsV3Screen() {
                     />
                 </>
             )}
-            {(inviteOpen || (inviteView && !awaitingOffer)) && (
-                <RewardsInvite
-                    requested={inviteOpen}
-                    onClose={() => {
-                        setInviteOpen(false)
-                        // Dismissing a manually opened invite also consumes a still-pending deep link.
-                        if (inviteView && !inviting) closeInvite()
-                    }}
-                    username={user?.user.username ?? ''}
-                    offer={offer}
-                />
-            )}
+            <RewardsInvite
+                active={inviteOpen || (inviteView && !awaitingOffer)}
+                requested={inviteOpen}
+                onClose={() => {
+                    setInviteOpen(false)
+                    // Dismissing a manually opened invite also consumes a still-pending deep link.
+                    if (inviteView && !inviting) closeInvite()
+                }}
+                username={user?.user.username ?? ''}
+                offer={offer}
+            />
         </PageContainer>
     )
 }

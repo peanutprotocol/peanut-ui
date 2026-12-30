@@ -25,7 +25,11 @@ export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
     return (
         <Card className={twMerge('p-6', className)}>
             <div className="flex items-start gap-3">
-                <IconBubble {...CONCEPT_ICONS.sendLink} size="m" className="shrink-0" />
+                <IconBubble
+                    {...CONCEPT_ICONS.sendLink}
+                    size="m"
+                    className={twMerge('shrink-0', status === 'completed' && 'app-success')}
+                />
                 <div className="space-y-1 min-w-0 flex-1">
                     {/* the badge shares only the title row, so the amount below gets the full column width */}
                     <div className="flex items-center justify-between gap-2">

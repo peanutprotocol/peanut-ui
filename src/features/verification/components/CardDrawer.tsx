@@ -59,7 +59,13 @@ export function CardDrawer({
                     <DrawerStatusHeader title={tRoot('card.entry.navTitle')} word={word} />
                     <p className="text-body-m text-foreground-primary">{body}</p>
                     <Card position="solo" className="px-4 py-0">
-                        <ProviderRow label="cardProvider" providerId={providerId} nested />
+                        {/* Provider help uses a separate portal. Reset it when its parent closes. */}
+                        <ProviderRow
+                            key={open ? 'open' : 'closing'}
+                            label="cardProvider"
+                            providerId={providerId}
+                            nested
+                        />
                     </Card>
                     {step ? (
                         <>

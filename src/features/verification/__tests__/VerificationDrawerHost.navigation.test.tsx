@@ -95,6 +95,34 @@ beforeEach(() => {
 })
 
 describe('a link out of a verification drawer', () => {
+    it('closes the current sheet in place and reverses on a quick reopen', () => {
+        const view = renderWithIntl(<VerificationDrawerHost />)
+        const sheet = screen.getByRole('dialog')
+        mockDrawer = null
+        view.rerender(<VerificationDrawerHost />)
+        expect(sheet).toHaveAttribute('data-state', 'closed')
+        expect(sheet).toHaveTextContent('Deposit crypto')
+        mockDrawer = 'crypto'
+        view.rerender(<VerificationDrawerHost />)
+        expect(sheet).toHaveAttribute('data-state', 'open')
+        mockDrawer = 'qr'
+        view.rerender(<VerificationDrawerHost />)
+        expect(screen.queryByTestId('verification-crypto-drawer')).not.toBeInTheDocument()
+        expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    })
+
+    it('dismisses a loading account sheet without swapping it to another screen', () => {
+        mockDrawer = 'accounts'
+        mockDeposit = { isLoading: true, accounts: {}, gates: {} }
+        const view = renderWithIntl(<VerificationDrawerHost />)
+        const pending = screen.getByTestId('verification-drawer-loading')
+        mockDrawer = null
+        mockDeposit = { isLoading: false, accounts: {}, gates: {} }
+        view.rerender(<VerificationDrawerHost />)
+        expect(pending.closest('[role="dialog"]')).toHaveAttribute('data-state', 'closed')
+        expect(screen.getByTestId('verification-drawer-loading')).toBe(pending)
+    })
+
     it('navigates only after the drawer has left the URL', async () => {
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByRole('button', { name: 'Deposit crypto' }))

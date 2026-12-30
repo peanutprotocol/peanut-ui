@@ -4147,6 +4147,13 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
         responses: QUIET_HOME_RESPONSES,
     },
+    'motion-confirm': {
+        ...QR_ADD_MONEY_FIXTURES['qr-pay-repeat-payee'],
+        // Keep personal details out of the demo link. Pay opens a second review.
+        route: '/qr-pay?type=PIX&qrCode=0002010014br.gov.bcb.pix53039865802BR-DEMO',
+        about: 'Press Pay on a simulated Pix payment. Cancel the repeat-payment question.',
+        views: undefined,
+    },
     'motion-tour': {
         route: '/home',
         about: 'Explore menus, drawers and payment steps without a timed event.',

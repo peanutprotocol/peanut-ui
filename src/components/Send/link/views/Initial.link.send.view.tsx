@@ -426,6 +426,7 @@ const LinkSendInitialView = () => {
                         balance turns it into "Add $X" until a bank transfer is on its way */}
                     {isFlowError ? (
                         <Button
+                            stationary
                             shadowSize="4"
                             icon="retry"
                             onClick={handleOnNext}
@@ -448,6 +449,7 @@ const LinkSendInitialView = () => {
                         </Button>
                     ) : (
                         <Button
+                            stationary
                             shadowSize="4"
                             onClick={handleOnNext}
                             loading={isLoading}

@@ -102,6 +102,8 @@ const Modal = ({
                     leaveTo={`opacity-0 ${!video && 'motion-safe:scale-95'}`}
                 >
                     <DialogPanel
+                        data-app-modal={inApp ? '' : undefined}
+                        inert={!visible}
                         className={twMerge(
                             // transform-gpu + will-change promote the panel to its own
                             // compositor layer up front, so the scale/opacity enter tween

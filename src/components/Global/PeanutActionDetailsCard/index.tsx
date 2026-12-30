@@ -214,7 +214,12 @@ export default function PeanutActionDetailsCard({
     return (
         <Card className={twMerge('p-4', className)}>
             <div className="flex items-center gap-3">
-                <div className="flex items-center gap-3">
+                <div
+                    className={twMerge(
+                        'flex items-center gap-3',
+                        viewType === 'SUCCESS' && transactionType === 'CLAIM_LINK' && 'app-success'
+                    )}
+                >
                     {viewType !== 'SUCCESS' &&
                     (isWithdrawBankAccount || isAddBankAccount || isClaimLinkBankAccount || isRegionalMethodClaim) ? (
                         bankAvatar()

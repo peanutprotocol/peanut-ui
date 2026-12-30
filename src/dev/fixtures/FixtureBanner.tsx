@@ -10,7 +10,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { MotionPicker } from '@/components/Global/AppShell/MotionPicker'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
-import { FIXTURE_PARAM, isMotionFixture, peekActiveFixture } from '@/dev/fixtures/active'
+import { FIXTURE_PARAM, peekActiveFixture } from '@/dev/fixtures/active'
 
 export function FixtureBanner() {
     // read after mount: peekActiveFixture is window-only, so rendering from it
@@ -30,7 +30,7 @@ export function FixtureBanner() {
     const exit = () => {
         window.location.href = `?${FIXTURE_PARAM}=off`
     }
-    if (isMotionFixture(name) || name === 'motion-tour') {
+    if (name.startsWith('motion-')) {
         return (
             <div
                 data-fixture-banner=""

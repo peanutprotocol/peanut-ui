@@ -2539,6 +2539,34 @@ html[data-crisp-launcher='hidden'] .crisp-client {
 }
 
 /* Keep the amount and all controls in place. Only a settled mark or new row enters. */
+@keyframes app-reveal {
+    from {
+        opacity: 0.86;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* Let Radix set the final height immediately. The page behind it never resizes mid-tap. */
+[data-motion] [data-app-disclosure] {
+    animation: none;
+}
+
+[data-motion] [data-app-modal] {
+    transition-duration: var(--app-duration);
+    transition-timing-function: var(--app-ease);
+    transition-property: transform, scale, opacity;
+}
+
+[data-motion] [data-vaul-drawer][data-state='closed'] {
+    pointer-events: none !important;
+}
+
+[data-motion] .btn {
+    transition-property: transform, translate, opacity;
+}
+
 @keyframes app-success {
     from {
         transform: scale(var(--app-mark));
@@ -2562,6 +2590,9 @@ html[data-crisp-launcher='hidden'] .crisp-client {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    [data-motion] [data-app-disclosure][data-state='open'] {
+        animation: app-reveal var(--app-duration) var(--app-ease);
+    }
     [data-motion] .app-success {
         animation: app-success var(--app-duration) var(--app-ease);
     }
@@ -2577,6 +2608,8 @@ html[data-crisp-launcher='hidden'] .crisp-client {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    [data-motion] .animate-spin,
+    [data-motion] .animate-pulsate,
     [data-motion] [data-vaul-drawer],
     [data-motion] [data-vaul-overlay],
     [data-motion] [data-testid='app-shell-nav'],

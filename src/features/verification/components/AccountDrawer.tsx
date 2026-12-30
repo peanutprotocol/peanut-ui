@@ -121,7 +121,13 @@ export function AccountDrawer({
                     <DrawerStatusHeader title={title} word={word} />
                     {body && <p className="text-body-m text-foreground-primary">{body}</p>}
                     <Card position="solo" className="px-4 py-0">
-                        <ProviderRow label="accountProvider" providerId={providerId} nested />
+                        {/* Provider help uses a separate portal. Reset it when its parent closes. */}
+                        <ProviderRow
+                            key={open ? 'open' : 'closing'}
+                            label="accountProvider"
+                            providerId={providerId}
+                            nested
+                        />
                     </Card>
                     {word === 'not_approved' && !workingRoute && (
                         <div>

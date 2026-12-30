@@ -168,6 +168,7 @@ export function CancelDepositActions({
                             </DrawerDescription>
                         </DrawerHeader>
                         <Button
+                            stationary
                             shadowSize="4"
                             className="w-full justify-center"
                             onClick={confirmThenRun}

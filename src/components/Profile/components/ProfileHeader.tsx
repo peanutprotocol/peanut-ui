@@ -21,7 +21,7 @@ import { useVerification } from '@/hooks/useVerification'
 const REFERRAL_PILL_PROPS = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile' } as const
 // Either segment presses the whole pill.
 const PILL_FRAME =
-    'flex h-10 max-w-full items-center rounded-full border border-border-default bg-background-default pr-4 pl-6 shadow-4 transition-all duration-instant active:translate-x-1 active:translate-y-1 active:bg-action-primary active:shadow-none'
+    'flex h-10 max-w-full items-center rounded-full border border-border-default bg-background-default pr-4 pl-6 shadow-4 transition-all duration-instant motion-safe:active:translate-x-1 motion-safe:active:translate-y-1 active:bg-action-primary active:shadow-none'
 
 interface ProfileHeaderProps {
     name: string

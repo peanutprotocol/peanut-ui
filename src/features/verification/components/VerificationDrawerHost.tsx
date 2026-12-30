@@ -42,7 +42,7 @@ import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { corridorOf, refusalReasonKey } from '../accountsDrawerModel'
 import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
 import { useIdCheckGate } from '../useIdCheckGate'
@@ -528,6 +528,15 @@ function VerificationDrawers() {
         }
     }
 
+    // The URL clears immediately. Give the last sheet its closed state so Vaul
+    // can finish the exit even if the underlying account data changes meanwhile.
+    const sheet = content()
+    const previous = useRef<ReactElement<{ open: boolean }> | null>(null)
+    useLayoutEffect(() => {
+        if (sheet) previous.current = sheet
+    }, [sheet])
+    const closing = !drawer && previous.current
+
     const closedRoute = closedRow
         ? workingAddMoneyRoute({
               report,
@@ -540,7 +549,7 @@ function VerificationDrawers() {
 
     return (
         <>
-            {content()}
+            {sheet ?? (closing && cloneElement(closing, { open: false }))}
             <MantecaLimitIncreaseDrawer
                 open={!!limitIncreaseOpen}
                 geo={limitIncreaseGeo}

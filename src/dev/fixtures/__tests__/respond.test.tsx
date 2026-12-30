@@ -395,6 +395,14 @@ describe('fixtureRespond delays', () => {
 })
 
 describe('motion fixtures', () => {
+    it('opens another review on Pay without a personal Pix key in the URL', async () => {
+        activateFixture('motion-confirm')
+        mockDemoRespond.mockResolvedValue(new TestResponse({}))
+        expect(FIXTURES['motion-confirm'].route).toMatch(/-DEMO$/)
+        const locked = await fixtureRespond('/manteca/qr-payment/init', { method: 'POST' })
+        expect((await locked.json()).unsettledPayeePayment).toMatchObject({ currency: 'BRL', amount: '21.00' })
+    })
+
     it.each([
         ['motion-deposit', 211070000n, '24.32'],
         ['motion-payment', 168250000n, '18.50'],

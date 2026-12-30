@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useState } from 'react'
+import { type FC, useState, useLayoutEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import posthog from 'posthog-js'
@@ -112,9 +112,12 @@ const DeleteAccountButton: FC = () => {
     // the user must complete the flow through the CTA.
     const lockModal = isSubmitting || modalState === 'done'
 
-    // One descriptor per step, so the mascot, copy and CTAs of a step are read
-    // and edited together instead of as four parallel branches. `closed` keeps
-    // the confirm content: the modal is hidden, but it still renders.
+    // Keep the blocked message through dismissal. Showing the confirmation
+    // during the exit would briefly offer deletion to someone with funds.
+    const previousStep = useRef<Exclude<ModalState, 'closed'>>('confirm')
+    useLayoutEffect(() => {
+        if (modalState !== 'closed') previousStep.current = modalState
+    }, [modalState])
     const steps: Record<Exclude<ModalState, 'closed'>, Step> = {
         blocked: {
             mascotPose: 'pointing',
@@ -137,7 +140,8 @@ const DeleteAccountButton: FC = () => {
                     variant: 'primary',
                     shadowSize: '4',
                     loading: isSubmitting,
-                    disabled: isSubmitting,
+                    disabled: isSubmitting || modalState !== 'confirm',
+                    stationary: true,
                     onClick: confirmDelete,
                 },
             ],
@@ -152,7 +156,7 @@ const DeleteAccountButton: FC = () => {
         },
     }
 
-    const step = steps[modalState === 'closed' ? 'confirm' : modalState]
+    const step = steps[modalState === 'closed' ? previousStep.current : modalState]
 
     return (
         <>
