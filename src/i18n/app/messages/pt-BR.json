@@ -5581,7 +5581,7 @@
                 "arrivalDetail": "As transferências SEPA costumam chegar no mesmo dia útil, no máximo em dois.",
                 "arrivalShort": "Costuma chegar no mesmo dia útil",
                 "railName": "SEPA",
-                "arrivalRow": "No mesmo dia útil"
+                "arrivalRow": "Em geral, no mesmo dia"
             },
             "FASTER_PAYMENTS_GB": {
                 "arrivalDetail": "Os Faster Payments costumam chegar em minutos.",
@@ -5741,9 +5741,9 @@
                 "why": "Um pagamento único de outra pessoa tem limite de {cap}. Uma empresa pode pagar qualquer valor. Para receber mais de {cap} de uma pessoa em um único pagamento, fale com o suporte."
             },
             "individualCapFamily": {
-                "label": "Mesmo sobrenome",
+                "label": "Família",
                 "value": "Qualquer valor",
-                "why": "Familiares que compartilham o seu sobrenome podem pagar qualquer valor nesta moeda; os demais têm o limite por pagamento."
+                "why": "Familiares com o mesmo sobrenome que você podem pagar qualquer valor. Os demais têm o limite por transferência."
             },
             "individualVolume": {
                 "label": "Outros",

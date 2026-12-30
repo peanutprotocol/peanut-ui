@@ -5581,7 +5581,7 @@
                 "arrivalDetail": "SEPA transfers usually arrive the same business day, at most in two.",
                 "arrivalShort": "Usually the same business day",
                 "railName": "SEPA",
-                "arrivalRow": "Same business day"
+                "arrivalRow": "Usually same day"
             },
             "FASTER_PAYMENTS_GB": {
                 "arrivalDetail": "Faster Payments usually arrive within minutes.",
@@ -5741,9 +5741,9 @@
                 "why": "A single payment from another person is capped at {cap}. A business can pay any amount. To receive more than {cap} from one person in a single payment, contact support."
             },
             "individualCapFamily": {
-                "label": "Same surname",
+                "label": "Family",
                 "value": "Any amount",
-                "why": "Family members who share your surname can pay any amount in this currency; anyone else is held to the per-payment cap."
+                "why": "Family members with the same surname as you can pay any amount. Everyone else has the limit per transfer."
             },
             "individualVolume": {
                 "label": "Other people",
