@@ -11,7 +11,6 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import ActionModal from '@/components/Global/ActionModal'
-import DocsLink from '@/components/Global/DocsLink'
 import NavHeader from '@/components/Global/NavHeader'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
@@ -20,12 +19,16 @@ import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { maskedDigits } from '../accountDigits'
 import { corridorNeedsReference } from '../instructionRows'
 import { payersSubheadingKey } from '../payersSubheading'
-import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
+import { formatBankAmount } from '@/utils/currency'
+import type { ClaimableCorridor, DepositRail, ExtraAccountOffer, SwapFrom } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { AccountTermsLine } from './AccountTermsLine'
+import { AccountWait } from './AccountWait'
 import { DepositLimitsAccordionItem } from './DepositLimitsAccordionItem'
+import { TermRows } from './TermRows'
 
-/** Section 8A of the terms; DocsLink retargets it at the reader's locale. */
-const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
+/** the size of the payment screen, so both "switch it on" screens carry the same one-line title */
+const PAUSED_TITLE_CLASSES = 'py-2 text-heading-xs md:py-1 md:text-heading-s'
 
 /**
  * The claim step — the one screen where the user decides to hold an account.
@@ -43,6 +46,9 @@ const VIRTUAL_ACCOUNT_TERMS_HREF = '/en/terms#virtual-accounts'
  * on the corridors where a stranger's payment is sent back that is the one
  * fact they needed first.
  *
+ * A paused account is switched on again here: rows then say what the pause did, in place of what an account is
+ * good for.
+ *
  * Without a `claimable` entry — an API that predates the preview — the step
  * keeps its old sentence and says the terms come with the account. It never
  * invents them.
@@ -54,10 +60,14 @@ export function ClaimAccountContent({
     isClaiming,
     error,
     onContactSupport,
+    onRefresh,
     isWaiting = false,
     isRefused = false,
     isUnavailable = false,
     isPaused = false,
+    freeAccounts,
+    offer,
+    onKeepBoth,
     onTopUp,
     onClaim,
     onBack,
@@ -71,6 +81,7 @@ export function ClaimAccountContent({
     error?: string
     /** set where a retry alone may never clear the error, so the error also offers a person */
     onContactSupport?: () => void
+    onRefresh?: () => void
     /** the provider has not answered yet, so nothing failed */
     isWaiting?: boolean
     /** the provider refuses every retry: support is the only way on */
@@ -79,6 +90,12 @@ export function ClaimAccountContent({
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
     isPaused?: boolean
+    /** how many accounts are free for this user; undefined where the API does not say */
+    freeAccounts?: number
+    /** what one more account costs; without it nothing here speaks of a price */
+    offer?: ExtraAccountOffer
+    /** a swap only: pay for this account and keep the other */
+    onKeepBoth?: () => void
     /** a swap only: one transfer in this currency, which needs no swap */
     onTopUp?: () => void
     /** with the account the user confirmed to close, when this is a swap */
@@ -89,6 +106,7 @@ export function ClaimAccountContent({
     // "Good to know" already exists as a title for a bank's-rules-not-ours
     // aside (BalanceWarningDrawer) — reused rather than re-authored so the
     // catalog does not carry two English strings with two translations.
+    const tCommon = useTranslations('common')
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
     const format = useFormatter()
@@ -123,96 +141,166 @@ export function ClaimAccountContent({
         corridorNeedsReference(rail.corridor) ? t('claim.conditionReference') : t('claim.conditionNoReference'),
     ]
 
+    const { currency } = rail
+    const { paused } = terms ?? {}
+    if (paused?.switchingOn) {
+        return (
+            <PageStack>
+                <NavHeader title={t('paused.titleBar')} titleClassName={PAUSED_TITLE_CLASSES} onPrev={onBack} />
+                <AccountWait
+                    icon="clock"
+                    title={t('paused.switchingTitle', { currency })}
+                    body={t('paused.switchingBody')}
+                    cta={
+                        terms?.switchOnTimedOut && onRefresh
+                            ? { label: tCommon('tryAgain'), onClick: onRefresh }
+                            : undefined
+                    }
+                />
+            </PageStack>
+        )
+    }
+    // "free" is a choice only where more accounts cost money: the pick is then the one that does not
+    const free = offer && !swapFrom && !paused && !reopens ? freeAccounts : undefined
+    const price = offer && {
+        price: formatBankAmount(offer.priceUsd, 'USD'),
+        months: offer.months,
+    }
+    const heading = swapFrom
+        ? t('claim.swapTitle', { currency })
+        : closedLast4
+          ? t(paused ? 'paused.titleWithDigits' : 'claim.reopenTitleWithDigits', {
+                currency,
+                digits: maskedDigits(closedLast4),
+            })
+          : t(paused ? 'paused.title' : reopens ? 'claim.reopenTitle' : 'claim.heading', { currency })
+    const cta = swapFrom
+        ? t('claim.swapTitle', { currency })
+        : paused
+          ? t('paused.cta')
+          : t(reopens ? 'claim.reopenTitle' : free ? 'claim.ctaFree' : 'claim.cta', { currency })
+
     return (
         <PageStack>
-            <NavHeader title={t('title')} onPrev={onBack} />
+            <NavHeader
+                title={t(paused ? 'paused.titleBar' : 'title')}
+                titleClassName={paused ? PAUSED_TITLE_CLASSES : undefined}
+                onPrev={onBack}
+            />
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"
-                    title={
-                        closedLast4
-                            ? t('claim.reopenTitleWithDigits', {
-                                  currency: rail.currency,
-                                  digits: maskedDigits(closedLast4),
-                              })
-                            : t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.heading', {
-                                  currency: rail.currency,
-                              })
-                    }
+                    title={heading}
                     description={
                         // we closed the last account here because it was not used: say so before offering a new one
                         swapFrom
                             ? t('claim.swapBody', { from: swapFrom.currency })
-                            : terms?.closedUnusedAt
-                              ? t(reopens ? 'claim.closedUnusedReopen' : 'claim.closedUnused', {
-                                    currency: rail.currency,
-                                    day: format.dateTime(new Date(terms.closedUnusedAt), {
-                                        month: 'long',
-                                        day: 'numeric',
-                                        timeZone: 'UTC',
-                                    }),
-                                })
-                              : t(payersSubheadingKey(terms?.rules))
+                            : paused
+                              ? undefined
+                              : terms?.closedUnusedAt
+                                ? t(reopens ? 'claim.closedUnusedReopen' : 'claim.closedUnused', {
+                                      currency: rail.currency,
+                                      day: format.dateTime(new Date(terms.closedUnusedAt), {
+                                          month: 'long',
+                                          day: 'numeric',
+                                          timeZone: 'UTC',
+                                      }),
+                                  })
+                                : t(payersSubheadingKey(terms?.rules))
                     }
                 />
 
-                <ListGroup>
-                    {/* who holds the account, before what it does (TASK-23295) */}
-                    {providerId && (
-                        <ListItem
-                            leading={<IconBubble {...CONCEPT_ICONS.bank} size="s" className="self-start" />}
-                            title={tProvider('label.accountProvider')}
-                            trailing={
-                                <span className="flex items-center gap-2 text-label-l text-foreground-primary">
-                                    {PROVIDERS[providerId].brand}
-                                    <ProviderHelp providerId={providerId} prospective />
-                                </span>
-                            }
-                        />
-                    )}
-                    <ListItem
-                        leading={<IconBubble icon="wallet" size="s" color="blue" className="self-start" />}
-                        title={t('claim.benefitBalance')}
+                {paused && (
+                    <TermRows
+                        rows={[
+                            [t('pay.balance'), t('paused.balanceSafe')],
+                            [t('paused.paymentsTo'), t('paused.paymentsReturn')],
+                            [t('title'), t('paused.detailsMayChange')],
+                            [t('pay.price'), t('fees.free')],
+                        ]}
                     />
-                    <ListItem
-                        leading={<IconBubble icon="clock" size="s" color="blue" className="self-start" />}
-                        title={arrivalShort(rail.corridor)}
-                    />
-                    <ListItem
-                        leading={<IconBubble icon="link" size="s" color="blue" className="self-start" />}
-                        title={t('claim.benefitStable')}
-                    />
-                    {/* a condition, not a benefit: gray, and with the time it takes */}
-                    {terms?.closesIfUnused && (
-                        <ListItem
-                            leading={<IconBubble icon="info" size="s" color="gray" className="self-start" />}
-                            title={t('claim.closesIfUnused')}
-                            body={t('claim.closesIfUnusedBody')}
-                            bodyWrap
-                        />
-                    )}
-                </ListGroup>
-
-                <Accordion type="single" collapsible>
-                    <DepositLimitsAccordionItem rail={rail} rules={rules}>
-                        {statePending && (
-                            <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
+                )}
+                {!paused && (
+                    <ListGroup>
+                        {/* who holds the account, before what it does (TASK-23295) */}
+                        {providerId && (
+                            <ListItem
+                                leading={<IconBubble {...CONCEPT_ICONS.bank} size="s" className="self-start" />}
+                                title={tProvider('label.accountProvider')}
+                                trailing={
+                                    <span className="flex items-center gap-2 text-label-l text-foreground-primary">
+                                        {PROVIDERS[providerId].brand}
+                                        <ProviderHelp providerId={providerId} prospective />
+                                    </span>
+                                }
+                            />
                         )}
-                    </DepositLimitsAccordionItem>
-                    {/* a swap keeps the one Callout for what it closes */}
-                    {swapFrom && (
-                        <Accordion.Item value="good-to-know">
-                            <Accordion.Trigger title={tGlobal('balanceWarningModal.goodToKnow')} />
-                            <Accordion.Content className="flex flex-col gap-3">
-                                {goodToKnow.map((fact, index) => (
-                                    <p key={index} className="text-body-xs text-foreground-secondary">
-                                        {fact}
-                                    </p>
-                                ))}
-                            </Accordion.Content>
-                        </Accordion.Item>
-                    )}
-                </Accordion>
+                        <ListItem
+                            leading={<IconBubble icon="wallet" size="s" color="blue" className="self-start" />}
+                            title={t('claim.benefitBalance')}
+                        />
+                        <ListItem
+                            leading={<IconBubble icon="clock" size="s" color="blue" className="self-start" />}
+                            title={arrivalShort(rail.corridor)}
+                        />
+                        <ListItem
+                            leading={<IconBubble icon="link" size="s" color="blue" className="self-start" />}
+                            title={t('claim.benefitStable')}
+                        />
+                        {/* a condition, not a benefit: gray, and with the time it takes */}
+                        {/* one rule per row: where both are on, the longer one names the shorter */}
+                        {terms?.closesIfUnused && !terms.pausesIfIdle && (
+                            <ListItem
+                                leading={<IconBubble icon="info" size="s" color="gray" className="self-start" />}
+                                title={t('claim.closesIfUnused')}
+                                body={t('claim.closesIfUnusedBody')}
+                                bodyWrap
+                            />
+                        )}
+                        {terms?.pausesIfIdle && (
+                            <ListItem
+                                leading={<IconBubble icon="info" size="s" color="gray" className="self-start" />}
+                                title={t('claim.pausesIfIdle')}
+                                body={t(
+                                    terms.closesIfUnused ? 'claim.pausesIfIdleOrUnusedBody' : 'claim.pausesIfIdleBody'
+                                )}
+                                bodyWrap
+                            />
+                        )}
+                        {free !== undefined && price && (
+                            <ListItem
+                                leading={<IconBubble {...CONCEPT_ICONS.balance} size="s" className="self-start" />}
+                                title={t('claim.freeAccounts', { limit: free })}
+                                body={t('claim.moreCost', price)}
+                                bodyWrap
+                                data-testid="free-account"
+                            />
+                        )}
+                    </ListGroup>
+                )}
+
+                {!paused && (
+                    <Accordion type="single" collapsible>
+                        <DepositLimitsAccordionItem rail={rail} rules={rules}>
+                            {statePending && (
+                                <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
+                            )}
+                        </DepositLimitsAccordionItem>
+                        {/* a swap keeps the one Callout for what it closes */}
+                        {swapFrom && (
+                            <Accordion.Item value="good-to-know">
+                                <Accordion.Trigger title={tGlobal('balanceWarningModal.goodToKnow')} />
+                                <Accordion.Content className="flex flex-col gap-3">
+                                    {goodToKnow.map((fact, index) => (
+                                        <p key={index} className="text-body-xs text-foreground-secondary">
+                                            {fact}
+                                        </p>
+                                    ))}
+                                </Accordion.Content>
+                            </Accordion.Item>
+                        )}
+                    </Accordion>
+                )}
             </div>
             {/*
              * The CTA ends the page (only the terms line follows it), and that
@@ -223,7 +311,7 @@ export function ClaimAccountContent({
              * y 602 against a nav that owns 597-667 — visibly there, 49px of it
              * behind the nav, and a tap on it switched tabs.
              */}
-            <PageStack.Footer>
+            <PageStack.Footer className={paused ? 'mt-0' : undefined}>
                 {/* one Callout, max: an error the user must act on replaces
                     the general conditions rather than stacking beside them */}
                 {isPaused ? (
@@ -270,7 +358,7 @@ export function ClaimAccountContent({
                     <Callout priority="attention" title={t('claim.swapNoticeTitle', { from: swapFrom.currency })}>
                         {t('claim.swapCloses', { from: swapFrom.currency })}
                     </Callout>
-                ) : (
+                ) : paused ? null : (
                     <Callout priority="helper" title={tGlobal('balanceWarningModal.goodToKnow')} items={goodToKnow} />
                 )}
                 {isRefused && (
@@ -288,11 +376,20 @@ export function ClaimAccountContent({
                             data-testid="claim-account"
                             onClick={() => (swapFrom ? setConfirmsSwap(true) : onClaim())}
                         >
-                            {t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.cta', {
-                                currency: rail.currency,
-                            })}
+                            {cta}
                         </Button>
-                        {swapFrom && onTopUp && (
+                        {swapFrom && price && onKeepBoth && (
+                            <Button
+                                variant="secondary"
+                                className="w-full"
+                                disabled={isClaiming}
+                                onClick={onKeepBoth}
+                                data-testid="claim-keep-both"
+                            >
+                                {t('claim.keepBoth', price)}
+                            </Button>
+                        )}
+                        {swapFrom && !onKeepBoth && onTopUp && (
                             <div className="flex flex-col gap-2">
                                 <Button variant="secondary" className="w-full" disabled={isClaiming} onClick={onTopUp}>
                                     {t('claim.swapTopUp', { currency: rail.currency })}
@@ -302,40 +399,7 @@ export function ClaimAccountContent({
                                 </p>
                             </div>
                         )}
-                        {/* The terms the tap agrees to: the provider's own, named by
-                            their title. It sits under the button, so the shell
-                            reservation still clears the button. */}
-                        {providerId && PROVIDERS[providerId].termsUrl && PROVIDERS[providerId].termsName ? (
-                            <p className="text-center text-body-xs text-foreground-secondary">
-                                {t.rich(reopens ? 'claim.providerTermsReopen' : 'claim.providerTerms', {
-                                    termsName: tProvider(`termsName.${PROVIDERS[providerId].termsName}`),
-                                    terms: (chunks) => (
-                                        <a
-                                            href={PROVIDERS[providerId].termsUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="underline underline-offset-2"
-                                        >
-                                            {chunks}
-                                        </a>
-                                    ),
-                                })}
-                            </p>
-                        ) : (
-                            <p className="text-center text-body-xs text-foreground-secondary">
-                                {t.rich('claim.termsAgreement', {
-                                    currency: rail.currency,
-                                    terms: (chunks) => (
-                                        <DocsLink
-                                            href={VIRTUAL_ACCOUNT_TERMS_HREF}
-                                            className="underline underline-offset-2"
-                                        >
-                                            {chunks}
-                                        </DocsLink>
-                                    ),
-                                })}
-                            </p>
-                        )}
+                        <AccountTermsLine rail={rail} action={paused ? 'switchOn' : reopens ? 'reopen' : 'open'} />
                     </>
                 )}
             </PageStack.Footer>

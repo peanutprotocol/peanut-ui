@@ -2561,7 +2561,9 @@
             "railPausedBody": "Nuestro proveedor pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escribinos.",
             "informationRequestPausedBody": "Nuestro socio de pagos devuelve los depósitos a quien los envió hasta que respondas su solicitud de información. Los retiros funcionan como siempre. Escribí a soporte para responderla.",
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}"
+            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}",
+            "pickFree": "{limit, plural, one {Elegí una cuenta gratis} other {Elegí # cuentas gratis}}",
+            "oneTimeLine": "¿Es un solo pago? <link>Usá una transferencia única.</link>"
         },
         "claim": {
             "heading": "Recibí pagos en {currency}",
@@ -2574,7 +2576,11 @@
             "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
             "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>.",
             "closesIfUnused": "Se cierra si no la usás",
-            "benefitStable": "Compartilos una vez y listo"
+            "benefitStable": "Compartilos una vez y listo",
+            "freeAccounts": "{limit, plural, one {Podés tener una cuenta gratis} other {Podés tener # cuentas gratis}}",
+            "pausesIfIdle": "Puede pausarse si no la usás en 3 meses",
+            "pausesIfIdleBody": "Te avisamos por mail 30 días antes. Podés volver a activarla.",
+            "pausesIfIdleOrUnusedBody": "Una nueva se cierra antes. Te avisamos por mail 30 días antes."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2676,6 +2682,13 @@
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "Volvé a intentarlo en unos minutos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
+        },
+        "paused": {
+            "providerTerms": "Al activarla, aceptás los <terms>{termsName}</terms>."
+        },
+        "pay": {
+            "renewalValue": "Solo si la elegís",
+            "ifNotPaid": "Si no pagás"
         },
         "payers": {
             "onlyYouAndBusinessesFrom": "Solo vos y empresas, desde {min}"

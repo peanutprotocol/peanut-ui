@@ -3174,7 +3174,9 @@
             "depositOrderExpired": "La orden de depósito venció",
             "verificationDeposit": "Depósito de verificación",
             "accountUnlock": "Desbloqueo de cuenta",
-            "accountUnlockRefund": "Reembolso del desbloqueo"
+            "accountUnlockRefund": "Reembolso del desbloqueo",
+            "bankAccountPayment": "Pago de cuenta bancaria",
+            "bankAccountRefund": "Reembolso de cuenta bancaria"
         },
         "nameInSentence": {
             "merchant": "comercio",
@@ -5484,7 +5486,12 @@
             "badgeUnderReview": "En revisión",
             "accountLimitNotice": "{left, plural, one {Puedes abrir # cuenta bancaria más, y después no podrás cambiar su moneda.} other {Puedes abrir # cuentas bancarias, y después no podrás cambiar sus monedas.}}",
             "closesOn": "Se cierra el {day}",
-            "switchRow": "Reemplaza la cuenta en {from}"
+            "switchRow": "Reemplaza la cuenta en {from}",
+            "pickFree": "{limit, plural, one {Elige una cuenta gratis} other {Elige # cuentas gratis}}",
+            "addAnother": "Agregar otra",
+            "priceFor": "{price} por {months, plural, one {# mes} other {# meses}}",
+            "oneTimeLine": "¿Es un solo pago? <link>Usa una transferencia única.</link>",
+            "pausesOn": "Se pausa el {day}"
         },
         "claim": {
             "heading": "Recibe pagos en {currency}",
@@ -5519,7 +5526,14 @@
             "closedUnusedReopen": "Se cerró el {day} porque no la usabas.",
             "notReopenedYet": "Todavía no se reabrió",
             "notOpenedYet": "Todavía no se abrió",
-            "providerTermsReopen": "Al reabrirla, aceptas los <terms>{termsName}</terms>."
+            "providerTermsReopen": "Al reabrirla, aceptas los <terms>{termsName}</terms>.",
+            "ctaFree": "Abrir cuenta gratis en {currency}",
+            "freeAccounts": "{limit, plural, one {Puedes tener una cuenta gratis} other {Puedes tener # cuentas gratis}}",
+            "moreCost": "Cada cuenta extra cuesta {price} por {months, plural, one {# mes} other {# meses}}.",
+            "keepBoth": "Conservar las dos: {price} por {months, plural, one {# mes} other {# meses}}",
+            "pausesIfIdle": "Puede pausarse si no la usas en 3 meses",
+            "pausesIfIdleBody": "Te avisamos por correo 30 días antes. Puedes volver a activarla.",
+            "pausesIfIdleOrUnusedBody": "Una nueva se cierra antes. Te avisamos por correo 30 días antes."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5545,7 +5559,10 @@
             "closingKeep": "Conservarla 30 días más, sin costo",
             "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo.",
             "closingKept": "Se mantiene abierta hasta el {day}",
-            "arrives": "Llega"
+            "arrives": "Llega",
+            "paidUntil": "Pagada hasta el {day}",
+            "paidStaysFree": "Pagada hasta el {day}, después gratis",
+            "renewLine": "Renovar por {price}"
         },
         "share": {
             "copyCta": "Copiar todos los datos",
@@ -5826,6 +5843,46 @@
             "onlyYouAndBusinesses": "Solo acepta pagos tuyos y de empresas",
             "onlyYouAndBusinessesFrom": "Solo tú y empresas, desde {min}",
             "from": "Mínimo: {min}"
+        },
+        "paused": {
+            "title": "Cuenta en {currency} en pausa",
+            "titleWithDigits": "Cuenta en {currency} {digits} en pausa",
+            "cta": "Volver a activarla",
+            "switchingTitle": "Reactivando la cuenta en {currency}",
+            "switchingBody": "Puede tardar unos minutos.",
+            "providerTerms": "Al activarla, aceptas los <terms>{termsName}</terms>.",
+            "balanceSafe": "No cambia",
+            "paymentsTo": "Pagos a esta cuenta",
+            "paymentsReturn": "Se devuelven",
+            "detailsMayChange": "Pueden cambiar",
+            "titleBar": "Reactivar la cuenta"
+        },
+        "pay": {
+            "price": "Precio",
+            "checkingTitle": "Confirmando tu pago de {amount}",
+            "checkingBody": "Lo estamos revisando. No pagues de nuevo.",
+            "openingTitle": "Recibimos {amount}",
+            "openingBody": "Estamos abriendo tu cuenta.",
+            "reviewTitle": "Estamos revisando tu pago de {amount}",
+            "reviewBody": "No pagues de nuevo.",
+            "refundTitle": "La cuenta no se abrió",
+            "renewRefundTitle": "La cuenta no se renovó",
+            "refundOwedBody": "Te devolvemos tus {amount}.",
+            "refundedBody": "Tus {amount} ya están en tu saldo.",
+            "seeAccounts": "Ver cuentas",
+            "rowOpening": "Abriendo la cuenta",
+            "rowChecking": "Confirmando el pago",
+            "rowReview": "Revisando el pago",
+            "titleBarOpen": "Agregar una cuenta",
+            "titleBarRenew": "Conservar la cuenta",
+            "until": "Hasta",
+            "renewal": "Renovación",
+            "renewalValue": "Solo si la eliges",
+            "ifNotOpened": "Si no se abre",
+            "ifNotSwitchedOn": "Si no se reactiva",
+            "moneyBack": "Te devolvemos {price}",
+            "ifNotPaid": "Si no pagas",
+            "balance": "Saldo de Peanut"
         }
     },
     "provider": {

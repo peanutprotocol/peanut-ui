@@ -98,7 +98,10 @@ function readLatchVersion(key: string | null): number {
 }
 
 interface PendingChargeSendOptions {
-    /** What one payment is for, such as `direct-send:<recipient address>`. Null until known. */
+    /**
+     * What one payment is for, such as `direct-send:<recipient address>`. Null until known. Where a charge can be
+     * replaced by another one, the caller keeps the replacement unpaid while this marker stands (`useAccountOrder`).
+     */
     intent: string | null
     /** The user's smart account: the sender of every op the payment signed. */
     walletAddress: Address | undefined
@@ -126,7 +129,7 @@ interface PendingChargeSendOptions {
     setTxHash?: (txHash: Hash) => void
     setIsPaymentStatusUnknown?: (unknown: boolean) => void
     setCurrentView: (view: 'INITIAL' | 'STATUS') => void
-    setError: (error: { showError: boolean; errorMessage: string }) => void
+    setError: (error: { showError: boolean; errorMessage: string; outcome: keyof typeof PAY_AGAIN_MESSAGES }) => void
 }
 
 /**
@@ -435,7 +438,7 @@ export function usePendingChargeSend({
                 if (ends) postSendKeys.current.delete(slotKey)
                 if (outcome === 'not-sent' || outcome === 'returned' || outcome === 'unconfirmed') {
                     setIsPaymentStatusUnknown?.(false)
-                    setError({ showError: true, errorMessage: t(PAY_AGAIN_MESSAGES[outcome]) })
+                    setError({ showError: true, errorMessage: t(PAY_AGAIN_MESSAGES[outcome]), outcome })
                     setCurrentView('INITIAL')
                 } else {
                     if (txHash) setTxHash?.(txHash)
@@ -492,6 +495,12 @@ export function usePendingChargeSend({
                 for (;;) {
                     let send = readPendingChargeSend(markerKey)
                     if (!send) return finish('in-flight')
+                    // A checkout requires proof even when the marker has no settlement baseline.
+                    if (
+                        send.paidUsdAtSend === undefined &&
+                        (intent === `kyc-gate:${send.chargeId}` || intent === `bank-account:${send.chargeId}`)
+                    )
+                        send = { ...send, paidUsdAtSend: 0 }
                     const order = await readOrderRef.current(send).catch(() => null)
                     if (isStale()) return 'cancelled'
                     order?.show?.()
@@ -597,6 +606,7 @@ export function usePendingChargeSend({
         [
             key,
             slotKey,
+            intent,
             walletAddress,
             newOrderPerSend,
             setIsSuccess,

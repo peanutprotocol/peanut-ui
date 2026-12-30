@@ -114,6 +114,13 @@ describe('what a block does to the gate view', () => {
         expect(depositGateView(READY, swap)).toEqual({ claimable: true })
     })
 
+    it('lifts the limit, and nothing else, for an account that costs money', () => {
+        expect(depositGateView(READY, { ...terms('account-limit')!, extra: true })).toEqual({ claimable: true })
+        expect(depositGateView(READY, { ...terms('endorsement-pending')!, extra: true }).notice?.action).toBe(
+            'pending-review'
+        )
+    })
+
     it('gives a review waiting on the user its own kind, never the identity gate', () => {
         // The user is verified already, and identity verification cannot grant
         // a provider review.

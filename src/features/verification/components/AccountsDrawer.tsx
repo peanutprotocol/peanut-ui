@@ -15,6 +15,7 @@ import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useLocale, useTranslations } from 'next-intl'
+import { formatBankAmount } from '@/utils/currency'
 import { formatEffectiveDate } from '@/utils/format.utils'
 import { useState, type ReactNode } from 'react'
 import {
@@ -96,6 +97,7 @@ export function AccountsDrawer({
             case 'set-up':
             case 'hub':
                 if (row.swap) return t('switchCta')
+                if (row.switchOn) return tRoot('depositAccounts.paused.cta')
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
                 if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
@@ -150,7 +152,13 @@ export function AccountsDrawer({
                 label={name(
                     row.corridor,
                     t('accountName', { currency: row.currency }),
-                    day ? tRoot('depositAccounts.list.closesOn', { day }) : undefined
+                    day
+                        ? tRoot(`depositAccounts.${row.endKey ?? 'list.closesOn'}`, { day })
+                        : row.price &&
+                              tRoot('depositAccounts.list.priceFor', {
+                                  price: formatBankAmount(row.price.priceUsd, 'USD'),
+                                  months: row.price.months,
+                              })
                 )}
                 value={pillAndLink(row, stepOnButton(row))}
                 wrapLabel
@@ -371,6 +379,7 @@ export function AccountsDrawer({
                     onContactSupport={onContactSupport}
                     holders={model.holders}
                     limit={model.limit}
+                    offer={model.offer}
                     canSwitch={model.mine.some((row) => row.swap)}
                 />
                 <ProvidersLimitsDrawer

@@ -3174,7 +3174,9 @@
             "depositOrderExpired": "Deposit order expired",
             "verificationDeposit": "Verification deposit",
             "accountUnlock": "Account unlock",
-            "accountUnlockRefund": "Account unlock refund"
+            "accountUnlockRefund": "Account unlock refund",
+            "bankAccountPayment": "Bank account payment",
+            "bankAccountRefund": "Bank account refund"
         },
         "nameInSentence": {
             "merchant": "merchant",
@@ -5484,7 +5486,12 @@
             "badgeUnderReview": "Under review",
             "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}",
             "closesOn": "Closes {day}",
-            "switchRow": "Replaces the {from} account"
+            "switchRow": "Replaces the {from} account",
+            "pickFree": "{limit, plural, one {Pick one free account} other {Pick # free accounts}}",
+            "addAnother": "Add another",
+            "priceFor": "{price} for {months, plural, one {# month} other {# months}}",
+            "oneTimeLine": "Just one payment? <link>Use a one-time transfer.</link>",
+            "pausesOn": "Pauses {day}"
         },
         "claim": {
             "heading": "Get paid in {currency}",
@@ -5519,7 +5526,14 @@
             "closedUnusedReopen": "It closed on {day} because you weren’t using it.",
             "notReopenedYet": "Not reopened yet",
             "notOpenedYet": "Not opened yet",
-            "providerTermsReopen": "By reopening, you agree to the <terms>{termsName}</terms>."
+            "providerTermsReopen": "By reopening, you agree to the <terms>{termsName}</terms>.",
+            "ctaFree": "Open free {currency} account",
+            "freeAccounts": "{limit, plural, one {You can have one free account} other {You can have # free accounts}}",
+            "moreCost": "Others cost {price} each for {months, plural, one {# month} other {# months}}.",
+            "keepBoth": "Keep both: {price} for {months, plural, one {# month} other {# months}}",
+            "pausesIfIdle": "May pause if you don’t use it for 3 months",
+            "pausesIfIdleBody": "We email you 30 days before. You can switch it on again.",
+            "pausesIfIdleOrUnusedBody": "A new one closes sooner. We email you 30 days before."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5545,7 +5559,10 @@
             "closingKeep": "Keep it 30 more days, free",
             "closingKeepError": "We couldn’t keep the account. Try again.",
             "closingKept": "Kept until {day}",
-            "arrives": "Arrives"
+            "arrives": "Arrives",
+            "paidUntil": "Paid until {day}",
+            "paidStaysFree": "Paid until {day}, then free",
+            "renewLine": "Renew for {price}"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5826,6 +5843,46 @@
             "onlyYouAndBusinesses": "Only you and businesses can pay in",
             "onlyYouAndBusinessesFrom": "Only you and businesses, from {min}",
             "from": "Minimum: {min}"
+        },
+        "paused": {
+            "title": "{currency} account paused",
+            "titleWithDigits": "{currency} account {digits} paused",
+            "cta": "Switch it on",
+            "switchingTitle": "Switching on the {currency} account",
+            "switchingBody": "This can take a few minutes.",
+            "providerTerms": "By switching it on, you agree to the <terms>{termsName}</terms>.",
+            "balanceSafe": "Not affected",
+            "paymentsTo": "Payments to it",
+            "paymentsReturn": "Back to the sender",
+            "detailsMayChange": "Can change",
+            "titleBar": "Switch account on"
+        },
+        "pay": {
+            "price": "Price",
+            "checkingTitle": "Confirming your {amount} payment",
+            "checkingBody": "We’re checking it. No need to pay again.",
+            "openingTitle": "{amount} received",
+            "openingBody": "We’re opening your account.",
+            "reviewTitle": "We’re checking your {amount} payment",
+            "reviewBody": "Don’t pay again.",
+            "refundTitle": "The account didn’t open",
+            "renewRefundTitle": "The account wasn’t renewed",
+            "refundOwedBody": "Your {amount} is on its way back.",
+            "refundedBody": "Your {amount} is back in your balance.",
+            "seeAccounts": "See accounts",
+            "rowOpening": "Opening the account",
+            "rowChecking": "Confirming the payment",
+            "rowReview": "Checking the payment",
+            "titleBarOpen": "Add an account",
+            "titleBarRenew": "Keep the account",
+            "until": "Until",
+            "renewal": "Renewal",
+            "renewalValue": "Only if you tap",
+            "ifNotOpened": "If it doesn’t open",
+            "ifNotSwitchedOn": "If it doesn’t switch on",
+            "moneyBack": "{price} back",
+            "ifNotPaid": "If you don’t pay",
+            "balance": "Peanut balance"
         }
     },
     "provider": {

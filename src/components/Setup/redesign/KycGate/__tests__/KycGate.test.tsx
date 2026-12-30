@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { randomUUID } from 'node:crypto'
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
@@ -27,6 +27,11 @@ import { KycGateCheckout } from '../KycGateCheckout'
 import { KycGateIntro } from '../KycGateIntro'
 import { KycGateOnVerify } from '../KycGateOnVerify'
 import { useKycGateScreen } from '../useKycGateScreen'
+
+const mockSupport = jest.fn()
+jest.mock('@/context/ModalsContext', () => ({
+    useModalsContextOptional: () => ({ setIsSupportModalOpen: mockSupport }),
+}))
 
 const mockClearConfetti = jest.fn()
 jest.mock('@/utils/confetti', () => ({
@@ -1163,6 +1168,36 @@ describe('KycGateCheckout, one device at a time', () => {
             expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
         } finally {
             mockUserId = 'user-1'
+        }
+    })
+
+    test('an unresolved operation after a day offers support and keeps the reservation', async () => {
+        const key = `peanut:pendingChargeSend:user-1:kyc-gate:${CHARGE}`
+        window.localStorage.setItem(HOLD_KEY, 'pending')
+        window.localStorage.setItem(
+            key,
+            JSON.stringify({
+                chargeId: CHARGE,
+                startedAt: Date.now() - 25 * 60 * 60 * 1000,
+                userOps: [{ userOpHash: '0xop', nonce: '1' }],
+                backendBroadcast: false,
+            })
+        )
+        mockUserOpOutcome.mockResolvedValue('unknown')
+        jest.useFakeTimers()
+        try {
+            wrap(checkout())
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(65_000)
+            })
+            expect(mockUserOpOutcome).toHaveBeenCalled()
+            fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+            expect(mockSupport).toHaveBeenCalledWith(true)
+            expect(window.localStorage.getItem(key)).not.toBeNull()
+            expect(mockRelease).not.toHaveBeenCalled()
+            expect(screen.queryByTestId('kyc-gate-pay-balance')).toBeNull()
+        } finally {
+            jest.useRealTimers()
         }
     })
 

@@ -3174,7 +3174,9 @@
             "depositOrderExpired": "充值订单已过期",
             "verificationDeposit": "验证充值",
             "accountUnlock": "账户解锁",
-            "accountUnlockRefund": "账户解锁退款"
+            "accountUnlockRefund": "账户解锁退款",
+            "bankAccountPayment": "银行账户付款",
+            "bankAccountRefund": "银行账户退款"
         },
         "nameInSentence": {
             "merchant": "商户",
@@ -5484,7 +5486,12 @@
             "badgeUnderReview": "审核中",
             "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}",
             "closesOn": "{day}关闭",
-            "switchRow": "将替换 {from} 账户"
+            "switchRow": "将替换 {from} 账户",
+            "pickFree": "{limit, plural, =1 {选择一个免费账户} other {选择 # 个免费账户}}",
+            "addAnother": "再开一个",
+            "priceFor": "{price}，{months, plural, other {# 个月}}",
+            "oneTimeLine": "只收一笔款？<link>用单次转账就行。</link>",
+            "pausesOn": "{day}暂停"
         },
         "claim": {
             "heading": "以{currency}收款",
@@ -5519,7 +5526,14 @@
             "closedUnusedReopen": "因为你一直没有使用，该账户已于{day}关闭。",
             "notReopenedYet": "账户尚未重新开通",
             "notOpenedYet": "账户尚未开通",
-            "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。"
+            "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。",
+            "ctaFree": "免费开通 {currency} 账户",
+            "freeAccounts": "{limit, plural, =1 {你可以免费开通一个账户} other {你可以免费开通 # 个账户}}",
+            "moreCost": "额外账户每个 {price}，可用 {months, plural, other {# 个月}}。",
+            "keepBoth": "两个都保留：{price}，{months, plural, other {# 个月}}",
+            "pausesIfIdle": "如果 3 个月不使用，可能会暂停",
+            "pausesIfIdleBody": "我们会提前 30 天发邮件通知你，之后也可以重新启用。",
+            "pausesIfIdleOrUnusedBody": "新账户会更早关闭。我们会提前 30 天发邮件通知你。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5545,7 +5559,10 @@
             "closingKeep": "免费再保留 30 天",
             "closingKeepError": "无法保留该账户，请重试。",
             "closingKept": "已保留至{day}",
-            "arrives": "到账时间"
+            "arrives": "到账时间",
+            "paidUntil": "已付费至{day}",
+            "paidStaysFree": "已付费至{day}，之后免费",
+            "renewLine": "续费 {price}"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5826,6 +5843,46 @@
             "onlyYouAndBusinesses": "仅限你本人和企业付款",
             "onlyYouAndBusinessesFrom": "仅限你本人和企业付款，最低 {min}",
             "from": "最低金额：{min}"
+        },
+        "paused": {
+            "title": "{currency} 账户已暂停",
+            "titleWithDigits": "{currency} 账户 {digits} 已暂停",
+            "cta": "重新启用",
+            "switchingTitle": "正在重新启用 {currency} 账户",
+            "switchingBody": "可能需要几分钟。",
+            "providerTerms": "重新启用即表示你同意<terms>{termsName}</terms>。",
+            "balanceSafe": "不受影响",
+            "paymentsTo": "汇入的款项",
+            "paymentsReturn": "退回给付款人",
+            "detailsMayChange": "可能会变",
+            "titleBar": "重新启用账户"
+        },
+        "pay": {
+            "price": "价格",
+            "checkingTitle": "正在确认你的 {amount} 付款",
+            "checkingBody": "我们正在核对，无需再次付款。",
+            "openingTitle": "已收到 {amount}",
+            "openingBody": "正在开通账户。",
+            "reviewTitle": "正在核实你的 {amount} 付款",
+            "reviewBody": "请勿重复支付。",
+            "refundTitle": "账户未能开通",
+            "renewRefundTitle": "账户未能续费",
+            "refundOwedBody": "{amount} 正在退回。",
+            "refundedBody": "{amount} 已退回余额。",
+            "seeAccounts": "查看账户",
+            "rowOpening": "正在开通账户",
+            "rowChecking": "正在确认付款",
+            "rowReview": "正在核实付款",
+            "titleBarOpen": "再开一个账户",
+            "titleBarRenew": "保留账户",
+            "until": "有效期至",
+            "renewal": "续费",
+            "renewalValue": "仅在你点击时",
+            "ifNotOpened": "如果未能开通",
+            "ifNotSwitchedOn": "如果未能重新启用",
+            "moneyBack": "退还 {price}",
+            "ifNotPaid": "如果不付款",
+            "balance": "Peanut 余额"
         }
     },
     "provider": {

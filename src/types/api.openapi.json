@@ -74,8 +74,10 @@
 					"DEPOSIT_ACCOUNT_PROVIDER_REFUSED",
 					"DEPOSIT_ACCOUNT_NOT_ADOPTED",
 					"DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT",
+					"DEPOSIT_ACCOUNT_NOT_RENEWABLE",
 					"DEPOSIT_IN_FLIGHT",
 					"RAIL_PAUSED",
+					"FEE_QUOTE_STALE",
 					"CHAIN_INFRA_UNAVAILABLE",
 					"BELOW_MIN_BRIDGE_AMOUNT",
 					"VERIFIED_ADDRESS_RATE_LIMITED",
@@ -94,7 +96,6 @@
 					"PIX_QUOTE_EXPIRED",
 					"PIX_QR_AMOUNT_FIXED",
 					"PIX_PAYMENT_EXISTS",
-					"FEE_QUOTE_STALE",
 					"RATE_QUOTE_STALE"
 				],
 				"type": "string"
@@ -31130,7 +31131,24 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Default Response"
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"companyCharge": {
+											"enum": [
+												"unlock",
+												"unlock_refund",
+												"deposit_account"
+											],
+											"type": "string"
+										}
+									},
+									"type": "object"
+								}
+							}
+						},
+						"description": "Use checkout=hold for an unlock payment, an unlock refund or a paid bank account. These charges return unlockHoldSupported set to true."
 					}
 				}
 			}
@@ -37390,6 +37408,12 @@
 													"currency": {
 														"type": "string"
 													},
+													"extra": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"matching": {
 														"properties": {
 															"sender": {
@@ -37428,6 +37452,53 @@
 													},
 													"method": {
 														"type": "string"
+													},
+													"paused": {
+														"properties": {
+															"reason": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"unused"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"idle"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"unpaid"
+																		],
+																		"type": "string"
+																	}
+																]
+															},
+															"since": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"switchingOn": {
+																"enum": [
+																	true
+																],
+																"type": "boolean"
+															}
+														},
+														"required": [
+															"since",
+															"reason"
+														],
+														"type": "object"
+													},
+													"pausesIfIdle": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
 													},
 													"preview": {
 														"enum": [
@@ -37700,12 +37771,29 @@
 															},
 															"kept": {
 																"type": "boolean"
+															},
+															"reason": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"unused"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"idle"
+																		],
+																		"type": "string"
+																	}
+																]
 															}
 														},
 														"required": [
 															"closesAt",
 															"canKeep",
-															"kept"
+															"kept",
+															"reason"
 														],
 														"type": "object"
 													},
@@ -37834,6 +37922,39 @@
 														"required": [
 															"nameOnAccount",
 															"sender"
+														],
+														"type": "object"
+													},
+													"paid": {
+														"properties": {
+															"renewal": {
+																"properties": {
+																	"months": {
+																		"type": "integer"
+																	},
+																	"priceUsd": {
+																		"type": "number"
+																	}
+																},
+																"required": [
+																	"priceUsd",
+																	"months"
+																],
+																"type": "object"
+															},
+															"staysFree": {
+																"enum": [
+																	true
+																],
+																"type": "boolean"
+															},
+															"until": {
+																"format": "date-time",
+																"type": "string"
+															}
+														},
+														"required": [
+															"until"
 														],
 														"type": "object"
 													},
@@ -38085,6 +38206,99 @@
 											},
 											"type": "array"
 										},
+										"extraAccounts": {
+											"properties": {
+												"offer": {
+													"properties": {
+														"left": {
+															"type": "integer"
+														},
+														"months": {
+															"type": "integer"
+														},
+														"priceUsd": {
+															"type": "number"
+														}
+													},
+													"required": [
+														"priceUsd",
+														"months",
+														"left"
+													],
+													"type": "object"
+												},
+												"payments": {
+													"items": {
+														"properties": {
+															"amountUsd": {
+																"type": "number"
+															},
+															"chargeId": {
+																"format": "uuid",
+																"type": "string"
+															},
+															"currency": {
+																"type": "string"
+															},
+															"depositAccountId": {
+																"format": "uuid",
+																"type": "string"
+															},
+															"method": {
+																"type": "string"
+															},
+															"status": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"confirming"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"review"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"opening"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"refund_owed"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"refunded"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"method",
+															"currency",
+															"status",
+															"amountUsd",
+															"chargeId"
+														],
+														"type": "object"
+													},
+													"type": "array"
+												}
+											},
+											"required": [
+												"payments"
+											],
+											"type": "object"
+										},
 										"unavailable": {
 											"items": {
 												"properties": {
@@ -38265,6 +38479,9 @@
 										"minLength": 1,
 										"type": "string"
 									},
+									"payExtra": {
+										"type": "boolean"
+									},
 									"swapFrom": {
 										"format": "uuid",
 										"type": "string"
@@ -38298,12 +38515,29 @@
 														},
 														"kept": {
 															"type": "boolean"
+														},
+														"reason": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"unused"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"idle"
+																	],
+																	"type": "string"
+																}
+															]
 														}
 													},
 													"required": [
 														"closesAt",
 														"canKeep",
-														"kept"
+														"kept",
+														"reason"
 													],
 													"type": "object"
 												},
@@ -38432,6 +38666,39 @@
 													"required": [
 														"nameOnAccount",
 														"sender"
+													],
+													"type": "object"
+												},
+												"paid": {
+													"properties": {
+														"renewal": {
+															"properties": {
+																"months": {
+																	"type": "integer"
+																},
+																"priceUsd": {
+																	"type": "number"
+																}
+															},
+															"required": [
+																"priceUsd",
+																"months"
+															],
+															"type": "object"
+														},
+														"staysFree": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
+														"until": {
+															"format": "date-time",
+															"type": "string"
+														}
+													},
+													"required": [
+														"until"
 													],
 													"type": "object"
 												},
@@ -38860,8 +39127,87 @@
 														"verification_required"
 													],
 													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_required"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"opening"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_refunded"
+													],
+													"type": "string"
 												}
 											]
+										},
+										"payment": {
+											"properties": {
+												"amountUsd": {
+													"type": "number"
+												},
+												"chargeId": {
+													"format": "uuid",
+													"type": "string"
+												},
+												"months": {
+													"type": "integer"
+												},
+												"status": {
+													"anyOf": [
+														{
+															"enum": [
+																"open"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"confirming"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"opening"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refund_owed"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refunded"
+															],
+															"type": "string"
+														}
+													]
+												}
+											},
+											"required": [
+												"chargeId",
+												"amountUsd",
+												"months",
+												"status"
+											],
+											"type": "object"
 										},
 										"requirements": {
 											"properties": {
@@ -39282,6 +39628,197 @@
 							"application/json": {
 								"schema": {
 									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/renew": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"outcome": "payment_required",
+									"payment": {
+										"amountUsd": 10,
+										"chargeId": "91c2f3a4-5b6d-5e7f-8a9b-0c1d2e3f4a5b",
+										"months": 6,
+										"status": "open"
+									}
+								},
+								"schema": {
+									"properties": {
+										"outcome": {
+											"anyOf": [
+												{
+													"enum": [
+														"payment_required"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"renewed"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"opening"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_refunded"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"paidUntil": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"payment": {
+											"properties": {
+												"amountUsd": {
+													"type": "number"
+												},
+												"chargeId": {
+													"format": "uuid",
+													"type": "string"
+												},
+												"months": {
+													"type": "integer"
+												},
+												"status": {
+													"anyOf": [
+														{
+															"enum": [
+																"open"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"confirming"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"opening"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refund_owed"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refunded"
+															],
+															"type": "string"
+														}
+													]
+												}
+											},
+											"required": [
+												"chargeId",
+												"amountUsd",
+												"months",
+												"status"
+											],
+											"type": "object"
+										}
+									},
+									"required": [
+										"outcome"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
 										"error": {
 											"type": "string"
 										}

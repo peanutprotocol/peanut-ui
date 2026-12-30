@@ -5,7 +5,7 @@ import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { ClaimAccountContent as ClaimAccountScreen } from '../components/ClaimAccountContent'
 import { CLAIMABLE_COP, CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW } from '../__fixtures__/railPolicy'
 import { DEPOSIT_RAILS } from '../rails'
-import type { ClaimableCorridor, DepositRail } from '../types'
+import type { ClaimableCorridor, DepositRail, ExtraAccountOffer } from '../types'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
@@ -13,6 +13,7 @@ const openWhoCanPay = () => fireEvent.click(screen.getByRole('button', { name: /
 
 type ClaimProps = {
     onTopUp?: () => void
+    onRefresh?: () => void
     onClaim?: () => void
     error?: string
     isWaiting?: boolean
@@ -20,6 +21,9 @@ type ClaimProps = {
     isUnavailable?: boolean
     rail?: DepositRail
     terms?: ClaimableCorridor
+    freeAccounts?: number
+    offer?: ExtraAccountOffer
+    onKeepBoth?: () => void
 }
 
 const claim = ({ rail = DEPOSIT_RAILS.SEPA_EU, ...props }: ClaimProps = {}) =>
@@ -95,6 +99,10 @@ describe('the claim screen when the backend refuses to open an account', () => {
 
     it.each([
         [{ reopens: true as const }, 'Reopen EUR account **** 0174'],
+        [
+            { reopens: true as const, paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' as const } },
+            'EUR account **** 0174 paused',
+        ],
         // the number belongs to the closed account, so a new one is not named by it
         [{}, 'Get paid in EUR'],
     ])('names the closed account by its last digits only when it reopens: %j', (offer, title) => {
@@ -140,6 +148,86 @@ describe('the claim screen when the backend refuses to open an account', () => {
         unmount()
         claim({ terms: { ...CLAIMABLE_EUR, closesIfUnused: true } })
         expect(screen.getByText(line)).toBeInTheDocument()
+    })
+
+    it.each([
+        [{ closesIfUnused: true }, 'Closes if you don’t use it', 'We email you 30 days before.'],
+        [
+            { pausesIfIdle: true },
+            'May pause if you don’t use it for 3 months',
+            'We email you 30 days before. You can switch it on again.',
+        ],
+        [
+            { pausesIfIdle: true, closesIfUnused: true },
+            'May pause if you don’t use it for 3 months',
+            'A new one closes sooner. We email you 30 days before.',
+        ],
+    ] as const)('says in one row what happens to an account nobody uses: %j', (rule, title, body) => {
+        claim({ terms: { ...CLAIMABLE_EUR, ...rule } })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(body)).toBeInTheDocument()
+        expect(screen.queryAllByText(/if you don’t use it/)).toHaveLength(1)
+    })
+
+    const offer = { priceUsd: 10, months: 6, left: 4 }
+
+    it('says nothing of free or of a price while paid accounts are off', () => {
+        claim({ terms: CLAIMABLE_EUR, freeAccounts: 2 })
+        expect(screen.getByRole('button', { name: 'Open EUR account' })).toBeInTheDocument()
+        expect(screen.queryByText(/free|\$/i)).not.toBeInTheDocument()
+    })
+
+    it.each([
+        [1, 'You can have one free account'],
+        [2, 'You can have 2 free accounts'],
+    ])('says before the pick that %i cost nothing, as the API counts them, and what others cost', (limit, title) => {
+        claim({ terms: CLAIMABLE_EUR, freeAccounts: limit, offer })
+        expect(screen.getByRole('button', { name: 'Open free EUR account' })).toBeInTheDocument()
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText('Others cost $10 each for 6 months.')).toBeInTheDocument()
+    })
+
+    it('offers to pay for both accounts beside the free swap, which leads', () => {
+        const onKeepBoth = jest.fn()
+        const swapFrom = { id: 'usd', currency: 'USD' }
+        claim({ terms: { ...CLAIMABLE_EUR, blockedBy: 'account-limit', swapFrom, extra: true }, offer, onKeepBoth })
+        expect(screen.getByTestId('claim-account')).toHaveTextContent('Switch to EUR')
+        fireEvent.click(screen.getByRole('button', { name: 'Keep both: $10 for 6 months' }))
+        expect(onKeepBoth).toHaveBeenCalled()
+    })
+
+    it('switches a paused account on again, and says first that the balance is safe', () => {
+        const onClaim = jest.fn()
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const }
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused }, onClaim })
+        expect(screen.getByText('EUR account paused')).toBeInTheDocument()
+        for (const [label, value] of [
+            ['Peanut balance', 'Not affected'],
+            ['Payments to it', 'Back to the sender'],
+            ['Bank details', 'Can change'],
+            ['Price', 'Free'],
+        ])
+            expect(screen.getByText(label).closest('.ds-data-row')).toHaveTextContent(value)
+        expect(screen.queryByText(/closed/i)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Switch it on' }))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers a fresh read after the last switch-on poll', () => {
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const, switchingOn: true as const }
+        const onRefresh = jest.fn()
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused, switchOnTimedOut: true }, onRefresh, onClaim })
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(onRefresh).toHaveBeenCalledTimes(1)
+        expect(onClaim).not.toHaveBeenCalled()
+    })
+
+    it('waits, with no button, while the switch-on has no answer', () => {
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const, switchingOn: true as const }
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused } })
+        expect(screen.getByText('Switching on the EUR account')).toBeInTheDocument()
+        expect(screen.queryByTestId('claim-account')).not.toBeInTheDocument()
     })
 
     it('keeps the conditions on screen when nothing has failed', () => {

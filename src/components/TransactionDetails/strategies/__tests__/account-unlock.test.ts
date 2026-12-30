@@ -25,6 +25,16 @@ describe('the account unlock payment and its refund in Activity', () => {
         expect(sendAgainUsername(transactionDetails)).toBeFalsy()
     })
 
+    test.each([
+        ['bank_account', entries[1], 'name.bankAccountPayment'],
+        ['bank_account_refund', entries[0], 'name.bankAccountRefund'],
+    ] as const)('a paid bank account reads as its own payment: %s', (companyCharge, entry, nameKey) => {
+        const paid = { ...entry, extraData: { ...entry.extraData, companyCharge } } as HistoryEntry
+        const { transactionDetails } = mapTransactionDataForDrawer(paid)
+        expect(transactionDetails).toMatchObject({ userName: 'Peanut', nameKey, isPeerActuallyUser: false })
+        expect(transactionDetails.extraDataForDrawer?.isPeanutCharge).toBe(true)
+    })
+
     test('an app that does not know the marker still reads "Peanut" with no profile', () => {
         const entry = { ...entries[1], extraData: { ...entries[1].extraData, companyCharge: undefined } }
         const { transactionDetails } = mapTransactionDataForDrawer(entry as HistoryEntry)

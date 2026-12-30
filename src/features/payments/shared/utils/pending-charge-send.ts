@@ -19,9 +19,9 @@ export interface PendingChargeSend {
      * preparation id. Empty while the tap is claimed and the order is not created yet.
      */
     chargeId: string
-    /** The ledger intent of that order, for a flow that reads the order's state there. */
+    /** The ledger intent of that order, or the account or corridor the charge pays for. */
     intentId?: string
-    /** Present for unlock payments and refunds, including a zero baseline. These holds never expire by age. */
+    /** Present for company charges, including a zero baseline. These holds never expire by age. */
     paidUsdAtSend?: number
     /** The tab that wrote it ({@link thisTab}); absent on markers written before tabs were told apart. */
     owner?: string
@@ -145,6 +145,19 @@ function mantecaIntentsWithMarker(userId: string): string[] {
         ...[...memory.keys()].filter((key) => key.startsWith(prefix)),
     ])
     return [...keys].map((key) => key.slice(userPrefix.length)).sort()
+}
+
+/** A bank payment can leave the wallet before it appears in the accounts read. */
+export function pendingAccountCharge(userId: string, target: string): string | undefined {
+    const prefix = pendingChargeSendKey(userId, 'bank-account:')
+    let latest: PendingChargeSend | undefined
+    for (const key of [...storedKeysWithPrefix(prefix), ...memory.keys()]) {
+        if (!key.startsWith(prefix)) continue
+        const send = readPendingChargeSend(key)
+        if (send?.intentId === target && leftDevice(send) && (!latest || send.startedAt > latest.startedAt))
+            latest = send
+    }
+    return latest?.chargeId
 }
 
 /** The intent of this user's Manteca hold, if one exists. */

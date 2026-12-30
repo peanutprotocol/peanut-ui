@@ -24,9 +24,17 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { parseAsStringEnum, useQueryStates } from 'nuqs'
 import { useEffect, useRef, useState } from 'react'
-import { closedRowCurrency, type ClosedRow } from '../hubRows'
+import { canTopUp, closedRowCurrency, type ClosedRow } from '../hubRows'
+import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
 import { residenceAllows } from '../residenceGate'
-import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from '../types'
+import type {
+    ClaimableCorridor,
+    DepositAccountView,
+    DepositCorridor,
+    ExtraAccountOffer,
+    ExtraAccountPayment,
+    UnavailableCorridor,
+} from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { useDepositAccountsEnabled } from '../useDepositAccountsEnabled'
 import { useDepositCountryRouting } from '../useDepositCountryRouting'
@@ -52,8 +60,6 @@ const HUB_HREF = '/add-money?method=bank'
  * failure worth designing against is a user who deposits first and learns
  * their region is unsupported afterwards, when the money has already left.
  */
-// Follow-up: evaluate 1–2 included accounts and a Peanut Tier 2 unlock for more.
-// Billing and backend enforcement decisions: mono/projects/virtual-accounts/README.md, Next steps.
 export function DepositAccountsListScreen({
     presentation = 'add-money',
     corridors,
@@ -62,6 +68,8 @@ export function DepositAccountsListScreen({
     unavailable,
     slotsHeld,
     accountLimit,
+    offer,
+    payments,
     gates,
     isLoading,
     isError,
@@ -82,6 +90,8 @@ export function DepositAccountsListScreen({
     slotsHeld: number
     /** this user's account limit, where the backend sends it */
     accountLimit?: number
+    offer?: ExtraAccountOffer
+    payments?: readonly ExtraAccountPayment[]
     /** the app's own answer to "can this user deposit here" — one gate per corridor */
     gates: Record<DepositCorridor, GateState>
     /** the corridors and the accounts are both network answers */
@@ -89,7 +99,7 @@ export function DepositAccountsListScreen({
     /** the accounts could not be read at all */
     isError: boolean
     onBack: () => void
-    onOpen: (corridor: DepositCorridor) => void
+    onOpen: (corridor: DepositCorridor, step?: 'pay') => void
     onRetry: () => void
 }) {
     const { t } = useDepositAccountCopy()
@@ -148,6 +158,20 @@ export function DepositAccountsListScreen({
     const topUpAtLimit = (corridor: DepositCorridor) => {
         const href = corridorTopUpHref(corridor, residenceIso2s)
         return href ? () => router.push(withReturnTo(rewriteMethodPath(href), HUB_HREF)) : undefined
+    }
+
+    // one payment needs no account: the only transfer there is, or the list of every country's
+    const oneTimeTransfer = () => {
+        const corridors = DEPOSIT_RAIL_ORDER.filter(
+            (corridor) =>
+                isClaimable(DEPOSIT_RAILS[corridor]) &&
+                claimable?.[corridor] &&
+                canTopUp(corridor, gates) &&
+                corridorTopUpHref(corridor, residenceIso2s)
+        )
+        if (corridors.length === 0) return undefined
+        if (corridors.length === 1) return topUpAtLimit(corridors[0])
+        return bankAccount ? () => router.push(HUB_HREF) : () => setCountriesOpen(true)
     }
 
     const cryptoRow =
@@ -269,6 +293,9 @@ export function DepositAccountsListScreen({
                         gates,
                         slotsHeld,
                         accountLimit,
+                        offer,
+                        payments,
+                        onOneTime: oneTimeTransfer(),
                         isLoading,
                         isError,
                         onRetry,

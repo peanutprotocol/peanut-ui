@@ -17,7 +17,7 @@
    leave; the marker stays, so Send stays off and the next visit resumes. op = "dropped" means
    proven never to run: the op reverted, or another saved op of its nonce has a receipt. An op the
    bundler lost but that is still valid stays "inflight": nothing proves it.
-   Unlock payments and refunds require proof at every age. For other payments a hold that no proof
+   Unlock payments, refunds and paid deposit accounts (Unlock = TRUE) require proof at every age. For other payments a hold that no proof
    ends lasts one wait window (a day, the Age action); the next recovery after
    it offers Pay again with the existing "could not be confirmed, contact support if money left"
    error (ReleaseWarned). That is the only way Pay comes back without proof, and it never happens
@@ -118,7 +118,7 @@ Init == /\ view = "input" /\ op = "none" /\ orphans = 0
 
 Gap(g) == Fixed /\ g \in Gaps
 
-\* An unlock marker has a settlement baseline. Only its own hash counts as booked.
+\* Unlock covers the identity checkout, refunds and bank accounts. Only the matching hash counts as booked.
 \* An unresolved wallet operation stays reserved across the wait window.
 Unlock == FALSE
 
@@ -386,7 +386,8 @@ NoRetryWhileMoneyMayExist ==
 NoPayAfterKnownTransfer == (view \in {"input", "error"} /\ KnownUnbooked) => (~CanTap \/ degraded)
 
 \* A recorded or aged unlock still needs proof before recovery can drop its marker.
-UnlockNeedsProof == Unlock /\ ~degraded /\ (op \in {"saved", "inflight"} \/ KnownUnbooked) => pending
+UnlockNeedsProof == Unlock => /\ ~warned
+                              /\ (~degraded /\ (op \in {"saved", "inflight"} \/ KnownUnbooked) => pending)
 
 \* Storage that refuses the marker never stops a payment.
 PayNeverRefusedForStorage == ~refused

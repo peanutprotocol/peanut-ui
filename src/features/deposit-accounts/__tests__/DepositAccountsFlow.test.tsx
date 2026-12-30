@@ -37,10 +37,14 @@ jest.mock('../components/DepositAccountDetailsScreen', () => ({
         </div>
     ),
 }))
+jest.mock('../components/AccountPaymentScreen', () => ({
+    AccountPaymentScreen: () => <div>Account payment</div>,
+}))
 jest.mock('../components/DepositAccountsListScreen', () => ({
-    DepositAccountsListScreen: ({ onOpen }: { onOpen: (corridor: string) => void }) => (
+    DepositAccountsListScreen: ({ onOpen }: { onOpen: (corridor: string, step?: 'pay') => void }) => (
         <div>
             Account list
+            <button onClick={() => onOpen('SEPA_EU', 'pay')}>Payment in review</button>
             <button onClick={() => onOpen('SEPA_EU')}>Open SEPA</button>
         </div>
     ),
@@ -82,6 +86,24 @@ function props(account?: DepositAccountView): DepositAccountsFlowProps {
 
 beforeEach(() => {
     mockInitialStep = 'claim'
+})
+
+it('opens the payment for a held account under review after the offer is gone', () => {
+    mockInitialStep = 'list'
+    const flow = props(active)
+    flow.payments = [
+        {
+            method: 'SEPA_EU',
+            currency: 'EUR',
+            status: 'review',
+            chargeId: 'renewal',
+            amountUsd: 10,
+            depositAccountId: active.id,
+        },
+    ]
+    render(<DepositAccountsFlow {...flow} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Payment in review' }))
+    expect(screen.getByText('Account payment')).toBeInTheDocument()
 })
 
 describe('account opening celebration', () => {

@@ -5,9 +5,11 @@ import { USER } from '@/constants/query.consts'
 import {
     ENDORSEMENT_POLL_MS,
     MAX_PROVISIONING_POLLS,
+    MAX_SWITCH_ON_POLLS,
     PROVISIONING_POLL_MS,
     useDepositAccounts,
 } from '../useDepositAccounts'
+import { accountOrderKey } from '../accountOrder'
 import { CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW } from '../__fixtures__/railPolicy'
 import type { ClaimableCorridor, DepositAccount, DepositCorridor, UnavailableCorridor } from '../types'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
@@ -19,9 +21,11 @@ jest.mock('@/context/authContext', () => ({ useAuth: () => ({ userId: mockUserId
 
 const fetchDepositAccounts = jest.fn()
 const claimDepositAccount = jest.fn()
+const orderExtraAccount = jest.fn()
 jest.mock('@/services/deposit-accounts', () => ({
     fetchDepositAccounts: (...args: unknown[]) => fetchDepositAccounts(...args),
     claimDepositAccount: (...args: unknown[]) => claimDepositAccount(...args),
+    orderExtraAccount: (...args: unknown[]) => orderExtraAccount(...args),
 }))
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
@@ -961,5 +965,106 @@ describe('an account that waits for the home address to be checked', () => {
             jest.advanceTimersByTime(ENDORSEMENT_POLL_MS * 3)
         })
         expect(fetchDepositAccounts).toHaveBeenCalledTimes(calls)
+    })
+})
+
+describe('accounts that cost money', () => {
+    const extraAccounts = (status?: string) => ({
+        offer: { priceUsd: 10, months: 6, left: 4 },
+        payments: status ? [{ method: 'ACH_US', currency: 'USD', status, amountUsd: 10, chargeId: 'charge-1' }] : [],
+    })
+    const reads = (more: object, accounts: DepositAccount[] = []) =>
+        fetchDepositAccounts.mockResolvedValue({ accounts, claimable: [], unavailable: [], ...more })
+    const until = '2027-06-30T00:00:00.000Z'
+
+    it('counts only the free accounts against the limit, though the API counts the paid ones too', async () => {
+        reads({ accountsHeld: 2, accountLimit: 1 }, [
+            account({ id: 'free' }),
+            account({ id: 'paid', railId: 'bridge.ach_us', paid: { until } }),
+        ])
+        const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+        await waitFor(() => expect(result.current.slotsHeld).toBe(1))
+    })
+
+    it('runs the checks, then hands the charge to the payment', async () => {
+        const answer = {
+            outcome: 'payment_required',
+            payment: { chargeId: 'charge-1', amountUsd: 10, months: 6, status: 'open' },
+        }
+        reads({ extraAccounts: extraAccounts() })
+        orderExtraAccount.mockResolvedValue(answer)
+        const onPayment = jest.fn()
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const { result } = renderHook(() => useDepositAccounts({ onPayment }), {
+            wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+        })
+        await waitFor(() => expect(result.current.offer?.priceUsd).toBe(10))
+        act(() => result.current.order('ACH_US'))
+        await waitFor(() => expect(onPayment).toHaveBeenCalledWith('ACH_US'))
+        expect(orderExtraAccount).toHaveBeenCalledWith('ACH_US')
+        expect(claimDepositAccount).not.toHaveBeenCalled()
+        expect(client.getQueryData(accountOrderKey('user-a', 'ACH_US'))).toEqual(answer)
+    })
+
+    it('says why a refused order was refused, and starts no payment', async () => {
+        reads({ extraAccounts: extraAccounts() })
+        orderExtraAccount.mockRejectedValue(new Error('no'))
+        const onPayment = jest.fn()
+        const { result } = renderHook(() => useDepositAccounts({ onPayment }), { wrapper })
+        await waitFor(() => expect(result.current.offer).toBeDefined())
+        act(() => result.current.order('ACH_US'))
+        await waitFor(() => expect(result.current.claimError?.corridor).toBe('ACH_US'))
+        expect(onPayment).not.toHaveBeenCalled()
+    })
+
+    it('gives each paused account its own polling budget and resumes on refresh', async () => {
+        jest.useFakeTimers()
+        try {
+            const paused = { since: until, reason: 'idle', switchingOn: true }
+            const eur = { ...CLAIMABLE_EUR, paused }
+            reads({ claimable: [eur] })
+            const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+            const poll = async () =>
+                act(async () => {
+                    await jest.advanceTimersByTimeAsync(PROVISIONING_POLL_MS + 100)
+                })
+            for (let i = 0; i < MAX_SWITCH_ON_POLLS - 2; i++) await poll()
+            reads({ claimable: [eur, { ...CLAIMABLE_USD_PREVIEW, paused }] })
+            await poll()
+            await poll()
+            expect(result.current.claimable.SEPA_EU?.switchOnTimedOut).toBe(true)
+            expect(result.current.claimable.ACH_US?.switchOnTimedOut).toBeUndefined()
+            const calls = fetchDepositAccounts.mock.calls.length
+            await poll()
+            expect(fetchDepositAccounts).toHaveBeenCalledTimes(calls + 1)
+            await act(async () => result.current.refetch())
+            expect(result.current.claimable.SEPA_EU?.switchOnTimedOut).toBeUndefined()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it.each([
+        ['money on its way', { extraAccounts: extraAccounts('confirming') }, true],
+        ['an account being opened', { extraAccounts: extraAccounts('opening') }, true],
+        ['money that came back', { extraAccounts: extraAccounts('refunded') }, false],
+        [
+            'an account being switched on',
+            { claimable: [{ ...CLAIMABLE_EUR, paused: { since: until, reason: 'idle', switchingOn: true } }] },
+            true,
+        ],
+        ['a paused account', { claimable: [{ ...CLAIMABLE_EUR, paused: { since: until, reason: 'idle' } }] }, false],
+    ])('reads again by itself for %s', async (_name, more, polls) => {
+        jest.useFakeTimers()
+        try {
+            reads(more)
+            renderHook(() => useDepositAccounts(), { wrapper })
+            await act(async () => void (await jest.advanceTimersByTimeAsync(100)))
+            expect(fetchDepositAccounts).toHaveBeenCalledTimes(1)
+            await act(async () => void (await jest.advanceTimersByTimeAsync(PROVISIONING_POLL_MS + 100)))
+            expect(fetchDepositAccounts).toHaveBeenCalledTimes(polls ? 2 : 1)
+        } finally {
+            jest.useRealTimers()
+        }
     })
 })

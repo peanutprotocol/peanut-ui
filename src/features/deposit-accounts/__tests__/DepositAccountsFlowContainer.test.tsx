@@ -37,7 +37,8 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush }),
 }))
 jest.mock('nuqs', () => ({
-    parseAsString: {},
+    ...jest.requireActual('nuqs'),
+    useQueryStates: () => [{}, jest.fn()],
     useQueryState: () => [mockReturnTo || null, jest.fn()],
 }))
 jest.mock('../useResidenceIso2s', () => ({ useResidenceIso2s: () => [] }))
@@ -84,7 +85,9 @@ describe('DepositAccountsFlowContainer while the rollout flag is off', () => {
 
         // the read is not switched off by the flag
         // a claim that needs a verification is handed to the one corridor path
-        expect(mockUseDepositAccounts).toHaveBeenCalledWith({ onVerificationRequired: mockVerifyCorridor })
+        expect(mockUseDepositAccounts).toHaveBeenCalledWith(
+            expect.objectContaining({ onVerificationRequired: mockVerifyCorridor })
+        )
         expect(screen.getByTestId('flow')).toHaveTextContent('SEPA_EU')
         expect(screen.getByTestId('flow')).toHaveAttribute('data-claims-enabled', 'false')
     })

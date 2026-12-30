@@ -41,6 +41,15 @@ export function useAccountsDrawerModel(enabled: boolean): {
               unavailable: deposit.unavailable,
               claimsEnabled,
               swappable: new Set(DEPOSIT_RAIL_ORDER.filter((corridor) => deposit.claimable[corridor]?.swapFrom)),
+              extra: new Set(DEPOSIT_RAIL_ORDER.filter((corridor) => deposit.claimable[corridor]?.extra)),
+              paused: new Set(DEPOSIT_RAIL_ORDER.filter((corridor) => deposit.claimable[corridor]?.paused)),
+              // the API lifts the limit from a reopening it has asked for, and from no other one at the limit
+              reopening: new Set(
+                  DEPOSIT_RAIL_ORDER.filter(
+                      (corridor) => deposit.claimable[corridor]?.reopens && !deposit.claimable[corridor]?.blockedBy
+                  )
+              ),
+              offer: deposit.offer,
               slotsHeld: deposit.slotsHeld,
               readFailed: deposit.isError,
               accountLimit: deposit.accountLimit,

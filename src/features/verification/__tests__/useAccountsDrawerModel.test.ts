@@ -5,6 +5,7 @@ import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
 
 let mockIsError = false
+let mockAccounts: object = {}
 const mockCapabilities = withFeatureReport({ rails: [], nextActions: [] }, { identity: { status: 'verified' } })
 const mockGates = corridorRecord(() => ({ kind: 'ready' }))
 
@@ -30,6 +31,7 @@ jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
         unavailable: {},
         gates: mockGates,
         slotsHeld: 0,
+        ...mockAccounts,
     }),
 }))
 
@@ -41,4 +43,18 @@ it.each([
     const { model } = renderHook(() => useAccountsDrawerModel(true)).result.current
     expect(model?.mine.some((row) => row.link === 'set-up')).toBe(true)
     expect(model?.slotsLeft).toBe(slotsLeft)
+})
+
+it('at the limit, only a reopening the API has asked for keeps its way in', () => {
+    const terms = (more: object) => ({ reopens: true, ...more })
+    mockIsError = false
+    mockAccounts = {
+        slotsHeld: 2,
+        accountLimit: 2,
+        claimable: { SEPA_EU: terms({}), FASTER_PAYMENTS_GB: terms({ blockedBy: 'account-limit' }) },
+    }
+    const { model } = renderHook(() => useAccountsDrawerModel(true)).result.current
+    const link = (currency: string) => model?.mine.find((row) => row.currency === currency)?.link
+    expect(link('EUR')).toBe('set-up')
+    expect(link('GBP')).toBe('ask-support')
 })

@@ -356,6 +356,7 @@ it('offers Send again only once the chain proves nothing moved', async () => {
     expect(ctx.setError).toHaveBeenLastCalledWith({
         showError: true,
         errorMessage: 'This payment did not go through, and no money left your wallet. You can try again.',
+        outcome: 'not-sent',
     })
     expect(ctx.setCurrentView).toHaveBeenLastCalledWith('INITIAL')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()

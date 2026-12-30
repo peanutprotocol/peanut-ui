@@ -65,8 +65,8 @@ const ME = (BASE.responses?.['GET /users/me'] ?? {}) as Record<string, unknown>
 /** Rows as GET /users/history sends them: the API names the company account "Peanut", whoever holds it. */
 const PEANUT = { identifier: 'Peanut', username: 'Peanut', type: 'SYSTEM', isUser: false }
 const DEMO_USER = { identifier: 'demo', type: 'peanut-wallet', isUser: true, username: 'demo' }
-const unlockEntry = (refund: boolean) => ({
-    uuid: `fixture-account-unlock${refund ? '-refund' : ''}`,
+const companyEntry = (charge: 'unlock' | 'bank_account', title: string, refund: boolean) => ({
+    uuid: `fixture-${charge}${refund ? '-refund' : ''}`,
     type: 'TRANSACTION_INTENT',
     timestamp: new Date(refund ? '2026-12-21T15:00:00.000Z' : '2026-12-21T12:00:00.000Z'),
     amount: '10',
@@ -76,10 +76,10 @@ const unlockEntry = (refund: boolean) => ({
     userRole: refund ? 'RECIPIENT' : 'SENDER',
     senderAccount: refund ? PEANUT : DEMO_USER,
     recipientAccount: refund ? DEMO_USER : PEANUT,
-    memo: refund ? 'Account unlock refund' : 'Account unlock',
+    memo: title,
     extraData: {
         kind: refund ? 'DIRECT_TRANSFER' : 'P2P_REQUEST_FULFILL',
-        companyCharge: refund ? 'unlock_refund' : 'unlock',
+        companyCharge: refund ? `${charge}_refund` : charge,
         usdAmount: '10',
     },
 })
@@ -122,7 +122,30 @@ export const KYC_GATE_FIXTURES: Record<string, Fixture> = {
         about: 'the account unlock payment and its refund in Activity: the Peanut logo, no person and no profile.',
         responses: {
             ...BASE.responses,
-            'GET /users/history': { entries: [unlockEntry(true), unlockEntry(false)], hasMore: false },
+            'GET /users/history': {
+                entries: [
+                    companyEntry('unlock', 'Account unlock refund', true),
+                    companyEntry('unlock', 'Account unlock', false),
+                ],
+                hasMore: false,
+            },
+            // the two rows alone
+            'GET /users/me': { ...ME, user: { ...(ME.user as object), badges: [] } },
+        },
+    },
+    'activity-bank-account': {
+        ...BASE,
+        route: '/history',
+        about: 'the payment for a bank account and its refund in Activity: the Peanut logo, no person and no profile.',
+        responses: {
+            ...BASE.responses,
+            'GET /users/history': {
+                entries: [
+                    companyEntry('bank_account', 'Bank account refund', true),
+                    companyEntry('bank_account', 'Bank account, 6 months', false),
+                ],
+                hasMore: false,
+            },
             // the two rows alone
             'GET /users/me': { ...ME, user: { ...(ME.user as object), badges: [] } },
         },

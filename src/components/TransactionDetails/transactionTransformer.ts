@@ -878,6 +878,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             isPeanutCharge:
                 nameKey === TRANSACTION_NAME_KEYS.accountUnlock ||
                 nameKey === TRANSACTION_NAME_KEYS.accountUnlockRefund ||
+                nameKey === TRANSACTION_NAME_KEYS.bankAccountPayment ||
+                nameKey === TRANSACTION_NAME_KEYS.bankAccountRefund ||
                 undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
             isPix: isPixEntry(entry) || undefined,

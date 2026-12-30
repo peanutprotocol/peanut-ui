@@ -6,11 +6,12 @@ import { corridorTopUpHref } from '@/features/add-money/countryRoutes'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
 import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { DEPOSIT_ACCOUNT_PARAMS } from '../params'
 import { DEPOSIT_RAILS } from '../rails'
 import { rewriteMethodPath } from '@/utils/native-routes'
 import { readReturnTo, withReturnTo } from '@/utils/return-to.utils'
 import { useRouter } from 'next/navigation'
-import { parseAsString, useQueryState } from 'nuqs'
+import { parseAsString, useQueryState, useQueryStates } from 'nuqs'
 import { DepositAccountsFlow } from './DepositAccountsFlow'
 import type { DepositSupportReason } from '../types'
 import { useDepositAccounts } from '../useDepositAccounts'
@@ -27,6 +28,7 @@ const SUPPORT_SUBJECT: Record<DepositSupportReason, string> = {
     blocked: "Couldn't open account",
     revoked: 'Revoked bank details',
     review: 'Extra check needed for account',
+    payment: 'Payment for a bank account under review',
 }
 
 interface DepositAccountsFlowContainerProps {
@@ -53,6 +55,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
     const claimsEnabled = useDepositAccountsEnabled()
     const { resolveGate, verifyCorridor, modals } = useDepositGateRemediation()
     const { identity, isTerminalFailure } = useIdentityVerification()
+    const [, setParams] = useQueryStates(DEPOSIT_ACCOUNT_PARAMS)
     const {
         corridors,
         accounts,
@@ -60,6 +63,8 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
         unavailable,
         slotsHeld,
         accountLimit,
+        offer,
+        payments,
         gates,
         isLoading,
         isError,
@@ -67,8 +72,13 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
         claimError,
         clearClaimError,
         claim,
+        order,
         refetch,
-    } = useDepositAccounts({ onVerificationRequired: verifyCorridor })
+    } = useDepositAccounts({
+        onVerificationRequired: verifyCorridor,
+        // from the claim step's "Keep both", and from a link that landed there
+        onPayment: (corridor) => void setParams({ corridor, step: 'pay' }),
+    })
     const { user } = useAuth()
     const { capabilities } = useCapabilities()
     const { disabledMantecaCurrencies } = useKillSwitches()
@@ -88,6 +98,8 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                 unavailable={unavailable}
                 slotsHeld={slotsHeld}
                 accountLimit={accountLimit}
+                offer={offer}
+                payments={payments}
                 gates={gates}
                 isLoading={isLoading}
                 isError={isError}
@@ -100,6 +112,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                 onClearClaimError={clearClaimError}
                 onExit={onExit}
                 onClaim={claim}
+                onOrder={order}
                 onResolveGate={resolveGate}
                 onRetry={refetch}
                 // The conversations the app cannot settle itself, through the one

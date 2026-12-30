@@ -20,7 +20,14 @@ import { DepositAccountsFlow } from '../components/DepositAccountsFlow'
 import { DepositAccountsListScreen } from '../components/DepositAccountsListScreen'
 import { corridorRecord, DEPOSIT_RAIL_ORDER, emptyCorridorRecord, railIdFor } from '../rails'
 import { holdsSlot } from '../resolveScreen'
-import type { ClaimableCorridor, DepositAccount, DepositCorridor, UnavailableCorridor } from '../types'
+import type {
+    ClaimableCorridor,
+    DepositAccount,
+    DepositCorridor,
+    UnavailableCorridor,
+    ExtraAccountOffer,
+    ExtraAccountPayment,
+} from '../types'
 import { capabilityStateForProfile, deriveGate, type GateState } from '@/utils/capability-gate'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import type { BankRowsInput } from '@/utils/unlock-payments.utils'
@@ -205,6 +212,8 @@ const list = (
         unavailable?: Partial<Record<DepositCorridor, UnavailableCorridor>>
         slotsHeld?: number
         accountLimit?: number
+        offer?: ExtraAccountOffer
+        payments?: ExtraAccountPayment[]
         presentation?: 'add-money' | 'bank-account'
         onBack?: () => void
         onOpen?: (corridor: DepositCorridor) => void
@@ -225,6 +234,8 @@ const list = (
                     unavailable={{ ...emptyCorridorRecord<UnavailableCorridor>(), ...opts.unavailable }}
                     slotsHeld={opts.slotsHeld ?? Object.values(opts.accounts ?? NONE).filter(holdsSlot).length}
                     accountLimit={opts.accountLimit}
+                    offer={opts.offer}
+                    payments={opts.payments}
                     gates={opts.gates ?? allGates()}
                     isLoading={isLoading}
                     isError={opts.isError ?? false}
@@ -586,6 +597,8 @@ describe('the accounts still to open fold once one is held', () => {
     })
 })
 
+const OFFER = { priceUsd: 10, months: 6, left: 4 }
+
 describe('an account the user could open', () => {
     // hugo, 2026-09-25: an action the user can take now reads "Set up", in the info tone
     it('says Set up where a tap opens it', () => {
@@ -679,6 +692,154 @@ describe('an account the user could open', () => {
         fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
         expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('names the price of one more account on its row, and opens it', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },
+            accountLimit: 1,
+            offer: OFFER,
+            claimable: { SPEI_MX: { ...offered('SPEI_MX', 'account-limit'), extra: true } },
+            onOpen,
+        })
+        expect(screen.getByText('Add another')).toBeInTheDocument()
+        expect(screen.queryByTestId('account-counter')).not.toBeInTheDocument()
+        unfoldOpenAccounts()
+        expect(inRow(container, 'SPEI_MX').getByText('$10 for 6 months')).toBeInTheDocument()
+        expect(inRow(container, 'ACH_US').queryByText(/\$10/)).not.toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
+        expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+    })
+
+    it.each([
+        [1, 'Pick one free account'],
+        [2, 'Pick 2 free accounts'],
+    ])('before the first account the title says that %i cost nothing, and so does each row', (accountLimit, title) => {
+        const { container } = list(false, {
+            accountLimit,
+            offer: OFFER,
+            claimable: { SEPA_EU: offered('SEPA_EU') },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+        })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.queryByTestId('account-counter')).not.toBeInTheDocument()
+        expect(inRow(container, 'SEPA_EU').getByText('Free')).toBeInTheDocument()
+        expect(inRow(container, 'SEPA_EU').queryByText('Available')).not.toBeInTheDocument()
+        // a paused rail is not on offer, free or not
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText('Paused')).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText('Free')).not.toBeInTheDocument()
+    })
+
+    it('puts no price on a row whose tap opens no account yet', () => {
+        const { container } = list(false, {
+            accountLimit: 2,
+            offer: OFFER,
+            claimable: { SEPA_EU: offered('SEPA_EU'), SPEI_MX: offered('SPEI_MX', 'endorsement-pending') },
+            unavailable: { ACH_US: withheld('ACH_US', 'not-offered', 'address-in-review') },
+        })
+        expect(inRow(container, 'SEPA_EU').getByText('Free')).toBeInTheDocument()
+        for (const corridor of ['ACH_US', 'SPEI_MX'] as const) {
+            expect(inRow(container, corridor).queryByText('Free')).not.toBeInTheDocument()
+            expect(rowOf(container, corridor)).not.toHaveTextContent(/\$/)
+        }
+    })
+
+    it('never puts a price on a paused rail', () => {
+        const { container } = list(false, {
+            accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },
+            accountLimit: 1,
+            offer: OFFER,
+            claimable: { BANK_TRANSFER_CO: { ...offered('BANK_TRANSFER_CO', 'account-limit'), extra: true } },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+        })
+        unfoldOpenAccounts()
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText('Paused')).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText(/\$/)).not.toBeInTheDocument()
+    })
+
+    it('reads as before while paid accounts are off', () => {
+        list(false, { accountLimit: 1, claimable: { SEPA_EU: offered('SEPA_EU') } })
+        expect(screen.getByRole('heading', { name: LIST.openTitle })).toBeInTheDocument()
+        expect(screen.getByTestId('account-counter')).toBeInTheDocument()
+        expect(screen.queryByTestId('one-time-line')).not.toBeInTheDocument()
+        expect(screen.queryByText('Free')).not.toBeInTheDocument()
+    })
+
+    it('says that one payment needs no account, and leads to the transfer', () => {
+        mockPush.mockClear()
+        list(false, { accountLimit: 1, offer: OFFER, claimable: { SEPA_EU: offered('SEPA_EU') } })
+        fireEvent.click(screen.getByRole('button', { name: 'Use a one-time transfer.' }))
+        expect(mockPush).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the one-time line out where no listed currency has that transfer', () => {
+        list(false, { accountLimit: 1, offer: OFFER, claimable: { BANK_TRANSFER_CO: offered('BANK_TRANSFER_CO') } })
+        expect(screen.queryByTestId('one-time-line')).not.toBeInTheDocument()
+    })
+
+    it('shows a paused account as Paused, and opens the step that switches it on', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            accountLimit: 1,
+            claimable: {
+                SEPA_EU: {
+                    ...offered('SEPA_EU'),
+                    reopens: true,
+                    paused: { since: '2026-08-01T00:00:00.000Z', reason: 'idle' },
+                },
+            },
+            onOpen,
+        })
+        expect(inRow(container, 'SEPA_EU').getByText('Paused')).toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
+        expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
+    })
+
+    it('opens a renewal under review from its row even without a renewal offer', () => {
+        const onOpen = jest.fn()
+        const account = { ...heldAccount('SEPA_EU'), paid: { until: '2027-06-30T00:00:00.000Z' } }
+        list(false, {
+            accounts: { ...NONE, SEPA_EU: account },
+            payments: [
+                {
+                    method: 'SEPA_EU',
+                    currency: 'EUR',
+                    status: 'review',
+                    amountUsd: 10,
+                    chargeId: 'charge',
+                    depositAccountId: account.id,
+                },
+            ],
+            onOpen,
+        })
+        fireEvent.click(screen.getByTestId('account-payment-review'))
+        expect(onOpen).toHaveBeenCalledWith('SEPA_EU', 'pay')
+    })
+
+    it.each([
+        ['confirming', 'Confirming the payment'],
+        ['opening', 'Opening the account'],
+        ['review', 'Checking the payment'],
+        ['refund_owed', 'The account didn’t open. Your $10 is on its way back.'],
+        ['refunded', 'The account didn’t open. Your $10 is back in your balance.'],
+    ] as const)('says where a payment for an account stands: %s', (status, line) => {
+        const onOpen = jest.fn()
+        const back = status === 'refund_owed' || status === 'refunded'
+        const { container } = list(false, {
+            accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') },
+            accountLimit: 1,
+            offer: OFFER,
+            claimable: { ACH_US: { ...offered('ACH_US', 'account-limit'), extra: true } },
+            payments: [{ method: 'ACH_US', currency: 'USD', status, amountUsd: 10, chargeId: 'charge' }],
+            onOpen,
+        })
+        const row = screen.getByTestId(`account-payment-${status}`)
+        expect(within(row).getByText(line)).toBeInTheDocument()
+        fireEvent.click(row)
+        expect(onOpen).toHaveBeenCalledTimes(back ? 0 : 1)
+        // an account on its way is not on sale a second time
+        if (!back) expect(rowOf(container, 'ACH_US')).toBeNull()
     })
 
     it('opens the claim step for an account still being reopened, although it fills the one slot itself', () => {
