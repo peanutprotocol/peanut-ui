@@ -59,6 +59,7 @@ export function ClaimAccountContent({
     isClaiming,
     error,
     onContactSupport,
+    onRefresh,
     isWaiting = false,
     isRefused = false,
     isUnavailable = false,
@@ -79,6 +80,7 @@ export function ClaimAccountContent({
     error?: string
     /** set where a retry alone may never clear the error, so the error also offers a person */
     onContactSupport?: () => void
+    onRefresh?: () => void
     /** the provider has not answered yet, so nothing failed */
     isWaiting?: boolean
     /** the provider refuses every retry: support is the only way on */
@@ -103,6 +105,7 @@ export function ClaimAccountContent({
     // "Good to know" already exists as a title for a bank's-rules-not-ours
     // aside (BalanceWarningDrawer) — reused rather than re-authored so the
     // catalog does not carry two English strings with two translations.
+    const tCommon = useTranslations('common')
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
     const format = useFormatter()
@@ -146,6 +149,11 @@ export function ClaimAccountContent({
                     icon="clock"
                     title={t('paused.switchingTitle', { currency })}
                     body={t('paused.switchingBody')}
+                    cta={
+                        terms?.switchOnTimedOut && onRefresh
+                            ? { label: tCommon('tryAgain'), onClick: onRefresh }
+                            : undefined
+                    }
                 />
             </PageStack>
         )

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
@@ -13,6 +14,18 @@ const RECIPIENT = '0x1111111111111111111111111111111111111111'
 // the double-send guard lives as long as the page, so every test pays a charge of its own
 let testNumber = 0
 let CHARGE = ''
+Object.defineProperty(window.crypto, 'randomUUID', { value: randomUUID, configurable: true })
+const mockHold = jest.fn()
+const mockRelease = jest.fn()
+const mockRetryBalance = jest.fn()
+const mockOutcome = jest.fn()
+jest.mock('@/services/unlock-payment', () => ({
+    holdUnlockPayment: (...args: unknown[]) => mockHold(...args),
+    releaseUnlockPayment: (...args: unknown[]) => mockRelease(...args),
+}))
+jest.mock('@/utils/userop-outcome', () => ({
+    readUserOpOutcome: (...args: unknown[]) => mockOutcome(...args),
+}))
 const mockSendMoney = jest.fn()
 const mockRecordPayment = jest.fn()
 const mockGetCharge = jest.fn()
@@ -45,6 +58,8 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
         availableSpendableBalance: mockBalance,
         isSpendableBalanceReady: mockBalance !== undefined,
         isSpendableBalanceSettled: true,
+        isSpendableBalanceUnavailable: mockBalance === undefined,
+        retryBalance: mockRetryBalance,
     }),
 }))
 jest.mock('@/features/payments/shared/hooks/usePaymentRecorder', () => ({
@@ -69,6 +84,8 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 
 const charge = (status = 'PENDING', settledAmount?: string) => ({
     uuid: CHARGE,
+    unlockHoldSupported: true,
+    companyCharge: 'deposit_account',
     status,
     tokenAmount: '10',
     settledAmount,
@@ -145,6 +162,8 @@ beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     mockBalance = 25_000_000n
+    mockHold.mockResolvedValue({ amountUsd: '10' })
+    mockRelease.mockResolvedValue(undefined)
     mockGetCharge.mockResolvedValue(charge())
     mockOrder.mockResolvedValue(answer('open'))
     mockRenew.mockResolvedValue(answer('open'))
@@ -190,7 +209,7 @@ describe('one tap', () => {
         expect(mockSendMoney).toHaveBeenCalledWith(
             RECIPIENT,
             '10',
-            expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: CHARGE })
+            expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: CHARGE, unlockHoldId: mockHold.mock.calls[0][1] })
         )
         expect(await screen.findByText('Confirming your $10 payment')).toBeInTheDocument()
         expect(payButton()).toBeNull()
@@ -238,7 +257,11 @@ describe('one tap', () => {
 
     // the unlock checkout stayed on "Confirming" for good here
     it('gives the button back once it is proven that nothing left the wallet', async () => {
-        mockSendMoney.mockRejectedValue(Object.assign(new Error('timeout'), { spendMayHaveBroadcast: true }))
+        mockOutcome.mockResolvedValue('reverted')
+        mockSendMoney.mockImplementation(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'wallet', userOp: { userOpHash: '0xop', nonce: '1' } })
+            throw Object.assign(new Error('timeout'), { spendMayHaveBroadcast: true })
+        })
         show()
         await tap()
         expect(await screen.findByText(enMessages.payment.errors.paymentNotSent)).toBeInTheDocument()
@@ -340,5 +363,166 @@ describe('more months of a held account', () => {
         await tap()
         await waitFor(() => expect(props.onDone).toHaveBeenCalledTimes(1))
         expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+})
+
+describe('the payment the user confirmed', () => {
+    it('does not send while another device holds the charge', async () => {
+        mockHold.mockResolvedValue(null)
+        show()
+        await tap()
+        await waitFor(() => expect(mockHold).toHaveBeenCalledWith(CHARGE, expect.any(String)))
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('never sends without reservation support', async () => {
+        mockGetCharge.mockResolvedValue({ ...charge(), unlockHoldSupported: false })
+        show()
+        await tap()
+        await screen.findByText('Couldn’t load payment.')
+        expect(mockHold).not.toHaveBeenCalled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it.each(['12', '10.000001', '10.0000001'])('refuses a final charge of %s', async (tokenAmount) => {
+        mockGetCharge.mockResolvedValueOnce(charge()).mockResolvedValue({ ...charge(), tokenAmount })
+        show()
+        await tap()
+        await screen.findByText('Couldn’t load payment.')
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('gives back a reservation for a different amount without signing', async () => {
+        mockHold.mockResolvedValue({ amountUsd: '10.000001' })
+        show()
+        await tap()
+        await waitFor(() => expect(mockRelease).toHaveBeenCalledWith(mockHold.mock.calls[0][1]))
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        { priceUsd: 12, months: 6 },
+        { priceUsd: 10, months: 3 },
+    ])('does not follow a changed offer %j', async (price) => {
+        let finish!: (value: unknown) => void
+        mockOrder.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve
+            })
+        )
+        const { update } = show()
+        await tap()
+        update({ price })
+        mockGetCharge.mockResolvedValue({ ...charge(), tokenAmount: String(price.priceUsd) })
+        await act(async () => finish(answer('open', { amountUsd: price.priceUsd, months: price.months })))
+        await waitFor(() => expect(mockGetCharge).toHaveBeenCalled())
+        await waitFor(() => expect(payButton()).toBeEnabled())
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('a successful background read after a failed load needs a new tap', async () => {
+        mockGetCharge.mockRejectedValueOnce(new Error('offline'))
+        const { client } = show()
+        await tap()
+        await screen.findByText('Couldn’t load payment.')
+        await act(async () => {
+            await client.refetchQueries({ queryKey: ['bank-account-charge', CHARGE] })
+        })
+        await waitFor(() => expect(payButton()).toBeEnabled())
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        await tap()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
+    })
+
+    it('books only the mined hash when the wallet has no receipt', async () => {
+        mockOutcome.mockResolvedValue({ executed: '0xmined' })
+        mockSendMoney.mockImplementation(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'wallet', userOp: { userOpHash: '0xop', nonce: '1' } })
+            return { userOpHash: '0xop' }
+        })
+        show()
+        await tap()
+        await waitFor(() =>
+            expect(mockRecordPayment).toHaveBeenCalledWith(expect.objectContaining({ txHash: '0xmined' }))
+        )
+        expect(mockRecordPayment).toHaveBeenCalledTimes(1)
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        { kind: 'opening', account: undefined },
+        { kind: 'renewal', account: held },
+    ])('resumes a lost $kind payment with an empty wallet', async ({ account }) => {
+        mockRecordPayment.mockRejectedValue(new Error('offline'))
+        const { view } = show({ account })
+        await tap()
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalledTimes(2))
+        view.unmount()
+        window.sessionStorage.clear()
+        mockBalance = 0n
+        mockRecordPayment.mockClear().mockResolvedValue({})
+        show({ account })
+        expect(screen.queryByTestId('account-payment-add-money')).toBeNull()
+        await waitFor(() =>
+            expect(mockRecordPayment).toHaveBeenCalledWith(
+                expect.objectContaining({ chargeId: CHARGE, txHash: `0x${'a'.repeat(64)}` })
+            )
+        )
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
+    it('a closed charge with money at risk offers support while the order is unresolved', async () => {
+        const { client, props } = show()
+        await tap()
+        await screen.findByText('Confirming your $10 payment')
+        mockGetCharge.mockResolvedValue(charge('FAILED'))
+        await act(async () => {
+            await client.refetchQueries({ queryKey: ['bank-account-charge', CHARGE] })
+        })
+        fireEvent.click(await screen.findByRole('button', { name: 'Contact support' }))
+        expect(props.onContactSupport).toHaveBeenCalled()
+        expect(mockOrder).toHaveBeenCalledTimes(2)
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
+    it('reconciles a cancelled charge and waits for another tap on the new one', async () => {
+        const { client } = show()
+        await tap()
+        await screen.findByText('Confirming your $10 payment')
+        mockOrder.mockResolvedValue(answer('open', { chargeId: 'replacement' }))
+        mockGetCharge.mockImplementation(async (id) =>
+            id === CHARGE ? charge('CANCELLED') : { ...charge(), uuid: id }
+        )
+        await act(async () => {
+            await client.refetchQueries({ queryKey: ['bank-account-charge', CHARGE] })
+        })
+        await waitFor(() => expect(mockGetCharge).toHaveBeenCalledWith('replacement'))
+        await waitFor(() => expect(payButton()).toBeEnabled())
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the account again when renewal expired', async () => {
+        mockRenew.mockRejectedValue({ name: 'ApiError', status: 409, code: 'DEPOSIT_ACCOUNT_NOT_RENEWABLE' })
+        const { client } = show({ account: held })
+        const read = jest.spyOn(client, 'invalidateQueries')
+        await tap()
+        await waitFor(() => expect(read).toHaveBeenCalledWith({ queryKey: ['deposit-accounts'] }))
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('uses only the current refund when an older payment came back', async () => {
+        mockOrder.mockResolvedValue({ outcome: 'payment_refunded', payment: answer('refund_owed').payment })
+        show({ payments: [{ ...listed('refunded'), amountUsd: 12, chargeId: 'old' }] })
+        await tap()
+        await screen.findByText('Your $10 is on its way back.')
+    })
+
+    it('retries an unavailable balance without ordering', () => {
+        mockBalance = undefined
+        show()
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(mockRetryBalance).toHaveBeenCalledTimes(1)
+        expect(mockOrder).not.toHaveBeenCalled()
     })
 })

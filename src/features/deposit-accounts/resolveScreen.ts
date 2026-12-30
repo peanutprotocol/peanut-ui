@@ -75,7 +75,7 @@ export function resolveScreen(
 
     // Paying needs something to pay for: an account that costs money, or more months of one the user holds. A
     // payment that goes on keeps its screen whatever is on offer now.
-    const paysToOpen = !held && isClaimable(rail) && claimable && !!terms?.extra
+    const paysToOpen = !held && isClaimable(rail) && claimable && !!terms?.extra && !terms.paused?.switchingOn
     if (requested === 'pay') {
         if (payment || paysToOpen || (held && account?.paid?.renewal)) return 'pay'
         return resolveScreen('details', rail, account, gate, terms)

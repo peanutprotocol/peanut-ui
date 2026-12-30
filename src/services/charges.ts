@@ -86,7 +86,7 @@ export const chargesApi = {
     },
 
     get: async (id: string): Promise<TRequestChargeResponse> => {
-        const response = await serverFetch(`/request-charges/${id}`, {
+        const response = await serverFetch(`/request-charges/${id}?checkout=hold`, {
             method: 'GET',
         })
 

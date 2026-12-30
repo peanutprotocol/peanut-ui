@@ -140,6 +140,11 @@ describe('the payment step', () => {
         expect(resolveScreen('pay', eur, undefined, READY, swap)).toBe('pay')
     })
 
+    it('shows the switch-on wait while the provider is still working even with an offer', () => {
+        const paused = { since: until, reason: 'unpaid' as const, switchingOn: true as const }
+        expect(resolveScreen('pay', eur, undefined, READY, { ...extra, paused })).toBe('claim')
+    })
+
     it('is not there for a free account, nor for one that needs no renewal', () => {
         expect(resolveScreen('pay', eur, undefined, READY, CLAIMABLE_EUR)).toBe('claim')
         expect(resolveScreen('pay', eur, account(), READY)).toBe('details')

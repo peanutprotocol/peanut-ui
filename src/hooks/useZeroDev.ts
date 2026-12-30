@@ -487,7 +487,7 @@ export const useZeroDev = () => {
                             throw refusal
                         }
                     }
-                    opts?.onBroadcastAttempt?.(
+                    await opts?.onBroadcastAttempt?.(
                         describeSignedUserOp(client.account!, Number(chainId), preparedOp, signature)
                     )
                     return client.sendUserOperation({

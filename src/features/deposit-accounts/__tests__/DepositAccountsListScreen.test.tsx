@@ -782,6 +782,27 @@ describe('an account the user could open', () => {
         expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
     })
 
+    it('opens a renewal under review from its row even without a renewal offer', () => {
+        const onOpen = jest.fn()
+        const account = { ...heldAccount('SEPA_EU'), paid: { until: '2027-06-30T00:00:00.000Z' } }
+        list(false, {
+            accounts: { ...NONE, SEPA_EU: account },
+            payments: [
+                {
+                    method: 'SEPA_EU',
+                    currency: 'EUR',
+                    status: 'review',
+                    amountUsd: 10,
+                    chargeId: 'charge',
+                    depositAccountId: account.id,
+                },
+            ],
+            onOpen,
+        })
+        fireEvent.click(screen.getByTestId('account-payment-review'))
+        expect(onOpen).toHaveBeenCalledWith('SEPA_EU', 'pay')
+    })
+
     it.each([
         ['confirming', 'Confirming the payment'],
         ['opening', 'Opening the account'],

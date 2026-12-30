@@ -490,7 +490,7 @@ export function DepositAccountsFlow({
     // While the gate is open the list stays on screen underneath it.
     const view = gateOpen ? 'list' : resolved
 
-    const openCorridor = (next: DepositCorridor) => {
+    const openCorridor = (next: DepositCorridor, step?: 'pay') => {
         onClearClaimError?.()
         setOpeningCorridor(undefined)
         setResumeCorridor(undefined)
@@ -498,7 +498,7 @@ export function DepositAccountsFlow({
         // only a corridor a user can hold has something to claim; the rest go
         // straight to their details, which are the user's own top-up details
         const needsClaim = isClaimable(DEPOSIT_RAILS[next]) && (!nextAccount || nextAccount.status === 'unclaimed')
-        const paying = needsClaim && unfinishedPayment(payments, next)
+        const paying = step === 'pay' || (needsClaim && unfinishedPayment(payments, next))
         setParams({ corridor: next, step: paying ? 'pay' : needsClaim ? 'claim' : 'details' })
     }
 
@@ -556,6 +556,7 @@ export function DepositAccountsFlow({
                 terms={terms}
                 userName={userName}
                 isClaiming={claimingCorridor === corridor}
+                onRefresh={onRetry}
                 // the localized sentence for the wire code, never the backend's own
                 error={
                     failure &&

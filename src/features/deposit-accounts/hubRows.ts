@@ -47,7 +47,7 @@ export interface HubAccounts extends VirtualAccountsInput {
     isError: boolean
     onRetry: () => void
     /** a virtual-account row was tapped: its details, or the way to open it */
-    onOpen: (corridor: DepositCorridor) => void
+    onOpen: (corridor: DepositCorridor, step?: 'pay') => void
 }
 
 /** A virtual account the user does not hold, and whether a tap leads anywhere. */

@@ -72,7 +72,10 @@ export type DepositMatching = DepositAccount['matching']
  * account has returned one yet. A held account can return `unknown` when that
  * provider identity is not available; the UI then makes no ownership claim.
  */
-export type ClaimableCorridor = DepositAccountsResponse['claimable'][number]
+export type ClaimableCorridor = DepositAccountsResponse['claimable'][number] & {
+    /** The provider is still switching this account on after the last automatic read. */
+    switchOnTimedOut?: true
+}
 
 /** The user's one account that a swap closes. */
 export type SwapFrom = NonNullable<ClaimableCorridor['swapFrom']>

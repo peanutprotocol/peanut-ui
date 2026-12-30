@@ -280,6 +280,9 @@ export interface PaymentCreationResponse {
 }
 
 export interface TRequestChargeResponse {
+    companyCharge?: 'unlock' | 'unlock_refund' | 'deposit_account'
+    unlockHoldSupported?: boolean
+    externalHold?: boolean
     uuid: string
     createdAt: string
     link: string

@@ -43,6 +43,13 @@ describe('accountOrderStep', () => {
         expect(accountOrderStep(answer('opening', 'opening'), listed({ status: 'refunded' }))).toBe('refunded')
     })
 
+    it('resumes a local send before offering another payment, unless it came back', () => {
+        expect(accountOrderStep(undefined, undefined, 'charge-1')).toBe('pay')
+        const refund = listed({ status: 'refunded' })
+        expect(accountOrderStep(undefined, refund, 'charge-1')).toBe('offer')
+        expect(accountOrderStep(undefined, refund, 'charge-2')).toBe('pay')
+    })
+
     it('lets an older refund stop neither a new offer nor a new payment', () => {
         const old = listed({ status: 'refunded', chargeId: 'charge-0' })
         expect(accountOrderStep(undefined, old)).toBe('offer')

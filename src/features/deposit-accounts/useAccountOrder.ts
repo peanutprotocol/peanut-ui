@@ -1,9 +1,11 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
+import { pendingAccountCharge } from '@/features/payments/shared/utils/pending-charge-send'
+import { apiErrorStatus, wireErrorCode } from '@/services/api-error'
 import { orderExtraAccount, renewDepositAccount, type DepositAccountsSnapshot } from '@/services/deposit-accounts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
     accountOrderKey,
     accountOrderStep,
@@ -22,6 +24,7 @@ export interface AccountOrder {
     step: AccountOrderStep
     /** the charge to pay, once the call answered with it */
     payment?: AccountOrderPayment
+    resumeChargeId?: string
     /** what goes back, where the payment came back: it can be more or less than the price */
     refundUsd?: number
     isAsking: boolean
@@ -50,6 +53,10 @@ export function useAccountOrder({
     const { userId } = useAuth()
     const queryClient = useQueryClient()
     const accountId = account?.id
+    const resumeChargeId = useMemo(
+        () => (userId ? pendingAccountCharge(userId, accountId ?? corridor) : undefined),
+        [userId, accountId, corridor]
+    )
     const listed = paymentFor(payments, corridor, account)
 
     const query = useQuery<AccountOrderAnswer>({
@@ -69,12 +76,21 @@ export function useAccountOrder({
         () => () => queryClient.removeQueries({ queryKey: accountOrderKey(userId, accountId ?? corridor) }),
         [queryClient, userId, accountId, corridor]
     )
-    const step = accountOrderStep(answer, listed)
+    const step = accountOrderStep(answer, listed, resumeChargeId)
     const ask = useCallback(() => void refetch(), [refetch])
     const readAccounts = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }),
         [queryClient]
     )
+
+    useEffect(() => {
+        if (
+            accountId &&
+            apiErrorStatus(query.error) === 409 &&
+            wireErrorCode(query.error) === 'DEPOSIT_ACCOUNT_NOT_RENEWABLE'
+        )
+            readAccounts()
+    }, [accountId, query.error, readAccounts])
 
     // the money is booked: one more ask opens the account now, instead of within the API's next pass
     const askedFor = useRef<string>(undefined)
@@ -108,11 +124,13 @@ export function useAccountOrder({
         return () => clearInterval(timer)
     }, [step, accountId, paidUntil, userId, queryClient, readAccounts])
 
+    const refund = listed && listed.chargeId === answer?.payment?.chargeId ? listed : answer?.payment
     const comesBack = step === 'refund_owed' || step === 'refunded'
     return {
         step,
         payment: answer?.payment,
-        refundUsd: comesBack ? (listed?.amountUsd ?? answer?.payment?.amountUsd) : undefined,
+        resumeChargeId: !answer && step === 'pay' ? resumeChargeId : undefined,
+        refundUsd: comesBack ? refund?.amountUsd : undefined,
         isAsking: query.isFetching,
         error: query.error,
         ask,

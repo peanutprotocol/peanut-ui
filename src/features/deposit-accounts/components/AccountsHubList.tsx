@@ -132,12 +132,6 @@ export function AccountsHubList({
         ? virtualAccountRows(accounts, claimsEnabled, identityFailed, residenceAccountCorridor(residenceIso2s))
         : { held: [], open: [] }
     const { offer, payments = [] } = accounts ?? {}
-    // a payment for an account that is not open yet has its own row; more months of an open one do not need one
-    const heldIds = new Set(held.map((corridor) => accounts?.accounts[corridor]?.id))
-    const paymentRows = payments.filter(
-        ({ depositAccountId, status }) =>
-            status === 'refund_owed' || status === 'refunded' || !depositAccountId || !heldIds.has(depositAccountId)
-    )
     const shownHeld = held.filter((corridor) => matches(corridor, railName(corridor)))
     const shownOpen = open.filter(
         (row) => matches(row.corridor, railName(row.corridor)) && !unfinishedPayment(payments, row.corridor)
@@ -446,8 +440,8 @@ export function AccountsHubList({
 
             {accountSkeletons > 0 && <ListGroup>{skeletonRows(accountSkeletons)}</ListGroup>}
 
-            {!isLoading && paymentRows.length > 0 && (
-                <PaymentRows payments={paymentRows} onOpen={(corridor) => accounts?.onOpen(corridor)} />
+            {!isLoading && payments.length > 0 && (
+                <PaymentRows payments={payments} onOpen={(corridor) => accounts?.onOpen(corridor, 'pay')} />
             )}
 
             {!isLoading && shownHeld.length > 0 && (

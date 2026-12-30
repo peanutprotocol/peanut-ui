@@ -139,7 +139,7 @@ export async function tryMixedEphemeralSpend(args: MixedEphemeralSpendArgs): Pro
         const signature = await session.account.signUserOperation(
             preparedOp as Parameters<typeof session.account.signUserOperation>[0]
         )
-        args.onBroadcastAttempt?.(describeSignedUserOp(session.account, chain.id, preparedOp, signature))
+        await args.onBroadcastAttempt?.(describeSignedUserOp(session.account, chain.id, preparedOp, signature))
         const userOpHash = await session.client.sendUserOperation({
             ...preparedOp,
             account: session.account,

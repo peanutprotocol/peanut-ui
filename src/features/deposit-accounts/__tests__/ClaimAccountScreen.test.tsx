@@ -13,6 +13,7 @@ const openWhoCanPay = () => fireEvent.click(screen.getByRole('button', { name: /
 
 type ClaimProps = {
     onTopUp?: () => void
+    onRefresh?: () => void
     onClaim?: () => void
     error?: string
     isWaiting?: boolean
@@ -196,6 +197,16 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.queryByText(/closed/i)).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Switch it on' }))
         expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers a fresh read after the last switch-on poll', () => {
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const, switchingOn: true as const }
+        const onRefresh = jest.fn()
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused, switchOnTimedOut: true }, onRefresh, onClaim })
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(onRefresh).toHaveBeenCalledTimes(1)
+        expect(onClaim).not.toHaveBeenCalled()
     })
 
     it('waits, with no button, while the switch-on has no answer', () => {

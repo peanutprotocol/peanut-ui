@@ -99,7 +99,7 @@ export function DepositAccountsListScreen({
     /** the accounts could not be read at all */
     isError: boolean
     onBack: () => void
-    onOpen: (corridor: DepositCorridor) => void
+    onOpen: (corridor: DepositCorridor, step?: 'pay') => void
     onRetry: () => void
 }) {
     const { t } = useDepositAccountCopy()

@@ -5,6 +5,7 @@ import { USER } from '@/constants/query.consts'
 import {
     ENDORSEMENT_POLL_MS,
     MAX_PROVISIONING_POLLS,
+    MAX_SWITCH_ON_POLLS,
     PROVISIONING_POLL_MS,
     useDepositAccounts,
 } from '../useDepositAccounts'
@@ -1014,6 +1015,33 @@ describe('accounts that cost money', () => {
         act(() => result.current.order('ACH_US'))
         await waitFor(() => expect(result.current.claimError?.corridor).toBe('ACH_US'))
         expect(onPayment).not.toHaveBeenCalled()
+    })
+
+    it('gives each paused account its own polling budget and resumes on refresh', async () => {
+        jest.useFakeTimers()
+        try {
+            const paused = { since: until, reason: 'idle', switchingOn: true }
+            const eur = { ...CLAIMABLE_EUR, paused }
+            reads({ claimable: [eur] })
+            const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+            const poll = async () =>
+                act(async () => {
+                    await jest.advanceTimersByTimeAsync(PROVISIONING_POLL_MS + 100)
+                })
+            for (let i = 0; i < MAX_SWITCH_ON_POLLS - 2; i++) await poll()
+            reads({ claimable: [eur, { ...CLAIMABLE_USD_PREVIEW, paused }] })
+            await poll()
+            await poll()
+            expect(result.current.claimable.SEPA_EU?.switchOnTimedOut).toBe(true)
+            expect(result.current.claimable.ACH_US?.switchOnTimedOut).toBeUndefined()
+            const calls = fetchDepositAccounts.mock.calls.length
+            await poll()
+            expect(fetchDepositAccounts).toHaveBeenCalledTimes(calls + 1)
+            await act(async () => result.current.refetch())
+            expect(result.current.claimable.SEPA_EU?.switchOnTimedOut).toBeUndefined()
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     it.each([

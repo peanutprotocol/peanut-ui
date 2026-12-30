@@ -1,5 +1,6 @@
 import type { Hash } from 'viem'
 import type { BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
+import type { TRequestChargeResponse } from '@/services/services.types'
 import { storedKeysWithPrefix } from '@/utils/safe-storage'
 
 /**
@@ -18,8 +19,10 @@ export interface PendingChargeSend {
      * preparation id. Empty while the tap is claimed and the order is not created yet.
      */
     chargeId: string
-    /** The ledger intent of that order, for a flow that reads the order's state there. */
+    /** The ledger intent of that order, or the account or corridor the charge pays for. */
     intentId?: string
+    /** Present for company charges, including a zero baseline. These holds never expire by age. */
+    paidUsdAtSend?: number
     /** The tab that wrote it ({@link thisTab}); absent on markers written before tabs were told apart. */
     owner?: string
     /** When the send began (ms). */
@@ -57,6 +60,19 @@ export function chargeOrderState(status: string | null | undefined): SendOrderSt
     if (status === 'PENDING') return 'unbooked'
     if (status === 'FAILED' || status === 'CANCELLED') return 'closed'
     return 'settling'
+}
+
+// A different payment can complete the charge while this transfer still needs booking.
+export function unlockOrderState(
+    charge: TRequestChargeResponse,
+    txHash: string | undefined,
+    recordedHash?: string
+): SendOrderState {
+    if (!txHash) return 'unbooked'
+    const matched = charge.payments?.find((pay) => pay.payerTransactionHash?.toLowerCase() === txHash.toLowerCase())
+    if (matched?.status === 'SUCCESSFUL') return 'completed'
+    if (matched?.status === 'PENDING' || recordedHash === txHash) return 'settling'
+    return 'unbooked'
 }
 
 const PREFIX = 'peanut:pendingChargeSend:'
@@ -129,6 +145,19 @@ function mantecaIntentsWithMarker(userId: string): string[] {
         ...[...memory.keys()].filter((key) => key.startsWith(prefix)),
     ])
     return [...keys].map((key) => key.slice(userPrefix.length)).sort()
+}
+
+/** A bank payment can leave the wallet before it appears in the accounts read. */
+export function pendingAccountCharge(userId: string, target: string): string | undefined {
+    const prefix = pendingChargeSendKey(userId, 'bank-account:')
+    let latest: PendingChargeSend | undefined
+    for (const key of [...storedKeysWithPrefix(prefix), ...memory.keys()]) {
+        if (!key.startsWith(prefix)) continue
+        const send = readPendingChargeSend(key)
+        if (send?.intentId === target && leftDevice(send) && (!latest || send.startedAt > latest.startedAt))
+            latest = send
+    }
+    return latest?.chargeId
 }
 
 /** The intent of this user's Manteca hold, if one exists. */

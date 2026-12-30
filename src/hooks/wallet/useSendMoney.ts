@@ -33,6 +33,7 @@ type SendMoneyParams = {
      *  treats that as an idempotent re-entry of the trusted-completion path,
      *  and every other strategy relies on it to complete the charge. */
     chargeId?: string
+    unlockHoldId?: string
     /** The provider intent this send funds (see SpendBundleInput.fundsIntentId). */
     fundsIntentId?: string
     /** Optional UI hook — fires once routing is picked, before any signing prompt. */
@@ -78,6 +79,7 @@ export const useSendMoney = ({ address }: UseSendMoneyOptions) => {
             amountInUsd,
             kind = 'P2P_SEND',
             chargeId,
+            unlockHoldId,
             fundsIntentId,
             onStrategyDecided,
             onGrantRequired,
@@ -90,6 +92,7 @@ export const useSendMoney = ({ address }: UseSendMoneyOptions) => {
                 rainSpendingPower: rainCentsToUsdcUnits(overview?.balance?.spendingPower),
                 kind,
                 chargeId,
+                unlockHoldId,
                 fundsIntentId,
                 onStrategyDecided,
                 onGrantRequired,

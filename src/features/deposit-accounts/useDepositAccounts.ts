@@ -66,7 +66,7 @@ export const ENDORSEMENT_POLL_MS = 15_000
 export const PROVISIONING_POLL_MS = 5_000
 export const MAX_PROVISIONING_POLLS = 24
 
-/** An account that is switched on again is read this often for a minute, then on the next visit. */
+/** An account that is switched on again is read this often for a minute, then on request. */
 export const MAX_SWITCH_ON_POLLS = 12
 const NO_PAYMENTS: ExtraAccountPayment[] = []
 
@@ -194,7 +194,7 @@ export function useDepositAccounts({
     // earned.
     const [provisioningPolls, setProvisioningPolls] = useState<Record<string, number>>({})
 
-    // answers in a row that still said a payment or a switch-on has no result
+    // answers in a row that still said a payment has no result
     const [unsettledPolls, setUnsettledPolls] = useState(0)
 
     const query = useQuery({
@@ -203,11 +203,15 @@ export function useDepositAccounts({
         queryFn: fetchDepositAccounts,
         refetchInterval: (q) => {
             if (hasAccountStillWaiting(q.state.data?.accounts, provisioningPolls)) return PROVISIONING_POLL_MS
-            // money is on its way, or paid for an account that is being opened
+            if (
+                q.state.data?.claimable.some(
+                    (terms) =>
+                        terms.paused?.switchingOn && (provisioningPolls[switchKey(terms)] ?? 0) < MAX_SWITCH_ON_POLLS
+                )
+            )
+                return PROVISIONING_POLL_MS
             if (hasMovingPayment(q.state.data))
                 return unsettledPolls < MAX_PROVISIONING_POLLS ? PROVISIONING_POLL_MS : ENDORSEMENT_POLL_MS
-            if (q.state.data?.claimable.some(isSwitchingOn) && unsettledPolls < MAX_SWITCH_ON_POLLS)
-                return PROVISIONING_POLL_MS
             // A corridor whose review is under way resolves on its own, and the
             // screen is waiting on exactly this read to continue into the claim.
             // The same holds for the user's own review of a rail (`review-pending`):
@@ -231,7 +235,7 @@ export function useDepositAccounts({
     const { dataUpdatedAt } = query
     useEffect(() => {
         if (!dataUpdatedAt) return
-        const unsettled = hasMovingPayment(query.data) || query.data?.claimable.some(isSwitchingOn)
+        const unsettled = hasMovingPayment(query.data)
         setUnsettledPolls((polls) => (unsettled ? polls + 1 : 0))
         setProvisioningPolls((polls) => {
             const next: Record<string, number> = {}
@@ -239,6 +243,12 @@ export function useDepositAccounts({
                 // an account that stopped provisioning keeps no count, so a
                 // later wait on it starts from its own zero
                 if (account.status === 'provisioning') next[account.id] = (polls[account.id] ?? 0) + 1
+            }
+            for (const terms of query.data?.claimable ?? []) {
+                if (terms.paused?.switchingOn) {
+                    const key = switchKey(terms)
+                    next[key] = (polls[key] ?? 0) + 1
+                }
             }
             return next
         })
@@ -356,7 +366,17 @@ export function useDepositAccounts({
         return (query.data?.accountsHeld ?? holding.length) - paid
     }, [query.data])
 
-    const offeredClaimable = useMemo(() => indexByCorridor(query.data?.claimable), [query.data])
+    const offeredClaimable = useMemo(
+        () =>
+            indexByCorridor(
+                query.data?.claimable.map((terms) =>
+                    terms.paused?.switchingOn && (provisioningPolls[switchKey(terms)] ?? 0) >= MAX_SWITCH_ON_POLLS
+                        ? { ...terms, switchOnTimedOut: true as const }
+                        : terms
+                )
+            ),
+        [query.data, provisioningPolls]
+    )
 
     /**
      * Why a corridor is NOT on offer, straight from the backend. It replaces
@@ -528,8 +548,8 @@ function isNotAvailableYet(error: unknown): boolean {
     return apiErrorStatus(error) === 404
 }
 
-/** the provider has not answered yet whether a paused account is on again */
-const isSwitchingOn = ({ paused }: ClaimableCorridor) => !!paused?.switchingOn
+/** The preview names a paused account by rail and the start of this pause. */
+const switchKey = ({ railId, paused }: ClaimableCorridor) => `${railId}:${paused?.since}`
 
 /** money for an account is on its way, or arrived and the account is being opened */
 function hasMovingPayment(read: DepositAccountsSnapshot | undefined): boolean {

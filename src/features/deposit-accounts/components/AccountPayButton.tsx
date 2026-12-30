@@ -30,7 +30,7 @@ export function AccountPayButton({
     const tCheckout = useTranslations('setupRedesign.kycGate.checkout')
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
-    const { isSpendableBalanceSettled } = useWallet()
+    const { isSpendableBalanceSettled, isSpendableBalanceUnavailable, retryBalance } = useWallet()
     const spendableUsd = useSpendableUsd()
     const short = spendableUsd !== undefined && spendableUsd < amountUsd
     const { bankSent, gapUsd, openAddMoney, drawer } = useAddMoneyAction({
@@ -41,6 +41,13 @@ export function AccountPayButton({
         step: `bank-account:${corridor}`,
         urlState: {},
     })
+
+    if (isSpendableBalanceUnavailable)
+        return (
+            <Button variant="primary" className="w-full" onClick={() => void retryBalance()}>
+                {tCheckout('retry')}
+            </Button>
+        )
 
     return (
         <>

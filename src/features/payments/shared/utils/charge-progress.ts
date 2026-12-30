@@ -9,7 +9,10 @@ export function chargeProgress(charge: TRequestChargeResponse | undefined, fallb
     const obligationUsd =
         Number.isFinite(parsedObligation) && parsedObligation > 0 ? parsedObligation : fallbackObligationUsd
     const status = charge?.status
-    const parsedSettled = status === 'COMPLETED' && charge?.settledAmount != null ? Number(charge.settledAmount) : 0
+    const parsedSettled =
+        (status === 'COMPLETED' || status === 'PROCESSING') && charge?.settledAmount != null
+            ? Number(charge.settledAmount)
+            : 0
     const settledUsd =
         Number.isFinite(parsedSettled) && parsedSettled > 0
             ? Math.floor(Math.round(parsedSettled * 1e6) / 1e4) / 100

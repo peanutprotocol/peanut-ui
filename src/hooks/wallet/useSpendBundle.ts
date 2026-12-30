@@ -71,6 +71,7 @@ export interface SpendBundleInput {
      *  (skipping it leaves the charge PENDING forever and the spend invisible
      *  in Activity). */
     chargeId?: string
+    unlockHoldId?: string
     /** The offramp intent this spend funds (a Bridge bank withdrawal). On the
      *  `collateral-only` strategy the backend links its collateral record to
      *  that intent, so Activity shows the withdrawal once. Ignored for
@@ -186,6 +187,7 @@ export const useSpendBundle = () => {
                 rainSpendingPower,
                 kind,
                 chargeId,
+                unlockHoldId,
                 fundsIntentId,
                 onStrategyDecided,
                 onGrantRequired,
@@ -248,6 +250,11 @@ export const useSpendBundle = () => {
             // catch must NOT cancel; the backend's TTL sweep (probe-verified)
             // owns cleanup.
             let livePreparationId: string | undefined
+            const reserveOperation = async (op: { userOpHash: string } | null) => {
+                if (!chargeId || !op || !unlockHoldId) throw new Error('Missing unlock operation')
+                const { bindUnlockOperation } = await import('@/services/unlock-payment')
+                await bindUnlockOperation(chargeId, unlockHoldId, op.userOpHash)
+            }
             let broadcastAttempted = false
             // Sticky: an attempt that crossed the broadcast boundary and then
             // failed WITHOUT a ceremony rejection of its own (the session-key
@@ -363,7 +370,8 @@ export const useSpendBundle = () => {
                     prepared: preparedOp,
                     gate,
                     refuseBeforePrompt,
-                    onBroadcastAttempt: (userOp) => {
+                    onBroadcastAttempt: async (userOp) => {
+                        if (unlockHoldId) await reserveOperation(userOp)
                         onBroadcast?.({ via: 'wallet', userOp })
                         broadcastAttempted = true
                     },
@@ -430,6 +438,7 @@ export const useSpendBundle = () => {
                                 // recordPayment re-enters the same trusted-completion
                                 // path idempotently (see SpendBundleInput.chargeId).
                                 chargeId,
+                                unlockHoldId,
                                 fundsIntentId,
                             },
                             { suppressCooldownEvent: recoveringController }
@@ -465,7 +474,10 @@ export const useSpendBundle = () => {
                         // first: a marker that cannot be saved stops the send here
                         onBroadcast?.({ via: 'backend' })
                         broadcastAttempted = true
-                        const { txHash } = await rainApi.submitWithdrawal(toSubmitWithdrawalInput(prep, adminSignature))
+                        const { txHash } = await rainApi.submitWithdrawal({
+                            ...toSubmitWithdrawalInput(prep, adminSignature),
+                            unlockHoldId,
+                        })
                         posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
                         return { strategy, txHash: txHash as Hex, intentId: prep.preparationId }
                     }
@@ -574,7 +586,8 @@ export const useSpendBundle = () => {
                             // not escape as a failed spend after /prepare already ran.
                             const patchedSudoValidator = await getPatchedSudoValidator(peanutPublicClient)
                             attempt = await tryMixedEphemeralSpend({
-                                onBroadcastAttempt: (userOp) => {
+                                onBroadcastAttempt: async (userOp) => {
+                                    if (unlockHoldId) await reserveOperation(userOp)
                                     onBroadcast?.({ via: 'wallet', userOp })
                                     broadcastAttempted = true
                                     ephemeralCrossed = true
@@ -692,7 +705,8 @@ export const useSpendBundle = () => {
                             ...subsequentCalls,
                         ]
                         const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
-                            onBroadcastAttempt: (userOp) => {
+                            onBroadcastAttempt: async (userOp) => {
+                                if (unlockHoldId) await reserveOperation(userOp)
                                 onBroadcast?.({ via: 'wallet', userOp })
                                 broadcastAttempted = true
                                 broadcastsAttempted += 1
@@ -703,8 +717,9 @@ export const useSpendBundle = () => {
                         // right category (P2P_SEND, CRYPTO_WITHDRAW, etc). Non-blocking —
                         // a stamp failure leaves the intent PENDING, which only affects
                         // history labeling, not the spend itself.
-                        const mixedTxHash = resolveSettledTxHash({ receipt, userOpHash }, 'spend-bundle-stamp')
-                            .hash as Hex
+                        const mixedTxHash = unlockHoldId
+                            ? receipt?.transactionHash
+                            : (resolveSettledTxHash({ receipt, userOpHash }, 'spend-bundle-stamp').hash as Hex)
                         if (mixedTxHash) {
                             rainApi
                                 .stampWithdrawal({ preparationId: prep.preparationId, txHash: mixedTxHash })

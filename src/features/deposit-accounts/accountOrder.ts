@@ -58,7 +58,9 @@ export function unfinishedPayment(...args: Parameters<typeof paymentFor>): Extra
 export function accountOrderStep(
     answer: AccountOrderAnswer | undefined,
     /** the accounts read's own entry (`paymentFor`) */
-    listed: ExtraAccountPayment | undefined
+    listed: ExtraAccountPayment | undefined,
+    /** The wallet can have sent money before the accounts read lists it. */
+    resumeChargeId?: string
 ): AccountOrderStep {
     if (answer?.outcome === 'opened' || answer?.outcome === 'renewed') return 'done'
     // the read can be ahead of the answer, but only about the same payment: an older refund says nothing here
@@ -67,6 +69,7 @@ export function accountOrderStep(
         return listed.status
     switch (answer?.outcome) {
         case undefined:
+            if (resumeChargeId && resumeChargeId !== listed?.chargeId && listed?.status !== 'confirming') return 'pay'
             return listed?.status === 'confirming' ? 'checking' : 'offer'
         case 'opening':
             return 'opening'

@@ -15,15 +15,23 @@ import { AccountPayButton } from './AccountPayButton'
  */
 export function AccountPayment({
     corridor,
-    payment,
+    target,
+    chargeId,
+    amountUsd,
+    status,
     payNow,
     onPaid,
     onAskAgain,
     checking,
+    review,
     children,
 }: {
     corridor: DepositCorridor
-    payment: AccountOrderPayment
+    target: string
+    chargeId: string
+    amountUsd: number
+    /** absent while resuming this device's send before the order has answered */
+    status?: AccountOrderPayment['status']
     /** the user already tapped Pay, and this charge is the answer to that tap */
     payNow: boolean
     /** the payment moved: read where it stands */
@@ -31,16 +39,17 @@ export function AccountPayment({
     /** this charge cannot be paid any more: ask the API which one can */
     onAskAgain: () => void
     checking: ReactNode
+    review: ReactNode
     /** the screen around the button */
     children: (button: ReactNode) => ReactNode
 }) {
     const t = useTranslations('setupRedesign.kycGate.checkout')
     const charge = useBalanceChargePayment({
         scope: 'bank-account',
-        chargeId: payment.chargeId,
-        requiredUsd: payment.amountUsd,
-        apiStatus: payment.status === 'confirming' ? 'PROCESSING' : undefined,
-        exact: true,
+        chargeId,
+        requiredUsd: amountUsd,
+        apiStatus: status === 'confirming' ? 'PROCESSING' : undefined,
+        accountTarget: target,
         pollMs: ACCOUNT_READ_POLL_MS,
         errors: { loadFailed: t('loadFailed'), payFailed: t('payFailed') },
         onPaid,
@@ -49,13 +58,25 @@ export function AccountPayment({
 
     // The tap pays once, as soon as the charge is read. One that cannot be paid then waits for another tap.
     const tapUsed = useRef(!payNow)
-    const { hasFreshCharge, isChargeFetching, isPayable, hasRecipient, pay } = charge
+    const { hasFreshCharge, isChargeFetching, isChargeError, isPayable, hasRecipient, pay } = charge
     useEffect(() => {
+        if (isChargeError || !payNow) tapUsed.current = true
         if (tapUsed.current || !hasFreshCharge || isChargeFetching) return
         tapUsed.current = true
         if (isPayable && hasRecipient) void pay()
-    }, [hasFreshCharge, isChargeFetching, isPayable, hasRecipient, pay])
+    }, [payNow, isChargeError, hasFreshCharge, isChargeFetching, isPayable, hasRecipient, pay])
 
+    // A closed charge cannot decide whether this payment was returned or a fresh order is available.
+    const reconciled = useRef(false)
+    useEffect(() => {
+        if (reconciled.current || charge.isPaying || !hasFreshCharge) return
+        if (!charge.isTerminalUnpayable && (status || charge.isSettling)) return
+        reconciled.current = true
+        onAskAgain()
+    }, [charge.isTerminalUnpayable, charge.isPaying, charge.isSettling, hasFreshCharge, status, onAskAgain])
+
+    if (charge.unresolved) return review
+    if (!status && !isChargeError) return checking
     // while the tap is being signed nothing has left yet, so the price stays on the screen
     if (charge.isSettling && (!charge.isPaying || charge.hold)) return checking
 
@@ -63,7 +84,7 @@ export function AccountPayment({
     return children(
         <AccountPayButton
             corridor={corridor}
-            amountUsd={payment.amountUsd}
+            amountUsd={amountUsd}
             busy={charge.isPaying || isChargeFetching}
             blocked={!closed && (!isPayable || !hasRecipient)}
             error={closed ? t('loadFailed') : charge.payError}

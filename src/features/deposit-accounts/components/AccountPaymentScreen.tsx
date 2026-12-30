@@ -90,9 +90,9 @@ export function AccountPaymentScreen({
         if (step === 'gated') callbacks.current.onGated()
     }, [step, corridor])
 
-    const [tapped, setTapped] = useState(false)
+    const [tapped, setTapped] = useState<AccountPrice>()
     const askToPay = () => {
-        setTapped(true)
+        setTapped(price && { priceUsd: price.priceUsd, months: price.months })
         trackAccountPaymentTapped(corridor, kind)
         if (account) order.ask()
         else onOrder?.()
@@ -100,7 +100,12 @@ export function AccountPaymentScreen({
 
     const cost = payment ? { priceUsd: payment.amountUsd, months: payment.months } : price
     // the tap agreed to the price on the screen, so a charge for anything else needs its own tap
-    const payNow = tapped && !!price && payment?.amountUsd === price.priceUsd && payment.months === price.months
+    const payNow =
+        !!tapped &&
+        price?.priceUsd === tapped.priceUsd &&
+        price.months === tapped.months &&
+        payment?.amountUsd === tapped.priceUsd &&
+        payment.months === tapped.months
     const amount = formatBankAmount(
         order.refundUsd ?? cost?.priceUsd ?? paymentFor(payments, corridor, account)?.amountUsd ?? 0,
         'USD'
@@ -119,6 +124,15 @@ export function AccountPaymentScreen({
     const wait = (title: string, body: string) => shell(<AccountWait icon="clock" title={title} body={body} />)
     const checking = wait(t('pay.checkingTitle', { amount }), t('pay.checkingBody'))
 
+    const review = shell(
+        <AccountWait
+            icon="alert"
+            title={t('pay.reviewTitle', { amount })}
+            body={t('pay.reviewBody')}
+            cta={{ label: tCommon('contactSupport'), onClick: onContactSupport }}
+        />
+    )
+
     switch (step) {
         case 'checking':
             return checking
@@ -129,14 +143,7 @@ export function AccountPaymentScreen({
                 kind === 'open' ? t('pay.openingBody') : t('paused.switchingTitle', { currency })
             )
         case 'review':
-            return shell(
-                <AccountWait
-                    icon="alert"
-                    title={t('pay.reviewTitle', { amount })}
-                    body={t('pay.reviewBody')}
-                    cta={{ label: tCommon('contactSupport'), onClick: onContactSupport }}
-                />
-            )
+            return review
         case 'refund_owed':
         case 'refunded':
             return shell(
@@ -187,20 +194,25 @@ export function AccountPaymentScreen({
             </div>
         )
 
-    if (step === 'pay' && payment)
+    const chargeId = payment?.chargeId ?? order.resumeChargeId
+    if (step === 'pay' && chargeId)
         return (
             <AccountPayment
-                key={payment.chargeId}
+                key={chargeId}
+                chargeId={chargeId}
+                target={account?.id ?? corridor}
+                amountUsd={cost.priceUsd}
                 corridor={corridor}
-                payment={payment}
+                status={payment?.status}
                 payNow={payNow}
                 onPaid={order.readAccounts}
                 onAskAgain={() => {
                     // the charge that answers may be another one: it waits for its own tap
-                    setTapped(false)
+                    setTapped(undefined)
                     order.ask()
                 }}
                 checking={checking}
+                review={review}
             >
                 {offer}
             </AccountPayment>
