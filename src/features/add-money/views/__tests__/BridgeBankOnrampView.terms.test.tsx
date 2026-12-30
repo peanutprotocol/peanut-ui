@@ -202,7 +202,6 @@ it.each([
         mockQuote.peanutFee = now
     })
     expect(mockCreateOnramp).not.toHaveBeenCalled()
-    expect(screen.getByText('bank.feeChanged')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'continue' }))
     await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
     expect(termsStep()).toBeNull()

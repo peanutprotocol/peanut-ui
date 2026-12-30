@@ -1,7 +1,6 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Field } from '@/components/0_Bruddle/Field'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -85,10 +84,9 @@ export function BridgeBankOnrampView() {
         onrampData,
     } = useBridgeBankFlow()
     const bridgeProviderId = useBridgeProviderId()
-    const tWithdraw = useTranslations('withdraw')
     const tapBeforeTos = useRef<{ amount: string; fee: number } | null>(null)
     const acceptedKeys = useAcceptedBridgeTosKeys(user?.user?.userId)
-    const [afterTos, setAfterTos] = useState<{ fee: number; actionKey: string | undefined } | null>(null)
+    const [signedTerms, setSignedTerms] = useState<string | undefined>(undefined)
     // Peanut's fee on this currency, from the same quote the API charges with;
     // 0 everywhere but EUR, and on EUR while the fee is off. EUR waits for the
     // quote: without it the fee line cannot show, and the transfer would carry
@@ -199,10 +197,10 @@ export function BridgeBankOnrampView() {
             feeQuotePending
 
         const handleContinue = () => {
-            setAfterTos(null)
+            setSignedTerms(undefined)
             if (gate.kind === 'accept-tos') {
                 // A new tap confirms the updated fee without asking for the same signature again.
-                if (tosActionKey && afterTos?.actionKey === tosActionKey && acceptedKeys.has(tosActionKey)) {
+                if (tosActionKey && signedTerms === tosActionKey && acceptedKeys.has(tosActionKey)) {
                     void handleWarningConfirm()
                     return
                 }
@@ -220,7 +218,8 @@ export function BridgeBankOnrampView() {
             const sameTerms = gate.kind === 'accept-tos' && acceptedActionKey && acceptedActionKey === tosActionKey
             if (gate.kind !== 'ready' && !sameTerms) return
             if (continueDisabled || tapped.amount !== rawTokenAmount || tapped.fee !== peanutFee) {
-                setAfterTos({ fee: tapped.fee, actionKey: acceptedActionKey })
+                // the fee row shows the new fee, and the next tap agrees to it
+                setSignedTerms(acceptedActionKey)
                 return
             }
             void handleWarningConfirm()
@@ -291,13 +290,6 @@ export function BridgeBankOnrampView() {
                         </Callout>
                     )}
                     <AttentionSlot id="bank-transfer" context={{ advisoryDeadline: advisoryDeadline ?? null }} />
-                    {afterTos && !feeQuotePending && afterTos.fee !== peanutFee && (
-                        <Callout priority="info">
-                            {tWithdraw('bank.feeChanged', {
-                                fee: formatDepositFee(parseFloat(rawTokenAmount), localCurrency, peanutFee),
-                            })}
-                        </Callout>
-                    )}
                     <Button
                         variant="primary"
                         shadowSize="4"
