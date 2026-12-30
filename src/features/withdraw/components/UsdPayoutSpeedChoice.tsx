@@ -7,6 +7,7 @@ import { Tabs } from '@/components/0_Bruddle/Tabs'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
 import { formatBankAmount } from '@/utils/currency'
 import { useTranslations } from 'next-intl'
+import { sameDayExtraText } from '../fee-text'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '../usd-payout-speed'
 
 interface UsdPayoutSpeedChoiceProps {
@@ -19,10 +20,11 @@ interface UsdPayoutSpeedChoiceProps {
 
 /**
  * How a USD withdrawal goes out (TASK-23054): ACH or wire, as contentless
- * value tabs with the fee in each label, so the price shows before the tap.
- * ACH is the default. Under the ACH tab, one toggle row asks for same-day ACH,
- * with its fee in the title when it has one; a wire has no sub-option. A speed
- * that cannot be picked is disabled, with one line that says why.
+ * value tabs. The tabs carry no price: the Fee row below the choice has the
+ * total of the picked speed. ACH is the default. Under the ACH tab, one toggle
+ * row asks for same-day ACH and says what it adds to standard ACH; a wire has
+ * no sub-option. A speed that cannot be picked is disabled, with one line that
+ * says why.
  */
 export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = false }: UsdPayoutSpeedChoiceProps) {
     const t = useTranslations('withdraw.bank')
@@ -38,13 +40,6 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
     const achSameDay = options.find((option) => option.speed === 'ach_same_day')
     const wire = options.find((option) => option.speed === 'wire')
 
-    const tabFee = (option: UsdPayoutSpeedOption) =>
-        option.feeUsd === null
-            ? '-'
-            : Number(option.feeUsd) > 0
-              ? formatBankAmount(Number(option.feeUsd), 'USD')
-              : t('speedTabFree')
-
     const wireHelper =
         wire?.block === 'belowMinimum'
             ? t('speedWireBelowMinimum', { amount: formatBankAmount(Number(wire.minimumUsd), 'USD') })
@@ -53,15 +48,10 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
               : null
 
     const canSameDay = !!achSameDay && !achSameDay.block
-    // the ACH speed that a tap on the tab picks: the two can have different fees
-    const activeAch = canSameDay && (isWire ? sameDay : selected === 'ach_same_day') ? achSameDay : ach
-    const sameDayTitle =
-        Number(achSameDay?.feeUsd) > 0
-            ? t('speedSameDayTitleFee', { fee: formatBankAmount(Number(achSameDay?.feeUsd), 'USD') })
-            : t('speedSameDayTitle')
+    const sameDayExtra = sameDayExtraText(ach, achSameDay)
     const tabs = [
-        activeAch && { value: 'ach', label: t('speedAchTab', { fee: tabFee(activeAch) }), disabled },
-        wire && { value: 'wire', label: t('speedWireTab', { fee: tabFee(wire) }), disabled: disabled || !!wire.block },
+        (ach || achSameDay) && { value: 'ach', label: t('speedAchTab'), disabled },
+        wire && { value: 'wire', label: t('speedWireTab'), disabled: disabled || !!wire.block },
     ].filter((tab) => !!tab)
 
     // standard ACH alone, after a failed fee read, is not a choice
@@ -88,7 +78,7 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
                 <ListItem
                     position="solo"
                     className="w-full"
-                    title={sameDayTitle}
+                    title={t('speedSameDayTitle')}
                     body={
                         achSameDay.block
                             ? t('speedSameDayBelowMinimum', {
@@ -99,16 +89,21 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
                     bodyWrap
                     disabled={!canSameDay}
                     trailing={
-                        <Toggle
-                            checked={sameDay && canSameDay}
-                            disabled={disabled || !canSameDay}
-                            onChange={(checked) => {
-                                setSameDay(checked)
-                                onSelect(checked ? 'ach_same_day' : 'ach')
-                            }}
-                            aria-label={sameDayTitle}
-                            data-testid="usd-speed-same-day"
-                        />
+                        <>
+                            {sameDayExtra && (
+                                <span className="text-body-m-semibold text-foreground-primary">{sameDayExtra}</span>
+                            )}
+                            <Toggle
+                                checked={sameDay && canSameDay}
+                                disabled={disabled || !canSameDay}
+                                onChange={(checked) => {
+                                    setSameDay(checked)
+                                    onSelect(checked ? 'ach_same_day' : 'ach')
+                                }}
+                                aria-label={[t('speedSameDayTitle'), sameDayExtra].filter(Boolean).join(' ')}
+                                data-testid="usd-speed-same-day"
+                            />
+                        </>
                     }
                 />
             )}

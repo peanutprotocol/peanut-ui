@@ -8,7 +8,8 @@ import { DataRowInfoButton } from './DataRowInfoButton'
 interface DataRowProps {
     label: React.ReactNode
     value: React.ReactNode
-    moreInfoText?: string
+    /** One sentence, or a few short price lines */
+    moreInfoText?: React.ReactNode
     moreInfoTestId?: string
     loading?: boolean
     allowCopy?: boolean

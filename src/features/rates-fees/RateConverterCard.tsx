@@ -18,7 +18,6 @@ import {
     getMonthlyFreeUsd,
     getPctFee,
     parseLocaleAmount,
-    QR_ENABLED_CURRENCIES,
     type RatesDirection,
     usdPayoutFees,
     usdPayoutPctFee,
@@ -61,12 +60,11 @@ export function RateConverterCard({
     const locale = useLocale()
     const isAdd = direction === 'add'
     const isUsd = currency === 'USD'
-    const hasQr = QR_ENABLED_CURRENCIES.has(currency)
+    const isUsdWithdrawal = isUsd && !isAdd
 
     const usdFlag = getCurrencyFlagUrl('USD')
 
     const activeRate = isUsd ? 1 : isAdd ? rateEntry?.buyRate : rateEntry?.sellRate
-    const oppositeRate = isUsd ? 1 : isAdd ? rateEntry?.sellRate : rateEntry?.buyRate
 
     const parsedAmount = parseLocaleAmount(amountInput, locale)
     const monthlyFreeUsd = getMonthlyFreeUsd(feeSchedule, currency, direction)
@@ -75,7 +73,6 @@ export function RateConverterCard({
     const activeFlatFee =
         monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd && flatFee?.railHint !== 'wire' ? null : flatFee
     const usdFees = usdPayoutFees(feeSchedule, locale)
-    const hasUsdPctFee = getPctFee(feeSchedule, 'USD', 'withdraw') !== null
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
     const flatFeeLocal =
@@ -111,23 +108,35 @@ export function RateConverterCard({
         if (activeFlatFee.currency === 'EUR') {
             return `€${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
         }
-        if (activeFlatFee.railHint === 'wire') {
-            return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achFee', { fee: usdFees.ach })})`
-        }
         return `$${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
     }
 
-    // Peanut's percentage has its own row below, and applies to withdrawals only
-    const usdSubline = () => {
-        const fees = { achFee: usdFees.ach, wireFee: usdFees.wire }
-        if (usdFees.sameDay && !isAdd) return t('converter.usdSublineSameDay', { ...fees, sameDayFee: usdFees.sameDay })
-        if (!hasUsdPctFee) return t('converter.usdSubline', fees)
-        return isAdd ? null : t('converter.usdWireExtra', { fee: usdFees.wireRail })
-    }
-
-    const updatedTime = rateEntry?.effectiveAt
-        ? new Date(rateEntry.effectiveAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-        : null
+    // the one USD fee row: same day and wire are picked later, so their price is one tap away
+    const usdFeeInfo = isUsdWithdrawal && (
+        <>
+            {[
+                ['ACH', usdFees.ach],
+                [t('fees.rows.usdSameDay'), usdFees.sameDayExtra],
+                [t('fees.rows.usdWire'), usdFees.wireExtra],
+            ].map(
+                ([label, fee]) =>
+                    fee && (
+                        <span key={label} className="flex justify-between gap-6">
+                            <span>{label} </span>
+                            <span>{fee}</span>
+                        </span>
+                    )
+            )}
+            {pctFee !== null && monthlyFreeUsd > 0 && (
+                <span className="mt-1 block">
+                    {t('fees.notes.usdFreeMonthly', {
+                        free: formatMoneyFee(String(monthlyFreeUsd), '$', locale),
+                        percent: formatFeePercent(pctFee * 100),
+                    })}
+                </span>
+            )}
+        </>
+    )
 
     // the side that shows `currency` (the sent side when adding, the received side
     // when withdrawing) is the picker; the balance side is always USD
@@ -152,7 +161,7 @@ export function RateConverterCard({
             {/* From input */}
             <div className="flex flex-col gap-1">
                 <label htmlFor="rates-amount-input" className="text-body-s text-foreground-secondary">
-                    {isAdd ? t('converter.youSendLocal', { currency }) : t('converter.youSendUsd')}
+                    {isAdd ? t('converter.sendFromBank') : t('converter.sendFromPeanut')}
                 </label>
                 <Card className="flex min-h-12 flex-row items-center justify-between gap-2 px-3 focus-within:outline-[3px] focus-within:outline-action-focus">
                     <input
@@ -184,7 +193,7 @@ export function RateConverterCard({
             {/* To output */}
             <div className="flex flex-col gap-1">
                 <span className="text-body-s text-foreground-secondary">
-                    {isAdd ? t('converter.youReceiveUsd') : t('converter.youReceiveLocal', { currency })}
+                    {isAdd ? t('converter.receiveInPeanut') : t('converter.receiveInBank')}
                 </span>
                 <div className="flex min-h-12 items-center justify-between gap-2 rounded-sm border border-border-default bg-background-page px-3">
                     <span
@@ -197,67 +206,41 @@ export function RateConverterCard({
                 </div>
             </div>
 
-            {/* Single calm rate pill + opposite side / freshness */}
-            <div className="flex flex-col items-center gap-1 pt-1 text-center">
-                <span
-                    data-testid="rates-hero-rate"
-                    className="inline-flex items-center rounded-full bg-background-disabled px-3 py-1 text-label-m text-foreground-primary"
-                >
-                    {isUsd
-                        ? '1 USD = 1 USD'
-                        : activeRate
-                          ? `1 USD = ${formatFiatRate(activeRate, locale)} ${currency}`
-                          : rateLoading
-                            ? '…'
-                            : t('widget.rateUnavailable')}
-                </span>
-                <span className="text-body-xs text-foreground-secondary">
-                    {isUsd
-                        ? usdSubline()
-                        : oppositeRate
-                          ? [
-                                isAdd
-                                    ? `${hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`
-                                    : `${t('direction.addShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`,
-                                updatedTime ? t('converter.updatedAt', { time: updatedTime }) : null,
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')
-                          : null}
-                </span>
-            </div>
+            <span
+                data-testid="rates-hero-rate"
+                className="inline-flex items-center self-center rounded-full bg-background-disabled px-3 py-1 text-label-m text-foreground-primary"
+            >
+                {isUsd
+                    ? '1 USD = 1 USD'
+                    : activeRate
+                      ? `1 USD = ${formatFiatRate(activeRate, locale)} ${currency}`
+                      : rateLoading
+                        ? '…'
+                        : t('widget.rateUnavailable')}
+            </span>
 
-            {pctFee !== null && (
+            {(pctFee !== null || isUsdWithdrawal) && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={tCommon('peanutFee')}
                         value={
-                            monthlyFreeUsd > 0
-                                ? formatBankAmount(pctFeeLocal, currency)
-                                : formatDepositFee(parsedAmount, currency, pctFee)
+                            pctFee === null
+                                ? usdFees.ach
+                                : monthlyFreeUsd > 0
+                                  ? formatBankAmount(pctFeeLocal, currency)
+                                  : formatDepositFee(parsedAmount, currency, pctFee)
                         }
-                        moreInfoText={
-                            monthlyFreeUsd > 0
-                                ? t('fees.notes.usdFreeMonthly', {
-                                      free: formatMoneyFee(String(monthlyFreeUsd), '$', locale),
-                                      percent: formatFeePercent(pctFee * 100),
-                                  })
-                                : undefined
-                        }
+                        moreInfoText={usdFeeInfo || undefined}
                     />
                 </div>
             )}
 
-            {/* Fee row renders ONLY when a non-zero flat/provider fee actually applies */}
-            {activeFlatFee && !(hasUsdPctFee && activeFlatFee.railHint === 'wire') && (
+            {/* Fee row renders ONLY when a non-zero flat/provider fee comes off the estimate */}
+            {flatFeeLocal > 0 && !(isUsdWithdrawal && pctFee === null) && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={
-                            activeFlatFee.railHint === 'wire'
-                                ? t('converter.wireFee')
-                                : activeFlatFee.payer === 'provider'
-                                  ? t('converter.providerFee')
-                                  : t('converter.flatFee')
+                            activeFlatFee?.payer === 'provider' ? t('converter.providerFee') : t('converter.flatFee')
                         }
                         value={formatFlatFeeValue()}
                     />

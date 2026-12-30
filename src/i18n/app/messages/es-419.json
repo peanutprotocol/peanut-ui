@@ -1006,7 +1006,7 @@
         }
     },
     "exchangeRate": {
-        "title": "Tipo de cambio y comisiones",
+        "title": "Cambio y costos",
         "balanceNote": "Tu saldo de Peanut se muestra en USD. Donde se admitan transferencias bancarias en moneda local, puedes retirar en esa moneda.",
         "tryIt": "Retirar ahora",
         "addMoneyCta": "Agregar dinero",
@@ -1035,20 +1035,14 @@
             "withdrawQrShort": "Retirar / QR"
         },
         "converter": {
-            "youSendLocal": "Envías ({currency})",
-            "youSendUsd": "Envías desde tu saldo (USD)",
-            "youReceiveUsd": "Recibes en tu saldo",
-            "youReceiveLocal": "Recibes en tu banco ({currency})",
+            "sendFromPeanut": "Envías desde Peanut",
+            "receiveInBank": "Recibes en el banco",
+            "sendFromBank": "Envías desde el banco",
+            "receiveInPeanut": "Recibes en Peanut",
             "amountAria": "Monto",
             "changeCurrencyAria": "Cambiar moneda, {currency}",
-            "usdSubline": "ACH: {achFee} · Wire saliente: {wireFee}",
-            "usdSublineSameDay": "ACH: {achFee} · ACH el mismo día: {sameDayFee} · Wire saliente: {wireFee}",
-            "usdWireExtra": "Wire saliente: {fee} más",
-            "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
-            "flatFee": "Comisión fija",
-            "wireFee": "Comisión por wire",
-            "achFee": "ACH: {fee}"
+            "flatFee": "Comisión fija"
         },
         "compare": {
             "title": "Comparar con otros dólares",
@@ -1058,7 +1052,7 @@
         "allCurrencies": {
             "title": "Todas las monedas",
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN y COP",
-            "pageTitle": "Todas las monedas",
+            "pageTitle": "Monedas",
             "currencyCol": "Moneda (por 1 USD)",
             "buySellCol": "Agregar / Retirar"
         },
@@ -1095,9 +1089,9 @@
                 "crypto": "Retiros cripto"
             },
             "rows": {
-                "usdAchOut": "USD · ACH (saliente)",
-                "usdSameDayOut": "USD · ACH el mismo día (saliente)",
-                "usdWireOut": "USD · Wire (saliente)",
+                "usdToBank": "A un banco de EE. UU.",
+                "usdSameDay": "Mismo día",
+                "usdWire": "Wire",
                 "brlPixBr": "BRL · Pix (residentes en Brasil)",
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
@@ -1107,7 +1101,7 @@
                 "eurSepaOut": "EUR · SEPA (saliente)"
             },
             "notes": {
-                "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor. Cuando una transferencia cambia de moneda, el costo ya está en el tipo de cambio.",
+                "bankTransfers": "Cuando una transferencia cambia de moneda, el costo ya está en el tipo de cambio. El proveedor cobra las comisiones de wire y Pix.",
                 "usdFreeMonthly": "Retiros en USD: sin comisión del {percent} en los primeros {free} al mes.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
@@ -2848,11 +2842,9 @@
             "routingNumber": "Número de ruta (Routing Number)",
             "fee": "Comisión",
             "sendByLabel": "Enviar por",
-            "speedAchTab": "ACH ({fee})",
-            "speedWireTab": "Wire ({fee})",
-            "speedTabFree": "gratis",
+            "speedAchTab": "ACH",
+            "speedWireTab": "Wire",
             "speedSameDayTitle": "Mismo día",
-            "speedSameDayTitleFee": "Mismo día ({fee})",
             "speedAchBody": "1 a 3 días hábiles",
             "speedSameDayHelper": "El mismo día hábil o el siguiente",
             "speedWireBody": "En pocas horas, en un día hábil",

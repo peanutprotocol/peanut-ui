@@ -1,5 +1,5 @@
 import React from 'react'
-import { screen, fireEvent } from '@testing-library/react'
+import { screen, fireEvent, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { WithdrawBankReviewView } from '../WithdrawBankReviewView'
 import {
@@ -10,6 +10,8 @@ import {
 } from '../../bank-reference'
 import { AccountType, type Account } from '@/interfaces/interfaces'
 import { getBankPayout } from '@/utils/bridge.utils'
+import { usdAmountReceived, usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdRailFees } from '../../usd-payout-speed'
+import type { UsdMonthlyAllowance } from '../../useUsdPayoutSpeeds'
 
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({
     __esModule: true,
@@ -41,8 +43,10 @@ const Harness = ({
     isSubmitReady = true,
     onAddBankAccountAgain,
     onChangeAmount,
+    usdSpeed,
 }: {
     rail: string
+    usdSpeed?: React.ComponentProps<typeof WithdrawBankReviewView>['usdSpeed']
     isLoading?: boolean
     account?: Account
     showError?: boolean
@@ -78,6 +82,7 @@ const Harness = ({
             onAddBankAccountAgain={onAddBankAccountAgain}
             onChangeAmount={onChangeAmount}
             providerId="bridge-eea"
+            usdSpeed={usdSpeed}
             {...noAddMoney}
         />
     )
@@ -190,10 +195,15 @@ describe('WithdrawBankReviewView — the optional reference', () => {
         }
     })
 
-    it('names who the recipient bank shows as the sender on the rails we can confirm', () => {
-        renderWithIntl(<Harness rail="ach" />)
-        expect(screen.getByText(/arrives from Bridge,/)).toBeInTheDocument()
-    })
+    it.each(['ach', 'ach_same_day', 'wire', 'spei'])(
+        '%s: the provider sheet, not the review, names who the bank shows as the sender',
+        async (rail) => {
+            renderWithIntl(<Harness rail={rail} />)
+            expect(screen.queryByText(/The payment arrives from Bridge/)).not.toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'About Bridge' }))
+            expect(await screen.findByText(/The payment arrives from Bridge/)).toBeInTheDocument()
+        }
+    )
 
     it('says nothing about the sender on a rail we cannot confirm', () => {
         // Faster Payments is absent from the provider's payout configuration.
@@ -358,6 +368,95 @@ describe('WithdrawBankReviewView — the provider row (TASK-23295)', () => {
     it('says nothing about what the bank statement shows', () => {
         renderWithIntl(<Harness rail="ach" />)
         expect(screen.queryByText(/statement shows/)).not.toBeInTheDocument()
+    })
+})
+
+describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', () => {
+    const usAccount = { ...ibanAccount, type: AccountType.US, routingNumber: '021000021' } as unknown as Account
+    const fees = (isOn: boolean): UsdRailFees => ({
+        minimumAfterFeeUsd: '1.00',
+        rails: [
+            { rail: 'ach', feeUsd: isOn ? '0.30' : '0.00' },
+            { rail: 'ach_same_day', feeUsd: isOn ? '5.30' : '0.00' },
+            { rail: 'wire', feeUsd: isOn ? '20.30' : '20.00' },
+        ],
+        ...(isOn && { schedule: { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' } }),
+    })
+    const Review = ({ isOn, allowance = null }: { isOn: boolean; allowance?: UsdMonthlyAllowance | null }) => {
+        const [selected, onSelect] = React.useState<UsdPayoutSpeed>('ach')
+        const options = usdPayoutSpeedOptions({ fees: fees(isOn), amountUsd: 100 })
+        const option = options.find(({ speed }) => speed === selected)!
+        return (
+            <Harness
+                rail={selected}
+                account={usAccount}
+                usdSpeed={{
+                    options,
+                    selected,
+                    onSelect,
+                    feeUsd: option.feeUsd,
+                    receivedUsd: usdAmountReceived(100, option.feeUsd!),
+                    isFeeLoading: false,
+                    hasPayoutFee: option.hasPayoutFee,
+                    monthlyAllowance: allowance,
+                }}
+            />
+        )
+    }
+    const feeRow = () => screen.getByText('Fee').closest<HTMLElement>('.ds-data-row')!
+    const pickWire = () => {
+        const wire = screen.getByRole('tab', { name: 'Wire' })
+        fireEvent.mouseDown(wire)
+        fireEvent.click(wire)
+    }
+    const openFeeInfo = () => fireEvent.click(within(feeRow()).getByRole('button', { name: 'More info' }))
+
+    it('shows the total of each speed in the row, and what it is made of in the tooltip', () => {
+        renderWithIntl(<Review isOn />)
+        expect(feeRow()).toHaveTextContent('$0.30')
+        openFeeInfo()
+        expect(screen.getByRole('tooltip')).toHaveTextContent(/^0\.3%$/)
+
+        fireEvent.click(screen.getByRole('switch', { name: 'Same day +$5' }))
+        expect(feeRow()).toHaveTextContent('$5.30')
+        expect(screen.getByText('$94.70')).toBeInTheDocument()
+        expect(screen.getByRole('tooltip')).toHaveTextContent('0.3% + $5')
+
+        pickWire()
+        expect(feeRow()).toHaveTextContent('$20.30')
+        expect(screen.getByText('$79.70')).toBeInTheDocument()
+        expect(screen.getByRole('tooltip')).toHaveTextContent('0.3% + $20')
+    })
+
+    it('announces the price of a wire as soon as it is picked', () => {
+        renderWithIntl(<Review isOn={false} />)
+        const live = feeRow().closest('[aria-live="polite"]')
+        expect(live).toHaveTextContent('FeeFree')
+        pickWire()
+        expect(live).toHaveTextContent('Fee$20')
+        expect(live).toHaveTextContent('Bank receives$80')
+        expect(live).toHaveAttribute('aria-atomic', 'true')
+    })
+
+    it('reads as free while no fee is set, with no price at the switch and no terms to accept', () => {
+        renderWithIntl(<Review isOn={false} />)
+        expect(feeRow()).toHaveTextContent('Free')
+        expect(within(feeRow()).queryByRole('button')).toBeNull()
+        expect(screen.getByRole('switch', { name: 'Same day' })).toBeInTheDocument()
+        expect(screen.queryByText(/updated terms/)).toBeNull()
+    })
+
+    it('keeps the terms that a confirm accepts on screen', () => {
+        renderWithIntl(<Review isOn />)
+        expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
+    })
+
+    it('says in the tooltip what is left of a free month', () => {
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
+        renderWithIntl(<Review isOn={false} allowance={allowance} />)
+        expect(screen.queryByText(/first \$1,000 a month/)).toBeNull()
+        openFeeInfo()
+        expect(screen.getByRole('tooltip')).toHaveTextContent('No 0.5% fee on your first $1,000 a month. $40 left.')
     })
 })
 

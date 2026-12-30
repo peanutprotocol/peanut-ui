@@ -503,12 +503,11 @@
             "recipientGets": "Recibís"
         },
         "balanceNote": "Tu saldo de Peanut se muestra en USD. Donde se admitan transferencias bancarias en moneda local, podés retirar en esa moneda.",
-        "title": "Cotizaciones y comisiones",
         "converter": {
-            "youSendLocal": "Enviás ({currency})",
-            "youSendUsd": "Enviás desde tu saldo (USD)",
-            "youReceiveUsd": "Recibís en tu saldo",
-            "youReceiveLocal": "Recibís en tu banco ({currency})"
+            "sendFromPeanut": "Enviás desde Peanut",
+            "receiveInBank": "Recibís en el banco",
+            "sendFromBank": "Enviás desde el banco",
+            "receiveInPeanut": "Recibís en Peanut"
         }
     },
     "setup": {
