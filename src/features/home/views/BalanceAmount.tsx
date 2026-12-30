@@ -16,9 +16,12 @@ export function BalanceAmount({ value, hidden, settled }: { value: string; hidde
             if (memory && hidden) delete memory.balance
             return
         }
-        // A second push can start a refresh mid-animation. Keep the interruption
-        // through that read so the next confirmed amount appears immediately.
-        if (!settled) return
+        if (!settled) {
+            // Never replay an older amount after a provisional debit is visible.
+            // An unchanged refresh can still interrupt a running animation.
+            if (value !== memory.balance) delete memory.balance
+            return
+        }
         const previous = memory.balance
         const interrupted = moving.current
         moving.current = false

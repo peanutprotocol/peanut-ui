@@ -39,7 +39,7 @@ describe('Home balance', () => {
         const memory = {}
         const first = render(amount(memory, '100'))
         first.rerender(amount(memory, '100'))
-        first.rerender(amount(memory, '90', false, false))
+        first.rerender(amount(memory, '100', false, false))
         expect(animate).not.toHaveBeenCalled()
         first.unmount()
         const home = render(amount(memory, '75'))
@@ -53,18 +53,28 @@ describe('Home balance', () => {
         for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
     })
 
-    it('shows a provisional total without animating from it when both reads settle', () => {
+    it('never brings back an older total after Home has shown a different provisional amount', () => {
         const memory: HomeMemory = {}
         const home = render(amount(memory, '100'))
         home.rerender(amount(memory, '80', false, false))
         expect(home.container.textContent).toBe('80')
-        expect(memory.balance).toBe('100')
-        expect(animate).not.toHaveBeenCalled()
         home.rerender(amount(memory, '75'))
-        expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
-        expect(screen.getByText('75')).toHaveAttribute('aria-live', 'polite')
-        expect(memory.balance).toBe('75')
-        expect(animate).toHaveBeenCalledTimes(2)
+        expect(home.container.textContent).toBe('75')
+        expect(animate).not.toHaveBeenCalled()
+        home.rerender(amount(memory, '84'))
+        expect(screen.getByText('75')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.getByText('84')).toHaveAttribute('aria-live', 'polite')
+    })
+
+    it('does not replay a debit already visible before leaving Home', () => {
+        const memory = {}
+        const first = render(amount(memory, '100'))
+        first.rerender(amount(memory, '80', false, false))
+        expect(first.container.textContent).toBe('80')
+        first.unmount()
+        const home = render(amount(memory, '80'))
+        expect(home.container.textContent).toBe('80')
+        expect(animate).not.toHaveBeenCalled()
     })
 
     it('snaps if another update starts a wallet refresh during the first animation', () => {
@@ -132,7 +142,7 @@ describe('Home balance', () => {
         const memory: HomeMemory = {}
         const home = render(amount(memory, '100'))
         const cover = render(<Drawer />)
-        home.rerender(amount(memory, '80'))
+        home.rerender(amount(memory, '80', false, false))
         home.rerender(amount(memory, '70'))
         expect(memory.balance).toBe('100')
         expect(animate).not.toHaveBeenCalled()
