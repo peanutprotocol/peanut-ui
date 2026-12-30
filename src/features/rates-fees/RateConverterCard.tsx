@@ -57,6 +57,7 @@ export function RateConverterCard({
 }: RateConverterCardProps) {
     const t = useTranslations('exchangeRate')
     const tCommon = useTranslations('common')
+    const tWithdraw = useTranslations('withdraw.bank')
     const locale = useLocale()
     const isAdd = direction === 'add'
     const isUsd = currency === 'USD'
@@ -116,8 +117,8 @@ export function RateConverterCard({
         <>
             {[
                 ['ACH', usdFees.ach],
-                [t('fees.rows.usdSameDay'), usdFees.sameDayExtra],
-                [t('fees.rows.usdWire'), usdFees.wireExtra],
+                [tWithdraw('speedSameDayTitle'), usdFees.sameDayExtra],
+                [tWithdraw('speedWireTab'), usdFees.wireExtra],
             ].map(
                 ([label, fee]) =>
                     fee && (

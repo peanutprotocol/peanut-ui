@@ -58,6 +58,7 @@ function buildQuotedChainsPreview(excludedChains: ReadonlySet<string>): string {
 export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const t = useTranslations('exchangeRate.fees')
     const tStatus = useTranslations('verification.status')
+    const tWithdraw = useTranslations('withdraw.bank')
     const locale = useLocale()
 
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
@@ -71,12 +72,12 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
         const row = byId.get(id)
         return row ? [row] : []
     })
+    // a paused rail starts no transfer, so the list leaves it out
     const openLocalCurrencies = localRows.filter((row) => !row.paused).map((row) => row.currency)
-    const pausedLocalCurrencies = localRows.filter((row) => row.paused).map((row) => row.currency)
     // Peanut's fee on euros coming in; absent while it is off
     const eurDepositPctFee = byId.get('eur-sepa')?.depositPctFee
     const pixBrRaw = Number(byId.get('brl-pix-br')?.flatFee ?? '0.75')
-    const pixBrFee = `R$ ${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
+    const pixBrFee = `R$\u00a0${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
 
     const bankTransfersInfo = [
         usdPctFee !== null &&
@@ -102,15 +103,20 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 {/* one group: same day and wire come on top of the first price */}
                 <DataRowGroup>
                     <DataRow label={t('rows.usdToBank')} value={feeOrPaused('usd-ach-out', usdFees.ach)} />
-                    {usdFees.sameDayExtra && (
-                        <DataRow
-                            label={t('rows.usdSameDay')}
-                            value={feeOrPaused('usd-ach-same-day-out', usdFees.sameDayExtra)}
-                        />
-                    )}
-                    {usdFees.wireExtra && (
-                        <DataRow label={t('rows.usdWire')} value={feeOrPaused('usd-wire-out', usdFees.wireExtra)} />
-                    )}
+                    <div className="pl-4">
+                        {usdFees.sameDayExtra && (
+                            <DataRow
+                                label={tWithdraw('speedSameDayTitle')}
+                                value={feeOrPaused('usd-ach-same-day-out', usdFees.sameDayExtra)}
+                            />
+                        )}
+                        {usdFees.wireExtra && (
+                            <DataRow
+                                label={tWithdraw('speedWireTab')}
+                                value={feeOrPaused('usd-wire-out', usdFees.wireExtra)}
+                            />
+                        )}
+                    </div>
                 </DataRowGroup>
                 {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
                     <>
@@ -121,10 +127,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                     <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
                 )}
                 {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
-                {pausedLocalCurrencies.map((currency) => (
-                    <DataRow key={currency} label={currency} value={tStatus('paused')} />
-                ))}
-                <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
+                <DataRow wrapLabel label={t('rows.brlPixBr')} value={pixBrFee} />
             </FeesSection>
 
             <FeesSection title={t('sections.card')} info={t('notes.cardVisa')}>

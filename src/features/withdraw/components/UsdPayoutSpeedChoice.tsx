@@ -6,6 +6,7 @@ import { Section } from '@/components/0_Bruddle/Section'
 import { Tabs } from '@/components/0_Bruddle/Tabs'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
 import { formatBankAmount } from '@/utils/currency'
+import { twMerge } from '@/utils/tw'
 import { useTranslations } from 'next-intl'
 import { sameDayExtraText } from '../fee-text'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '../usd-payout-speed'
@@ -91,7 +92,14 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
                     trailing={
                         <>
                             {sameDayExtra && (
-                                <span className="text-body-m-semibold text-foreground-primary">{sameDayExtra}</span>
+                                <span
+                                    className={twMerge(
+                                        'text-body-m-semibold',
+                                        canSameDay ? 'text-foreground-primary' : 'text-foreground-secondary'
+                                    )}
+                                >
+                                    {sameDayExtra}
+                                </span>
                             )}
                             <Toggle
                                 checked={sameDay && canSameDay}

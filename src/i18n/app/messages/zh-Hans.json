@@ -1051,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "所有货币",
-            "subtitle": "ARS、EUR、BRL、USD、GBP、MXN 和 COP",
-            "pageTitle": "所有货币",
+            "pageTitle": "货币",
             "currencyCol": "货币（每 1 USD）",
             "buySellCol": "充值 / 提现"
         },
@@ -1089,9 +1088,7 @@
                 "crypto": "加密货币提现"
             },
             "rows": {
-                "usdToBank": "转至美国银行",
-                "usdSameDay": "当天",
-                "usdWire": "电汇",
+                "usdToBank": "转到美国的银行账户",
                 "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
@@ -1101,7 +1098,7 @@
                 "eurSepaOut": "欧元 · SEPA（汇出）"
             },
             "notes": {
-                "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。电汇和 Pix 手续费由服务商收取。",
+                "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
                 "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"

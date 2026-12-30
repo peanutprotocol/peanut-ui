@@ -49,6 +49,7 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
     Processing: 'generic in-flight status vs. KYC under-review status (En proceso)',
     Failed: 'generic status vs. KYC status agreeing with "verificación" (Fallido / Fallida)',
     Verified: 'badge/KYC status vs. residence chip agreeing with "residencia" (Verificado / Verificada)',
+    Wire: 'tab next to ACH vs. a rail in a list of transfers (Wire / Transferencia wire)',
     'US dollar': 'rates list label (capitalised) vs. currency name inside a sentence (Dólar / dólar)',
     'British pound': 'rates list label (capitalised) vs. currency name inside a sentence',
     'Mexican peso': 'rates list label (capitalised) vs. currency name inside a sentence',

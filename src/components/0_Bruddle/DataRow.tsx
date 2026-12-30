@@ -95,8 +95,15 @@ export const DataRow = ({
             >
                 <span className="ds-data-row-label text-body-s text-foreground-secondary">{label}</span>
                 {moreInfoText && (
-                    <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
-                        <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId} id={tooltipId}>
+                    <div className="relative flex items-center justify-center px-2 print:hidden">
+                        <Tooltip
+                            content={moreInfoText}
+                            position="right"
+                            triggerTestId={moreInfoTestId}
+                            id={tooltipId}
+                            // an inline box adds line height under the icon and lifts it off the label
+                            className="flex"
+                        >
                             <DataRowInfoButton tooltipId={tooltipId} />
                         </Tooltip>
                     </div>

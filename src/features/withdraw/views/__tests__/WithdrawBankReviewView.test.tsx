@@ -11,7 +11,6 @@ import {
 import { AccountType, type Account } from '@/interfaces/interfaces'
 import { getBankPayout } from '@/utils/bridge.utils'
 import { usdAmountReceived, usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdRailFees } from '../../usd-payout-speed'
-import type { UsdMonthlyAllowance } from '../../useUsdPayoutSpeeds'
 
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({
     __esModule: true,
@@ -382,7 +381,7 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
         ],
         ...(isOn && { schedule: { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' } }),
     })
-    const Review = ({ isOn, allowance = null }: { isOn: boolean; allowance?: UsdMonthlyAllowance | null }) => {
+    const Review = ({ isOn }: { isOn: boolean }) => {
         const [selected, onSelect] = React.useState<UsdPayoutSpeed>('ach')
         const options = usdPayoutSpeedOptions({ fees: fees(isOn), amountUsd: 100 })
         const option = options.find(({ speed }) => speed === selected)!
@@ -398,7 +397,7 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
                     receivedUsd: usdAmountReceived(100, option.feeUsd!),
                     isFeeLoading: false,
                     hasPayoutFee: option.hasPayoutFee,
-                    monthlyAllowance: allowance,
+                    monthlyAllowance: null,
                 }}
             />
         )
@@ -449,14 +448,6 @@ describe('WithdrawBankReviewView — the fee of a US withdrawal (TASK-26216)', (
     it('keeps the terms that a confirm accepts on screen', () => {
         renderWithIntl(<Review isOn />)
         expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
-    })
-
-    it('says in the tooltip what is left of a free month', () => {
-        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
-        renderWithIntl(<Review isOn={false} allowance={allowance} />)
-        expect(screen.queryByText(/first \$1,000 a month/)).toBeNull()
-        openFeeInfo()
-        expect(screen.getByRole('tooltip')).toHaveTextContent('No 0.5% fee on your first $1,000 a month. $40 left.')
     })
 })
 
@@ -667,28 +658,32 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         fireEvent.click(tab(name))
     }
 
-    it('titles the section "Send by" and shows the fee in each tab label, from the options', () => {
+    it('titles the section "Send by" and names the tabs without a price', () => {
         renderWithIntl(<UsdHarness initial="ach" />)
         expect(screen.getByRole('heading', { name: 'Send by' })).toBeInTheDocument()
         expect(screen.queryByText('SPEED')).toBeNull()
-        expect(tab(/^ACH \(free\)$/)).toHaveAttribute('aria-selected', 'true')
-        expect(tab(/^Wire \(\$20\)$/)).toHaveAttribute('aria-selected', 'false')
+        expect(tab(/^ACH$/)).toHaveAttribute('aria-selected', 'true')
+        expect(tab(/^Wire$/)).toHaveAttribute('aria-selected', 'false')
     })
 
     it('says how much of the free month is left while the payout fee is on, and nothing while it is off', () => {
         const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
         const { unmount } = renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
-        expect(screen.getByText('No 0.5% fee on your first $1,000 a month. $40 left.')).toBeInTheDocument()
+        fireEvent.click(within(row('Fee')).getByRole('button', { name: 'More info' }))
+        expect(screen.getByRole('tooltip')).toHaveTextContent('No 0.5% fee on your first $1,000 a month. $40 left.')
         unmount()
 
         renderWithIntl(<UsdHarness initial="ach" />)
-        expect(screen.queryByText(/on your first/)).toBeNull()
+        expect(within(row('Fee')).queryByRole('button')).toBeNull()
     })
 
     it('says plainly when the free month is used up', () => {
         const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '0.00', percent: 0.5 }
         renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
-        expect(screen.getByText("You have used this month's free $1,000. The fee is 0.5%.")).toBeInTheDocument()
+        fireEvent.click(within(row('Fee')).getByRole('button', { name: 'More info' }))
+        expect(screen.getByRole('tooltip')).toHaveTextContent(
+            "You have used this month's free $1,000. The fee is 0.5%."
+        )
     })
 
     it.each(['loading', 'failed'] as const)(
@@ -726,9 +721,10 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(news.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
-    it('reads the wire fee in the tab label from the backend option, never a fixed number', () => {
+    it('reads the wire fee from the backend option, never a fixed number', () => {
         renderWithIntl(<UsdHarness initial="ach" wireFeeUsd="25.00" />)
-        expect(tab(/^Wire \(\$25\)$/)).toBeInTheDocument()
+        pickTab(/^Wire$/)
+        expect(row('Fee')).toHaveTextContent('$25')
     })
 
     it('defaults to ACH with same day off, and the card says when it arrives and that it is free', () => {

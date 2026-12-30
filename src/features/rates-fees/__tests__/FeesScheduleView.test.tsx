@@ -41,11 +41,10 @@ describe('FeesScheduleView', () => {
         expect(screen.queryByText('Paused')).not.toBeInTheDocument()
     })
 
-    it('shows a paused rail as Paused, outside the $0 row (COP, Nov 2026)', () => {
+    it('leaves a paused rail out (COP, Nov 2026)', () => {
         renderFees(withRows((row) => (row.id === 'cop-local' ? { paused: true } : {})))
         expect(screen.getByText('GBP · MXN · ARS')).toBeInTheDocument()
-        expect(screen.getByText('COP')).toBeInTheDocument()
-        expect(screen.getByText('Paused')).toBeInTheDocument()
+        expect(screen.queryByText(/COP/)).toBeNull()
     })
 
     const usdRows = () =>
@@ -75,7 +74,7 @@ describe('FeesScheduleView', () => {
     })
 
     it.each([
-        ['Bank transfers and Pix', /the cost is already in the rate\. The provider charges the wire and Pix fees\./],
+        ['Bank transfers and Pix', /the cost is already in the rate\.$/],
         ['Peanut Card (Visa)', /Visa may apply its own exchange rate/],
         ['Crypto withdrawals', /Other tokens convert at market rate/],
     ])('%s: the small print is one tap away, not under the table', (title, note) => {

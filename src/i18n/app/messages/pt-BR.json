@@ -1051,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "Todas as moedas",
-            "subtitle": "BRL, EUR, ARS, USD, GBP, MXN e COP",
-            "pageTitle": "Todas as moedas",
+            "pageTitle": "Moedas",
             "currencyCol": "Moeda (por 1 USD)",
             "buySellCol": "Adicionar / Sacar"
         },
@@ -1090,8 +1089,6 @@
             },
             "rows": {
                 "usdToBank": "Para um banco dos EUA",
-                "usdSameDay": "Mesmo dia",
-                "usdWire": "Wire",
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
                 "cardIssuance": "Emissão, mensalidade e recarga",
                 "cardPayments": "Pagamentos no cartão",
@@ -1101,7 +1098,7 @@
                 "eurSepaOut": "EUR · SEPA (saída)"
             },
             "notes": {
-                "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio. O provedor cobra as taxas de wire e Pix.",
+                "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
                 "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."

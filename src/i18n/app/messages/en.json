@@ -1051,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "All currencies",
-            "subtitle": "ARS, EUR, BRL, USD, GBP, MXN and COP",
-            "pageTitle": "All currencies",
+            "pageTitle": "Currencies",
             "currencyCol": "Currency (per 1 USD)",
             "buySellCol": "Add / Withdraw"
         },
@@ -1090,8 +1089,6 @@
             },
             "rows": {
                 "usdToBank": "To a US bank",
-                "usdSameDay": "Same day",
-                "usdWire": "Wire",
                 "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly fee and adding money",
                 "cardPayments": "Card payments",
@@ -1101,7 +1098,7 @@
                 "eurSepaOut": "EUR · SEPA (out)"
             },
             "notes": {
-                "bankTransfers": "When a transfer changes currency, the cost is already in the rate. The provider charges the wire and Pix fees.",
+                "bankTransfers": "When a transfer changes currency, the cost is already in the rate.",
                 "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
