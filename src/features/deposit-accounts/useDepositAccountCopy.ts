@@ -169,17 +169,20 @@ export function useDepositAccountCopy() {
      * The "Arrives" row of one account, and what is behind its (i). A dollar
      * account names only the rails it takes: "1 to 3 business days" is wrong
      * for a wire, and a wire day is wrong for an account that takes only ACH.
+     * FedNow and RTP get no sentence: product/networks.md confirms no time for
+     * them. With neither ACH nor wire we know no time, so there is no row.
      */
     const accountArrival = (corridor: DepositCorridor, paymentRails: readonly string[]) => {
         if (corridor !== 'ACH_US') return { value: t(ARRIVAL_ROW_KEYS[corridor]), why: arrivalDetail(corridor) }
+        const ach = paymentRails.includes('ach_push')
         const wire = paymentRails.includes('wire')
+        if (!ach && !wire) return undefined
         const instant = paymentRails.includes('fednow') || paymentRails.includes('rtp')
         return {
             value: t(wire || instant ? 'corridors.ACH_US.arrivalRowFaster' : 'corridors.ACH_US.arrivalRow'),
             why: [
-                t('corridors.ACH_US.arrivalByRail.ach'),
+                ach && t('corridors.ACH_US.arrivalByRail.ach'),
                 wire && t('corridors.ACH_US.arrivalByRail.wire'),
-                instant && t('corridors.ACH_US.arrivalByRail.instant'),
                 t('details.achPushOnly'),
             ]
                 .filter(Boolean)

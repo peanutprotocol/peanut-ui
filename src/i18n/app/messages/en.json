@@ -5608,8 +5608,7 @@
                 "arrivalRowFaster": "Up to 3 business days",
                 "arrivalByRail": {
                     "ach": "ACH arrives in one to three business days.",
-                    "wire": "A wire arrives the same day.",
-                    "instant": "FedNow and RTP arrive within minutes."
+                    "wire": "A wire arrives the same day."
                 }
             },
             "SPEI_MX": {

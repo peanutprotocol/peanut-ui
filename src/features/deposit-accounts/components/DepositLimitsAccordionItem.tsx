@@ -1,9 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { closedLimitsKey } from '../ruleLines'
 import type { DepositRail } from '../types'
 import { useDepositAccountCopy, type ResolvedRuleLine } from '../useDepositAccountCopy'
@@ -55,14 +55,12 @@ export function DepositLimitsAccordionItem({
                             label={t('fees.converted')}
                             // the page takes its pair from the URL: a payer sends the account's currency, dollars arrive
                             value={
-                                <Link
+                                <LinkButton
                                     href={`/profile/exchange-rate?from=${rail.currency}&to=USD`}
-                                    // the row is the tap area: 20px of text and 12px above and below
-                                    className="relative rounded-sm underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:outline-2 focus-visible:outline-action-focus"
                                     data-testid="deposit-fee-rates"
                                 >
                                     {t('fees.seeRates')}
-                                </Link>
+                                </LinkButton>
                             }
                             wrapLabel
                             wrapValue

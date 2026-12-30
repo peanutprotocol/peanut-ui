@@ -5608,8 +5608,7 @@
                 "arrivalRowFaster": "Até 3 dias úteis",
                 "arrivalByRail": {
                     "ach": "O ACH chega de um a três dias úteis.",
-                    "wire": "Uma transferência wire chega no mesmo dia.",
-                    "instant": "FedNow e RTP chegam em minutos."
+                    "wire": "Uma transferência wire chega no mesmo dia."
                 }
             },
             "SPEI_MX": {

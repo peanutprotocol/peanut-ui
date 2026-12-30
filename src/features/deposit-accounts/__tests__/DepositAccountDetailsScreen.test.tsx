@@ -292,8 +292,10 @@ describe('the details screen, collapsed and open', () => {
 
         for (const line of secondary) expect(screen.getByText(line)).toBeInTheDocument()
         expect(screen.getByTestId('deposit-fee-rates')).toBeInTheDocument()
-        // alone in a 44px row, so the whole height of the row is the tap area
-        expect(screen.getByTestId('deposit-fee-rates')).toHaveClass('after:absolute', 'after:-inset-y-3')
+        expect(screen.getByTestId('deposit-fee-rates')).toHaveAttribute(
+            'href',
+            '/profile/exchange-rate?from=EUR&to=USD'
+        )
     })
 
     // The capped line, as the API words EUR once Bridge enables individuals
@@ -380,11 +382,10 @@ describe('the details heading names the rails the account takes', () => {
     it.each([
         [['ach_push'], arrivalRow, [arrivalByRail.ach]],
         [['ach_push', 'wire'], arrivalRowFaster, [arrivalByRail.ach, arrivalByRail.wire]],
-        [
-            ['ach_push', 'fednow', 'wire'],
-            arrivalRowFaster,
-            [arrivalByRail.ach, arrivalByRail.wire, arrivalByRail.instant],
-        ],
+        // FedNow and RTP have no confirmed time, so no sentence
+        [['ach_push', 'fednow', 'wire'], arrivalRowFaster, [arrivalByRail.ach, arrivalByRail.wire]],
+        [['wire'], arrivalRowFaster, [arrivalByRail.wire]],
+        [['ach_push', 'some_new_rail'], arrivalRow, [arrivalByRail.ach]],
     ])('says when money arrives on the rails this account takes: %s', (paymentRails, value, sentences) => {
         const { arrives, achPushOnly } = messages.depositAccounts.details
         details(usd(paymentRails))
@@ -396,6 +397,15 @@ describe('the details heading names the rails the account takes', () => {
         fireEvent.click(within(row).getByRole('button'))
         expect(screen.getByText([...sentences, achPushOnly].join(' '))).toBeInTheDocument()
     })
+
+    it.each([[['fednow', 'rtp']], [['some_new_rail']], [[]]])(
+        'shows no arrival time on rails without one: %s',
+        (rails) => {
+            details(usd(rails))
+            openTerms()
+            expect(screen.queryByText(messages.depositAccounts.details.arrives)).not.toBeInTheDocument()
+        }
+    )
 
     it.each(['SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX'] as const)('omits ACH guidance for %s', (corridor) => {
         const rail = DEPOSIT_RAILS[corridor]

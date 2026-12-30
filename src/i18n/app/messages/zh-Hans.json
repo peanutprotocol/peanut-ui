@@ -5608,8 +5608,7 @@
                 "arrivalRowFaster": "最多 3 个工作日",
                 "arrivalByRail": {
                     "ach": "ACH 需要一到三个工作日到账。",
-                    "wire": "电汇当天到账。",
-                    "instant": "FedNow 和 RTP 几分钟内到账。"
+                    "wire": "电汇当天到账。"
                 }
             },
             "SPEI_MX": {
