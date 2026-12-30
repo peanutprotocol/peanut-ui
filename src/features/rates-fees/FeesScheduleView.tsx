@@ -16,7 +16,7 @@ const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as 
 
 interface FeesScheduleViewProps {
     schedule: FxFeeSchedule
-    /** Whether `schedule` is the API's answer. The built-in one knows no card fees, so it must not state a price. */
+    /** Whether `schedule` is the API's present answer. Without it the card section states no price for payments. */
     source: 'api' | 'loading' | 'unavailable'
 }
 
@@ -96,9 +96,8 @@ export function FeesScheduleView({ schedule, source }: FeesScheduleViewProps) {
     const { peanutPaymentFeePct, paymentFeeUsd, currencyFeePct, currencyFeePeanutPct } = schedule.card
     const cardHasFee = !!paymentFeeUsd || !!currencyFeePct
     const cardInfo =
-        currencyFeePct && currencyFeePeanutPct
+        source === 'api' && currencyFeePct && currencyFeePeanutPct
             ? t('notes.cardCurrencyFee', {
-                  total: formatFeePercent(Number(currencyFeePct) * 100),
                   visa: formatFeePercent((Number(currencyFeePct) - Number(currencyFeePeanutPct)) * 100),
                   peanut: formatFeePercent(Number(currencyFeePeanutPct) * 100),
               })
@@ -154,7 +153,7 @@ export function FeesScheduleView({ schedule, source }: FeesScheduleViewProps) {
                         loading={source === 'loading'}
                     />
                 )}
-                {currencyFeePct && (
+                {source === 'api' && currencyFeePct && (
                     <DataRow
                         label={t('rows.cardOtherCurrency')}
                         value={`+${formatFeePercent(Number(currencyFeePct) * 100)}`}

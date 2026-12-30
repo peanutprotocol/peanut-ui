@@ -1102,7 +1102,7 @@
                 "bankTransfers": "When a transfer changes currency, the cost is already in the rate.",
                 "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
-                "cardCurrencyFee": "Payments in another currency use Visa's exchange rate. The {total} is {visa} for Visa and {peanut} for Peanut.",
+                "cardCurrencyFee": "{visa} for Visa, {peanut} for Peanut. Visa sets the exchange rate.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
             },
             "fullScheduleLink": "Full fee schedule and terms ↗"

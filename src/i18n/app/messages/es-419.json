@@ -1102,7 +1102,7 @@
                 "bankTransfers": "Cuando una transferencia cambia de moneda, el costo ya está en el tipo de cambio.",
                 "usdFreeMonthly": "Retiros en USD: sin comisión del {percent} en los primeros {free} al mes.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
-                "cardCurrencyFee": "Los pagos en otra moneda usan el tipo de cambio de Visa. El {total} es {visa} para Visa y {peanut} para Peanut.",
+                "cardCurrencyFee": "{visa} para Visa y {peanut} para Peanut. Visa fija el tipo de cambio.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
             },
             "fullScheduleLink": "Comisiones y términos completos ↗"

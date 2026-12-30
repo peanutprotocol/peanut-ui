@@ -35,6 +35,10 @@ describe('CardPaymentRows: fees', () => {
         expect(rows).toEqual(['Card payment fee$0.10', 'Total$24.60'])
     })
 
+    it('writes a whole-dollar total without cents', () => {
+        expect(rowsOf(payment({ paymentFeeUsd: '0.10', settledAmount: '2490' }))).toContain('Total$25')
+    })
+
     it('adds the flat fee to the hold while the payment is pending', () => {
         rowsOf(payment({ paymentFeeUsd: '0.10', authAmount: '2000', settledAmount: null }))
         expect(screen.getByText('$20.10')).toBeInTheDocument()

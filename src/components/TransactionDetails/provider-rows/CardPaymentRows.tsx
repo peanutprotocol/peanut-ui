@@ -1,6 +1,6 @@
 'use client'
 
-import { formatFiniteDisplay } from '@/utils/currency'
+import { formatBankAmount, formatFiniteDisplay } from '@/utils/currency'
 
 import Image from 'next/image'
 import { type ReactNode } from 'react'
@@ -22,10 +22,6 @@ function nonBlank(value: string | null | undefined): string | null {
     if (/^[-_]{1,3}$/.test(trimmed)) return null
     return trimmed
 }
-
-/** "$24.60" from cents. */
-const usdFromCents = (cents: number) =>
-    `$${formatFiniteDisplay(cents / 100, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`
 
 /**
  * Catalog key for the dispute status row. The drawer shows ONE row labeled
@@ -202,12 +198,16 @@ export function CardPaymentRows({
     if (card.paymentFeeUsd) {
         const feeCents = Math.round(Number(card.paymentFeeUsd) * 100)
         const paidCents = parseCents(card.settledAmount ?? card.authAmount)
-        subRows.push({ key: 'paymentFee', label: t('cardRows.paymentFee'), value: usdFromCents(feeCents) })
+        subRows.push({
+            key: 'paymentFee',
+            label: t('cardRows.paymentFee'),
+            value: formatBankAmount(feeCents / 100, 'USD'),
+        })
         if (paidCents != null) {
             subRows.push({
                 key: 'totalWithFee',
                 label: t('cardRows.totalWithFee'),
-                value: usdFromCents(paidCents + feeCents),
+                value: formatBankAmount((paidCents + feeCents) / 100, 'USD'),
             })
         }
     }

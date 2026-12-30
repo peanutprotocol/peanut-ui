@@ -1102,7 +1102,7 @@
                 "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
                 "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
-                "cardCurrencyFee": "其他币种付款采用 Visa 汇率。{total} 中，{visa} 归 Visa，{peanut} 归 Peanut。",
+                "cardCurrencyFee": "{visa} 归 Visa，{peanut} 归 Peanut。汇率由 Visa 决定。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
             },
             "fullScheduleLink": "完整费率表和条款 ↗"

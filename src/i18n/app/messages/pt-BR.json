@@ -1102,7 +1102,7 @@
                 "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
                 "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
-                "cardCurrencyFee": "Pagamentos em outra moeda usam a taxa de câmbio da Visa. Os {total} são {visa} para a Visa e {peanut} para o Peanut.",
+                "cardCurrencyFee": "{visa} para a Visa e {peanut} para o Peanut. A Visa define a taxa de câmbio.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
             "fullScheduleLink": "Tabela de taxas e termos ↗"

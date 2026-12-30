@@ -123,7 +123,7 @@ describe('FeesScheduleView', () => {
             ])
             const header = screen.getByRole('heading', { name: 'Peanut Card (Visa)' }).parentElement!
             fireEvent.click(within(header).getByRole('button', { name: 'More info' }))
-            expect(screen.getByRole('tooltip')).toHaveTextContent('The 1.3% is 1% for Visa and 0.3% for Peanut.')
+            expect(screen.getByRole('tooltip')).toHaveTextContent('1% for Visa, 0.3% for Peanut.')
         })
 
         it('states the currency fee alone', () => {
@@ -133,7 +133,7 @@ describe('FeesScheduleView', () => {
         })
 
         it('states no price for payments when the schedule could not be read', () => {
-            renderFees(FALLBACK_FEE_SCHEDULE, 'unavailable')
+            renderFees(withCard({ ...CURRENCY_FEE, paymentFeeUsd: '0.10' }), 'unavailable')
             expect(cardRows()).toEqual(['Issuance, monthly fee and adding money$0'])
         })
 

@@ -35,7 +35,8 @@ export function useFeeSchedule() {
     return {
         ...query,
         schedule: query.data ?? FALLBACK_FEE_SCHEDULE,
-        source: query.data ? ('api' as const) : query.isPending ? ('loading' as const) : ('unavailable' as const),
+        // a failed refresh keeps the last answer, which may state a price that has changed since
+        source: query.isError ? ('unavailable' as const) : query.data ? ('api' as const) : ('loading' as const),
     }
 }
 
