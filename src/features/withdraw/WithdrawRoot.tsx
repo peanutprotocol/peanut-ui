@@ -62,7 +62,6 @@ export default function WithdrawRoot() {
                               rate: Number(bankAmount.rate),
                               // back or refresh restores the field in the currency it was typed in
                               initialAmount: bankAmount.isInUsd ? flow.rawTokenAmount : bankAmount.destinationAmount,
-                              isInUsd: bankAmount.isInUsd,
                               initialDenomination: bankAmount.isInUsd ? 'USD' : bankAmount.currency.toUpperCase(),
                               onAmountChange: bankAmount.onDestinationAmountChange,
                               onDenominationChange: bankAmount.onDenominationChange,
