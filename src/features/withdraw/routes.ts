@@ -27,24 +27,28 @@ export function mantecaWithdrawUrl(params: Record<string, string | undefined>): 
  * marker rides along so the step keeps its send copy, and an amount already in
  * the URL (an old link, or a back-navigation) is preserved: `destinationAmount`
  * in the bank's currency, or `amount` in USD, which a bank-currency field shows
- * only with `amountCurrency: 'usd'`.
+ * only with `amountCurrency: 'usd'`. `isTotal` says that the `amount` of a dollar
+ * account has the fee in it (useWithdrawAmountIsTotal).
  */
 export function withdrawAmountStepUrl({
     method,
     amount,
     destinationAmount,
     amountCurrency,
+    isTotal,
 }: {
     method?: string | null
     amount?: string | null
     destinationAmount?: string | null
     amountCurrency?: 'usd' | null
+    isTotal?: boolean
 }): string {
     const search = new URLSearchParams({ step: 'amount' })
     if (method) search.set('method', method)
     if (amount) search.set('amount', amount)
     if (destinationAmount) search.set('destinationAmount', destinationAmount)
     if (amountCurrency) search.set('amountCurrency', amountCurrency)
+    if (isTotal) search.set('isTotal', 'true')
     return `/withdraw?${search.toString()}`
 }
 

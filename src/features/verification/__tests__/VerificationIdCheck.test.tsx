@@ -9,14 +9,13 @@ import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-pap
 import type { KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { IdentityVerification } from '@/types/capabilities'
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { VerificationIdCheck } from '../components/VerificationIdCheck'
 import { idCheckStage, nextIdCheckStep } from '../idCheckStage'
 
 let mockIdentity: IdentityVerification = { status: 'not_started' }
 let mockTerminal = false
-let mockKycGate:
-    | { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number; paidUsd?: number }
-    | undefined
+let mockKycGate: KycGate | undefined
 let mockResidence: { declared?: { country?: string } } | undefined
 // the server's plan and questions; no plan is a user on today's flow
 let mockPlan: KycDocumentPlan | null = null
@@ -358,6 +357,42 @@ describe('VerificationIdCheck', () => {
         } finally {
             mockKycGate = undefined
             mockResidence = undefined
+        }
+    })
+
+    it('a payment on its way is the first step, and no more money is asked for', async () => {
+        mockKycGate = {
+            required: true,
+            mode: 'payment',
+            requiredUsd: 10,
+            depositedUsd: 0,
+            choice: {
+                payment: { requiredUsd: 10, paidUsd: 0, status: 'confirming' },
+                deposit: { requiredUsd: 100, depositedUsd: 0 },
+            },
+        }
+        try {
+            render()
+            expect(await screen.findByText('Payment on its way')).toBeInTheDocument()
+            expect(screen.queryByText('Pay or add money first')).not.toBeInTheDocument()
+        } finally {
+            mockKycGate = undefined
+        }
+    })
+
+    it('a refused ID check says how to get the unlock payment back, only to somebody who paid it', () => {
+        mockIdentity = { status: 'failed', canRetry: false }
+        mockTerminal = true
+        const line = 'You paid $10 to Peanut. Ask support for a refund.'
+        const unpaid = render()
+        expect(screen.getByTestId('verification-id-notice')).not.toHaveTextContent('Ask support for a refund')
+        unpaid.unmount()
+        mockKycGate = { required: false, requiredUsd: 10, depositedUsd: 0, paidUsd: 10 }
+        try {
+            render()
+            expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(line)
+        } finally {
+            mockKycGate = undefined
         }
     })
 })

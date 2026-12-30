@@ -69,6 +69,21 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
     }),
 }))
 
+// the balance of a dollar account, priced as a total: 0.3%, and what the speed adds
+const mockPriced = jest.fn()
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: ({ enabled, sum }: { enabled: boolean; sum: { amountUsd: string } | null }) => ({
+        options: enabled && sum ? mockPriced(sum) : [],
+    }),
+}))
+
+const mockQuoteRequest = jest.fn()
+jest.mock('@/hooks/useBridgeOfframpQuote', () => ({
+    useBridgeOfframpQuote: (request: { currency: string | null }) => ({
+        quote: request.currency ? mockQuoteRequest(request) : null,
+    }),
+}))
+
 let mockFlow: Record<string, unknown>
 jest.mock('@/features/withdraw/useBridgeOfframpFlow', () => ({ useBridgeOfframpFlow: () => mockFlow }))
 
@@ -95,7 +110,7 @@ const flow = (overrides: Record<string, unknown> = {}) => ({
     sumsubFlow: {},
     pendingModal: {},
     bankAmount: null,
-    payout: { currency: 'usd', bankConvertsTo: null, enteredInBankCurrency: false },
+    payout: { currency: 'usd', bankConvertsTo: null },
     isRateLoading: false,
     isLoading: false,
     isSubmitReady: true,
@@ -130,6 +145,10 @@ beforeEach(() => {
     drawerProps = undefined
     mockLiveUsd = 64.1
     mockSettled = true
+    // no fee: the bank gets the balance itself
+    mockPriced.mockImplementation(({ amountUsd }) => [
+        { speed: 'ach', block: null, quote: { bankReceivesUsd: amountUsd } },
+    ])
     mockFlow = flow()
     window.history.replaceState({}, '', '/withdraw/us/bank?step=review&amount=100')
 })
@@ -177,6 +196,79 @@ it('"Withdraw $<balance>" never offers more than the amount asked', () => {
     expect(screen.getByRole('button', { name: 'Withdraw $100' })).toBeInTheDocument()
 })
 
+describe('a dollar account with a fee (TASK-26382)', () => {
+    const usdSpeed = {
+        options: [],
+        selected: 'ach',
+        onSelect: jest.fn(),
+        quote: { feeUsd: '0.30', bankReceivesUsd: '100.00', totalUsd: '100.30' },
+        isFeeLoading: false,
+        hasPayoutFee: true,
+        monthlyAllowance: null,
+    }
+    const short = () => flow({ amountToWithdraw: '100.30', spendableBalance: usdc(100), usdSpeed })
+
+    it('the button names what the bank gets, and asks for the balance as the total', () => {
+        mockPriced.mockReturnValue([{ speed: 'ach', block: null, quote: { bankReceivesUsd: '99.70' } }])
+        mockFlow = short()
+        renderView()
+        expect(mockPriced).toHaveBeenCalledWith({ amountUsd: '100.00' })
+        fireEvent.click(screen.getByRole('button', { name: 'Withdraw $99.70' }))
+        expect(setAmountUsd).toHaveBeenCalledWith('100.00')
+    })
+
+    it('only the fee is missing: "Withdraw $<balance>" leads, "Add $X" follows', () => {
+        mockPriced.mockReturnValue([{ speed: 'ach', block: null, quote: { bankReceivesUsd: '99.70' } }])
+        mockFlow = { ...short(), isOnlyFeeShort: true }
+        mockLiveUsd = 100
+        renderView()
+        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Withdraw $99.70', 'Add $0.30'])
+    })
+
+    it.each([
+        ['is not priced yet', []],
+        ['leaves the bank less than the minimum', [{ speed: 'ach', block: 'belowMinimum', quote: {} }]],
+    ])('offers no balance that %s', (_why, options) => {
+        mockPriced.mockReturnValue(options)
+        mockFlow = short()
+        renderView()
+        expect(screen.queryByTestId('withdraw-bank-add-money-spend-balance')).toBeNull()
+    })
+})
+
+it.each([
+    ['what the bank gets of the balance', '44.10', 'Withdraw €44.10'],
+    ['nothing under the minimum of the bank', '0.90', null],
+])('a euro account: the button names %s', (_what, destinationAmount, label) => {
+    mockQuoteRequest.mockReturnValue({ destinationAmount })
+    mockFlow = flow({
+        amountToWithdraw: '61.00',
+        spendableBalance: usdc(50),
+        payout: { currency: 'eur', bankConvertsTo: null, rate: '0.9', amount: '54' },
+    })
+    renderView()
+    expect(mockQuoteRequest).toHaveBeenCalledWith({ currency: 'eur', sourceAmount: '50.00' })
+    if (!label) {
+        expect(screen.queryByTestId('withdraw-bank-add-money-spend-balance')).toBeNull()
+        return
+    }
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(setAmountUsd).toHaveBeenCalledWith('50.00')
+})
+
+it('over the limit and short: says what can go, and asks for no money', () => {
+    mockFlow = flow({
+        amountToWithdraw: '120',
+        isSubmitReady: false,
+        limitsValidation: { isBlocking: true, isWarning: false, remainingLimit: 110, limitCurrency: 'USD' },
+    })
+    renderView()
+    expect(screen.getByText('You can withdraw up to $110.')).toBeInTheDocument()
+    expect(screen.queryByTestId('withdraw-bank-add-money')).toBeNull()
+    expect(screen.queryByText(en.errors.notEnoughBalanceAddFunds)).toBeNull()
+    expect(withdrawButton()).toBeDisabled()
+})
+
 it('Send → Bank names the secondary "Send $<balance>"', () => {
     mockFlow = flow({ fromSendFlow: true })
     renderView()
@@ -194,7 +286,7 @@ it('a bank amount typed in EUR asks for the USD estimate plus 1%, rounded up to 
     mockFlow = flow({
         amountToWithdraw: '54.30',
         bankAmount: { currency: 'eur', destinationAmount: '50', quote: {}, quoteFailed: false },
-        payout: { currency: 'eur', bankConvertsTo: null, rate: '0.92', amount: '50', enteredInBankCurrency: true },
+        payout: { currency: 'eur', bankConvertsTo: null, rate: '0.92', amount: '50' },
     })
     mockLiveUsd = 10
     renderView()

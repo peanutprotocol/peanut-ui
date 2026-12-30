@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} account ready · Copy details",
             "addMoneyOpenAccounts": "Accounts ready · Copy details",
-            "verifyIdentityUnlockFirst": "Pay or add money first"
+            "verifyIdentityUnlockFirst": "Pay or add money first",
+            "verifyIdentityPaymentConfirming": "Payment on its way"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -1095,7 +1096,9 @@
                 "cryptoL2Withdrawals": "Other L2s and networks",
                 "cryptoL2Quoted": "Shown in quote",
                 "eurSepaIn": "EUR · SEPA (in)",
-                "eurSepaOut": "EUR · SEPA (out)"
+                "eurSepaOut": "EUR · SEPA (out)",
+                "smallPayout": "Withdrawals below {amount}",
+                "smallPayoutBanks": "Withdrawals below {amount} in USD, EUR, GBP, MXN, COP"
             },
             "notes": {
                 "bankTransfers": "When a transfer changes currency, the cost is already in the rate.",
@@ -1578,7 +1581,7 @@
                 "cta": "Pay Peanut"
             },
             "unlocked": {
-                "title": "Account unlocked",
+                "title": "Money received",
                 "depositBody": "The {amount} is in your balance, and it is still yours.",
                 "paymentBody": "Your {amount} payment to Peanut is complete.",
                 "next": "Next: the one-time ID check."
@@ -1586,6 +1589,7 @@
             "checkout": {
                 "title": "Pay {amount} to Peanut",
                 "payee": "Peanut",
+                "showAddress": "Show deposit address",
                 "fromBalance": "Pay {amount} from balance",
                 "balance": "Peanut balance: {balance}",
                 "confirming": "Confirming payment…",
@@ -1599,13 +1603,13 @@
             "notNow": "Not now",
             "choice": {
                 "title": "Choose how to start",
-                "sub": "Then a 3-minute ID check.",
+                "sub": "With crypto. Then a 3-minute ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
-                "payBody": "One time. Refunded if we can’t give you what you signed up for.",
+                "payBody": "One-time fee. Ask for a refund if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
-                "depositBody": "It stays yours. Spend or send it any time.",
+                "depositBody": "It stays yours.",
                 "reviewTitle": "Payment under review",
                 "reviewBody": "Contact support",
                 "arrived": "{amount} arrived.",
@@ -2848,13 +2852,13 @@
             "speedFree": "Free",
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
             "speedSameDayBelowMinimum": "Needs at least {amount}.",
-            "acceptUpdatedTerms": "By confirming, you accept our <terms>updated terms</terms>.",
+            "acceptUpdatedTerms": "By confirming, you accept Peanut's updated <terms>Terms of Service</terms>.",
             "feeChanged": "The fee is now {fee}. Check and confirm again.",
             "freeMonthly": "No {percent} fee on your first {free} a month. {left} left.",
             "freeMonthlyUsed": "You have used this month's free {free}. The fee is {percent}.",
             "speedAccountCannotTake": "This account cannot receive a wire",
             "arrives": "Arrives",
-            "bankReceives": "Bank receives",
+            "bankReceives": "Bank gets",
             "reference": "Reference (optional)",
             "referenceTooShort": "Use at least {min} characters, or leave it empty.",
             "referenceTooLong": "Use at most {max} characters.",
@@ -2868,7 +2872,9 @@
             "payoutSenderWire": "The payment arrives from Bridge, not from your own name.",
             "bankAccount": "Bank account",
             "transferProcessing": "Transfer processing",
-            "confirmPending": "Your transfer is processing. Funds were sent on-chain successfully. This can take a few minutes to confirm. If you don't see the withdrawal in your activity within 30 minutes, please contact support."
+            "confirmPending": "Your transfer is processing. Funds were sent on-chain successfully. This can take a few minutes to confirm. If you don't see the withdrawal in your activity within 30 minutes, please contact support.",
+            "feeUnavailable": "We could not read the fee.",
+            "total": "Total"
         },
         "manteca": {
             "youJustWithdrew": "Withdrawn",
@@ -3000,7 +3006,8 @@
             "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network.",
             "refusedCurrency": "The withdrawal currency does not match this account. The money is on its way back to your balance.",
             "refusedTaxId": "You can only withdraw to accounts under your name. The money is on its way back to your balance.",
-            "refused": "Our payment partner couldn't accept this withdrawal. The money is on its way back to your balance."
+            "refused": "Our payment partner couldn't accept this withdrawal. The money is on its way back to your balance.",
+            "totalAboveBalance": "With the fee this costs {total}, more than your balance."
         },
         "resolvesTo": "resolves to",
         "withdrawToBank": "Add new bank account",
@@ -3208,7 +3215,7 @@
             "tokenOnChain": "{token} on {chain}",
             "txId": "Transaction ID",
             "fee": "Fee",
-            "bankReceives": "Bank receives",
+            "bankReceives": "Bank gets",
             "recipientReceives": "Recipient receives",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
@@ -3224,7 +3231,8 @@
             "converted": "Converted",
             "bank": "Bank",
             "pixTransactionId": "Pix transaction ID",
-            "pixPayerNote": "Sent via Pix by {legalName} ({taxId}), through its bank {bank}."
+            "pixPayerNote": "Sent via Pix by {legalName} ({taxId}), through its bank {bank}.",
+            "total": "Total"
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "This account doesn't accept transfers from someone else's account.",
@@ -3533,6 +3541,7 @@
         "retryVerification": "Retry verification",
         "rejectLabelsFallbackDescription": "We need a bit more from you to confirm your ID. Please provide the requested details to continue.",
         "terminalDescription": "Your account must be reviewed before you can verify again. Your funds stay in your account.",
+        "unlockRefund": "You paid {amount} to Peanut. Ask support for a refund.",
         "failedTitleTerminal": "Your account needs a review",
         "failedTitleRetry": "Let's try that again",
         "failedDescriptionRetry": "We weren't able to confirm your ID. You can have another go.",

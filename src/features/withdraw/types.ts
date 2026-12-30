@@ -32,9 +32,9 @@ export type WithdrawBankStep = (typeof WITHDRAW_BANK_STEPS)[number]
 /**
  * What a Bridge bank withdrawal pays out, for the review and success screens
  * (TASK-23054). `currency` is what the transfer sends (lowercase ISO, from the
- * account type). `amount` is the bank amount: typed by the user when
- * `enteredInBankCurrency`, else the quote's payout for the USD amount. Both are
- * absent for a USD payout, and `amount` until the first quote loads.
+ * account type). `amount` is what the bank gets: the sum typed for it, else the
+ * quote's payout for the total. It is absent
+ * until the first quote loads, and `rate` for a USD payout too.
  */
 export interface ReviewPayout {
     currency: string
@@ -42,7 +42,15 @@ export interface ReviewPayout {
     bankConvertsTo: string | null
     rate?: string
     amount?: string
-    enteredInBankCurrency: boolean
+}
+
+/** What a bank withdrawal costs, as the API prices it: the total is the bank sum's price plus the fee. */
+export interface BankCost {
+    /** Uppercase, what the bank is paid in. */
+    currency: string
+    bankReceives: string
+    feeUsd: string
+    totalUsd: string
 }
 
 /** Named screen ids for /withdraw/manteca. */

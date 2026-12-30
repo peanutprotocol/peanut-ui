@@ -906,13 +906,14 @@
                 "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
             },
             "checkout": {
+                "showAddress": "Mostrar dirección de depósito",
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte."
             },
             "choice": {
                 "title": "Elegí cómo empezar",
-                "depositBody": "Sigue siendo tuyo. Gastalo o envialo cuando quieras.",
-                "sub": "Luego verificás tu identidad (3 min).",
+                "sub": "Con cripto. Luego verificás tu identidad (3 min).",
+                "payBody": "Comisión única. Pedí un reembolso si no podemos darte lo que pediste al registrarte.",
                 "depositTitle": "Agregá {amount} para empezar"
             }
         },
@@ -1489,7 +1490,7 @@
             "notFound": "No encontramos una cuenta Pix con esta clave. Revisala e intentá de nuevo."
         },
         "bank": {
-            "acceptUpdatedTerms": "Al confirmar, aceptás nuestros <terms>términos actualizados</terms>.",
+            "acceptUpdatedTerms": "Al confirmar, aceptás los <terms>Términos de servicio</terms> actualizados de Peanut.",
             "feeChanged": "La comisión ahora es {fee}. Revisá y confirmá de nuevo.",
             "referenceTooShort": "Mínimo {min} caracteres, o dejala vacía.",
             "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contactá a soporte."
@@ -1693,6 +1694,7 @@
         "clientUpdateRequired": "Actualizá la app de Peanut para continuar con la verificación.",
         "rejectLabelsFallbackDescription": "Necesitamos un poco más de información para confirmar tu identidad. Enviá los datos solicitados para continuar.",
         "terminalDescription": "Primero necesitamos revisar tu cuenta. Tus fondos siguen en tu cuenta.",
+        "unlockRefund": "Pagaste {amount} a Peanut. Pedí el reembolso a soporte.",
         "failedDescriptionRetry": "No pudimos confirmar tu identidad. Podés intentarlo otra vez.",
         "errorSdkUnavailable": "La verificación no está disponible. Actualizá la app.",
         "errorVerificationFailed": "La verificación falló. Intentalo de nuevo.",

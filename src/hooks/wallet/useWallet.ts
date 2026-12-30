@@ -136,6 +136,7 @@ export const useWallet = () => {
             options?: {
                 kind?: RainCollateralKind
                 chargeId?: string
+                unlockHoldId?: string
                 fundsIntentId?: string
                 onBroadcast?: SpendBundleInput['onBroadcast']
             }
@@ -145,6 +146,7 @@ export const useWallet = () => {
                 amountInUsd,
                 kind: options?.kind,
                 chargeId: options?.chargeId,
+                unlockHoldId: options?.unlockHoldId,
                 fundsIntentId: options?.fundsIntentId,
                 onBroadcast: options?.onBroadcast,
             })

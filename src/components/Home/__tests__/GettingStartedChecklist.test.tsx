@@ -10,6 +10,7 @@
  * with no money, card_qr opens /card (it funds itself) and qr, or card_qr for
  * a user who chose QR at signup, opens Add money, or the ID check before it is done.
  */
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import React from 'react'
 import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -114,8 +115,7 @@ jest.mock('@/components/Home/FirstPaymentChooser', () => ({
         ) : null,
 }))
 
-let mockKycGate: { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number } | null =
-    null
+let mockKycGate: KycGate | null = null
 jest.mock('@/features/paperwork-verification/useKycGate', () => ({
     useKycGate: () => mockKycGate,
 }))
@@ -712,6 +712,25 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             fireEvent.click(screen.getByText('Add money'))
             expect(screen.getByTestId('kyc-gate-deposit-drawer')).toHaveTextContent('gate-deposit-drawer:10')
             expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            [
+                'chosen',
+                {
+                    mode: 'payment' as const,
+                    choice: {
+                        payment: { requiredUsd: 10, paidUsd: 0, status: 'confirming' as const },
+                        deposit: { requiredUsd: 100, depositedUsd: 0 },
+                    },
+                },
+            ],
+            ['assigned', { mode: 'payment' as const, paymentStatus: 'PROCESSING' as const }],
+        ])('a payment on its way is named, and no more money is asked for: %s', (_name, over) => {
+            mockKycGate = { required: true, requiredUsd: 10, depositedUsd: 0, ...over }
+            render({ verify: 'todo', addMoneyDone: false, step: 'verify' })
+            expect(screen.getByText('Payment on its way')).toBeInTheDocument()
+            expect(screen.queryByText('Pay or add money first')).not.toBeInTheDocument()
         })
 
         it('deposit-arm gated user tapping Verify identity opens /verify gate splash', () => {
