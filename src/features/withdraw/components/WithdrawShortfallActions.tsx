@@ -38,12 +38,15 @@ export type WithdrawShortfall = {
 export function WithdrawShortfallActions({
     shortfall,
     isPricePending = false,
+    editCount,
     onContinue,
     children,
 }: {
     shortfall?: WithdrawShortfall
     /** the filled balance is still being priced: the one tap continues once it is */
     isPricePending?: boolean
+    /** counts what the user types into the field: an edit after the one tap cancels it */
+    editCount?: number
     /** an amount step's own continue: "Withdraw $<balance>" fills and runs it in one tap. Left out on a review. */
     onContinue?: () => void
     children: ReactNode
@@ -51,7 +54,7 @@ export function WithdrawShortfallActions({
     const t = useTranslations('withdraw')
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
-    const continueAfterFill = useContinueAfterBalance(!!shortfall || isPricePending, onContinue)
+    const continueAfterFill = useContinueAfterBalance(!!shortfall || isPricePending, onContinue, editCount)
     if (!shortfall) return <>{children}</>
     const { gapUsd, bankSent } = shortfall
     // floored like the balance row, so the label never claims more than the wallet holds

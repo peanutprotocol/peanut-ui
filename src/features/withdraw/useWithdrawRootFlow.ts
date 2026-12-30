@@ -30,7 +30,7 @@ import { parseAsString, parseAsBoolean, useQueryState } from 'nuqs'
 import { useTranslations } from 'next-intl'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useWithdrawFlow } from './WithdrawFlowContext'
-import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
+import { useWithdrawAmount, useWithdrawAmountIsTotal, useWithdrawDestinationAmount } from './useWithdrawAmount'
 import { bankAmountCurrency, isUsdBankAccount, normalizeBankAmount } from './bank-amount'
 import { DEFAULT_USD_PAYOUT_SPEED } from './usd-payout-speed'
 import { useBalanceOffer } from './useBalanceOffer'
@@ -85,6 +85,7 @@ export function useWithdrawRootFlow() {
         useContext(tokenSelectorContext)
 
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
+    const [isAmountTotal, setIsAmountTotal] = useWithdrawAmountIsTotal()
     // raw amount currently typed in the input; the URL is the commit point
     const [rawTokenAmount, setRawTokenAmount] = useState<string>(urlAmount)
     const [destinationAmount, setDestinationAmount] = useWithdrawDestinationAmount()
@@ -214,7 +215,7 @@ export function useWithdrawRootFlow() {
     // must cover the total. Only "Withdraw $<balance>" is a total: the fee comes out of it. The price is
     // standard ACH's, which the review opens on; the backend counts it.
     const isUsdBank = selectedMethod?.type === 'bridge' && isUsdBankAccount(selectedBankAccount)
-    const isUsdTotal = isUsdBank && isMaxWithdrawal
+    const isUsdTotal = isUsdBank && isAmountTotal
     const usdCents = isUsdBank ? usdAmountInCents(rawTokenAmount) : null
     const pricedCents = useDebounce(usdCents, 300)
     const usdPrice = useUsdPayoutSpeeds({
@@ -359,7 +360,7 @@ export function useWithdrawRootFlow() {
     // The exact string the balance tap last filled. Any other value reaching
     // handleAmountChange is the user typing, which retires the max intent.
     // Back from the review mounts this again with the amount and the intent kept.
-    const filledFromBalanceRef = useRef<string | null>(isMaxWithdrawal ? urlAmount : null)
+    const filledFromBalanceRef = useRef<string | null>(isMaxWithdrawal || isAmountTotal ? urlAmount : null)
 
     // A URL write that lands after Continue's push discards that navigation in
     // Next.js, so Continue waits for a write from the field still in flight.
@@ -388,8 +389,9 @@ export function useWithdrawRootFlow() {
         (value: string) => {
             filledFromBalanceRef.current = value
             setIsMaxWithdrawal(true)
+            if (isUsdBank) trackUrlWrite(setIsAmountTotal(true))
         },
-        [setIsMaxWithdrawal]
+        [setIsMaxWithdrawal, isUsdBank, setIsAmountTotal, trackUrlWrite]
     )
 
     const handleAmountChange = useCallback(
@@ -404,6 +406,7 @@ export function useWithdrawRootFlow() {
             if (newValue !== filledFromBalanceRef.current) {
                 filledFromBalanceRef.current = null
                 setIsMaxWithdrawal(false)
+                if (isAmountTotal) trackUrlWrite(setIsAmountTotal(null))
             }
 
             // ignore programmatically injected tiny residual amounts (<1) before user interaction
@@ -427,7 +430,16 @@ export function useWithdrawRootFlow() {
                 setError({ showError: false, errorMessage: '' })
             }
         },
-        [setUrlAmount, error.showError, setError, setIsMaxWithdrawal, bankCurrency, trackUrlWrite]
+        [
+            setUrlAmount,
+            error.showError,
+            setError,
+            setIsMaxWithdrawal,
+            isAmountTotal,
+            setIsAmountTotal,
+            bankCurrency,
+            trackUrlWrite,
+        ]
     )
 
     /** Keeps the sum as it was entered: dollars, the whole balance included, are the total; the rest is for the bank. */
@@ -586,6 +598,7 @@ export function useWithdrawRootFlow() {
         void setUrlAmount(null)
         void setDestinationAmount(null)
         void setAmountCurrencyParam(null)
+        void setIsAmountTotal(null)
         filledFromBalanceRef.current = null
         setIsMaxWithdrawal(false)
         if (selectedMethod?.type === 'bridge' && !selectedBankAccount) {
@@ -605,6 +618,7 @@ export function useWithdrawRootFlow() {
         setUrlAmount,
         setDestinationAmount,
         setAmountCurrencyParam,
+        setIsAmountTotal,
         setIsMaxWithdrawal,
         stepper,
     ])

@@ -1065,6 +1065,7 @@ export function useBridgeOfframpFlow() {
                               amount: isUsdPayout ? destinationAmount || urlAmount : urlAmount,
                               destinationAmount: isUsdPayout ? null : destinationAmount,
                               amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+                              isTotal: isUsdPayout && !destinationAmount,
                           })
                       )
                   }

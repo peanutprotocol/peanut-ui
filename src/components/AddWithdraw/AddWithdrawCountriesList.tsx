@@ -403,6 +403,9 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                     : ''),
             destinationAmount: isSameCurrency ? destinationAmount : null,
             amountCurrency: isSameCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+            // the review that refused the last account read `amount` as the total
+            isTotal:
+                !!withdrawFlow?.refusedBankAccount && isUsdBankAccount(account) && !!urlAmount && !destinationAmount,
         })
     }
 

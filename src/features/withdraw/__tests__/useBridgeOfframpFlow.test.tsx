@@ -1366,7 +1366,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
     })
 
     it.each<[string, Record<string, string>, string]>([
-        ['USD', { amount: '50' }, '/withdraw?step=amount&amount=50'],
+        ['USD', { amount: '50' }, '/withdraw?step=amount&amount=50&isTotal=true'],
         ['an amount typed in EUR', { destinationAmount: '45' }, '/withdraw?step=amount&destinationAmount=45'],
         [
             'USD typed for a EUR account',
@@ -1411,7 +1411,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             'USD account',
             '/withdraw?step=amount&method=bank&amount=100',
             { amount: '100' },
-            '/withdraw?step=amount&method=bank&amount=64.10',
+            '/withdraw?step=amount&method=bank&amount=64.10&isTotal=true',
         ],
         [
             'EUR account, typed in EUR before',

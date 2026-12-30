@@ -1513,17 +1513,19 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
     })
 
     test('Back from the review of the whole balance keeps it a total', async () => {
-        mockWithdrawFlow.isMaxWithdrawal = true
         mockUseRealAmountInput = true
-        mockSetIsMaxWithdrawal.mockImplementation((isMax: boolean) => {
-            mockWithdrawFlow.isMaxWithdrawal = isMax
-        })
         try {
-            renderWithdraw({ step: 'amount', amount: '100' })
+            // from the URL alone, as "Change amount" on a refused review and a reload open it
+            renderWithdraw({ step: 'amount', amount: '100', isTotal: 'true' })
             expect(screen.getByTestId('withdraw-amount-cost')).toHaveTextContent('Bank gets$99.70Fee$0.30Total$100')
             fireEvent.click(screen.getByText('Continue'))
             await waitFor(() =>
                 expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&amount=100')
+            )
+            // an edit is what the bank gets again
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: '60' } })
+            await waitFor(() =>
+                expect(screen.getByTestId('withdraw-amount-cost')).toHaveTextContent('Bank gets$60Fee$0.30Total$60.30')
             )
         } finally {
             mockUseRealAmountInput = false
@@ -1732,6 +1734,24 @@ describe('GROUP 7c: the fee of a small payout in another currency', () => {
         await waitFor(() =>
             expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&amount=50')
         )
+    })
+
+    test('an amount typed while the one tap waits for the quote cancels it', async () => {
+        renderLive({ step: 'amount', destinationAmount: '60' })
+        const button = await screen.findByTestId('withdraw-balance')
+        mockAmountQuote = 'pending'
+        try {
+            fireEvent.click(button)
+            await waitFor(() => expect(screen.getByText('Continue')).toBeDisabled())
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: '4' } })
+            await waitFor(() => expect(screen.getByText('Continue')).not.toBeDisabled())
+            await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+            expect(mockRouterPush).not.toHaveBeenCalled()
+        } finally {
+            mockAmountQuote = 'ready'
+        }
+        // the user's own tap still goes, with the amount typed
+        await continueTo('destinationAmount=4')
     })
 
     test('the balance row is a total: the fee comes out of it, never on top', async () => {

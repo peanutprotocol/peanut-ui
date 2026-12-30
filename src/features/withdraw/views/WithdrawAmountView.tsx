@@ -14,7 +14,7 @@ import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValid
 import { shouldShowAmountError } from '@/features/limits/amount-error-gating'
 import { type FlowErrorState } from '@/interfaces/interfaces'
 import { formatBankAmount } from '@/utils/currency'
-import { type FC } from 'react'
+import { useState, type FC } from 'react'
 import { useTranslations } from 'next-intl'
 import { spendableBalanceOffer } from '../amount-validation'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
@@ -91,6 +91,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
 }) => {
     const tCommon = useTranslations('common')
     const tBank = useTranslations('withdraw.bank')
+    const [editCount, setEditCount] = useState(0)
+    const onAmountTyped = () => setEditCount((count) => count + 1)
 
     // only show limits card for bank/manteca withdrawals, not crypto
     const showLimitsCard = !isCryptoWithdraw && (limitsValidation?.isBlocking || limitsValidation?.isWarning)
@@ -120,6 +122,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             initialAmountDenomination={bankAmount.entered.denomination}
                             initialDenomination={bankAmount.initialDenomination}
                             onAmountEntered={bankAmount.onAmountEntered}
+                            onAmountTyped={onAmountTyped}
                             setSecondaryAmount={onAmountChange}
                             setCurrentDenomination={bankAmount.onDenominationChange}
                             primaryDenomination={{ symbol: bankAmount.currency, price: bankAmount.rate, decimals: 2 }}
@@ -143,6 +146,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                     ) : (
                         <AmountInput
                             initialAmount={initialAmount}
+                            onAmountTyped={onAmountTyped}
                             setPrimaryAmount={onAmountChange}
                             primaryDenomination={{
                                 symbol: '$',
@@ -177,6 +181,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                 <WithdrawShortfallActions
                     shortfall={shortfall}
                     isPricePending={isLoading}
+                    editCount={editCount}
                     // "Withdraw $<balance>" continues as this button would, enabled or not
                     onContinue={() => {
                         if (!continueDisabled && !isLoading) onContinue()

@@ -1,6 +1,6 @@
 'use client'
 
-import { parseAsString, useQueryState } from 'nuqs'
+import { parseAsBoolean, parseAsString, useQueryState } from 'nuqs'
 
 /**
  * The USD of this withdrawal, carried in the URL (`?amount=50`) across every
@@ -20,4 +20,14 @@ export function useWithdrawAmount() {
  */
 export function useWithdrawDestinationAmount() {
     return useQueryState('destinationAmount', parseAsString.withDefault(''))
+}
+
+/**
+ * On the amount step of a dollar account, says that `amount` is the total, fee
+ * included (`?isTotal=true`): the whole balance. Without it `amount` is what the
+ * bank gets. It sits next to the amount, so Back, a reload and "Change amount"
+ * keep the two together.
+ */
+export function useWithdrawAmountIsTotal() {
+    return useQueryState('isTotal', parseAsBoolean.withDefault(false))
 }
