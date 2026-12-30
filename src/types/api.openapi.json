@@ -33411,8 +33411,7 @@
 										}
 									},
 									"required": [
-										"depositAddress",
-										"supportedChains"
+										"depositAddress"
 									],
 									"type": "object"
 								}

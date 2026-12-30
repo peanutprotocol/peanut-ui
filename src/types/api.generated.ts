@@ -17005,7 +17005,7 @@ export interface paths {
                             holdId?: string;
                             maxDepositLimitUsd?: number;
                             minDepositLimitUsd?: number;
-                            supportedChains: string[];
+                            supportedChains?: string[];
                         };
                     };
                 };
