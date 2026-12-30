@@ -60,16 +60,6 @@ function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undef
     return cents(schedule.flatUsd) + Math.round((chargedCents * schedule.bps) / 10_000)
 }
 
-function payoutFeeParts(
-    feeUsd: string,
-    amountUsd: number,
-    schedule: UsdPayoutSchedule | undefined
-): UsdPayoutFeeParts | undefined {
-    const percentCents = schedule ? payoutFeeCents(cents(amountUsd), { ...schedule, flatUsd: '0' }) : 0
-    if (!schedule || !(percentCents > 0)) return undefined
-    return { percent: schedule.bps / 100, fixedUsd: Math.max(0, cents(feeUsd) - percentCents) / 100 }
-}
-
 /**
  * The least a rail can send. A percentage fee grows with the amount, so the fee
  * quoted for a smaller amount is too low for the minimum: price each cent up
@@ -89,6 +79,16 @@ function minimumCents(
     // the bound only stops a broken schedule: a real one settles within a few steps
     while (amount - payoutFeeCents(amount, schedule) < start && amount < start + fromCents + 100_000) amount++
     return amount
+}
+
+function payoutFeeParts(
+    feeUsd: string,
+    amountUsd: number,
+    schedule: UsdPayoutSchedule | undefined
+): UsdPayoutFeeParts | undefined {
+    const percentCents = schedule ? payoutFeeCents(cents(amountUsd), { ...schedule, flatUsd: '0' }) : 0
+    if (!schedule || !(percentCents > 0)) return undefined
+    return { percent: schedule.bps / 100, fixedUsd: Math.max(0, cents(feeUsd) - percentCents) / 100 }
 }
 
 /**
