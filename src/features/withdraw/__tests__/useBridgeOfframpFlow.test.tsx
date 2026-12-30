@@ -733,6 +733,17 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         }
     )
 
+    it.each([
+        ['the typed sum fits and only the fee is missing', 100n * 10n ** 6n, true],
+        ['the typed sum itself is above the balance', 40n * 10n ** 6n, false],
+    ])('%s', async (_name, balance, onlyFee) => {
+        mockBalance = balance
+        mockSpeedOptions = [{ speed: 'ach', feeUsd: '0.25', minimumUsd: '1.00', block: null }]
+        const view = renderFlow({ destinationAmount: balance === 40n * 10n ** 6n ? '50' : '100', step: 'review' })
+        await waitFor(() => expect(view.result.current.balanceErrorMessage).toBe('errors.notEnoughBalanceAddFunds'))
+        expect(view.result.current.isOnlyFeeShort).toBe(onlyFee)
+    })
+
     // TASK-26348: each of these used to make a second transfer, at whatever fee or rate was read since
     describe('the same confirm is the same request, total, speed and fee', () => {
         const wire = { destinationAmount: '50', step: 'review', speed: 'wire' }

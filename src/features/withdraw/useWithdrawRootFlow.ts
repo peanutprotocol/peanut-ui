@@ -712,6 +712,8 @@ export function useWithdrawRootFlow() {
               },
               balanceUsd: balanceOffer || !(isUsdBank || bankCurrency) ? balanceOfferUsd : 0,
               bankGets: balanceOffer?.bankGets,
+              // a priced total is over the balance while the typed amount alone is not
+              feeOnly: usdCost !== null && Number(rawTokenAmount) <= maxDecimalAmount,
               onWithdrawBalance: () => {
                   // the field can hold this number already, then no change clears the error that blocks Continue
                   setError({ showError: false, errorMessage: '' })

@@ -217,6 +217,14 @@ describe('a dollar account with a fee (TASK-26382)', () => {
         expect(setAmountUsd).toHaveBeenCalledWith('100.00')
     })
 
+    it('only the fee is missing: "Withdraw $<balance>" leads, "Add $X" follows', () => {
+        mockPriced.mockReturnValue([{ speed: 'ach', block: null, quote: { bankReceivesUsd: '99.70' } }])
+        mockFlow = { ...short(), isOnlyFeeShort: true }
+        mockLiveUsd = 100
+        renderView()
+        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Withdraw $99.70', 'Add $0.30'])
+    })
+
     it.each([
         ['is not priced yet', []],
         ['leaves the bank less than the minimum', [{ speed: 'ach', block: 'belowMinimum', quote: {} }]],

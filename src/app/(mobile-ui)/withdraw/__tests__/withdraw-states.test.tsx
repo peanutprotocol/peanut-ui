@@ -1492,6 +1492,8 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         mockSetIsMaxWithdrawal.mockReset()
     })
     const type = (value: string) => fireEvent.change(screen.getByTestId('amount-field'), { target: { value } })
+    const shortButtons = () =>
+        screen.getAllByTestId(/^withdraw-(balance|add-money)$/).map((button) => button.dataset.testid)
 
     test('shows what the bank gets, the fee and the total, and hands on the sum for the bank', async () => {
         renderWithdraw({ step: 'amount' })
@@ -1518,6 +1520,8 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
         // what the bank gets of the $100, as the review then says
         expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $99.70')
+        // only the fee is missing: the balance button leads
+        expect(shortButtons()).toEqual(['withdraw-balance', 'withdraw-add-money'])
         expect(mockAddMoneyArgs).toMatchObject({ targetUsd: 100.3 })
         await waitFor(() =>
             expect(mockSetError).toHaveBeenLastCalledWith({
@@ -1560,6 +1564,12 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         type('10')
         expect(mockPricedSums).toContainEqual({ amountUsd: '8.20' })
         expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $7.90')
+    })
+
+    test('a typed amount above the balance: "Add $X" still leads', () => {
+        renderWithdraw({ step: 'amount' })
+        type('120')
+        expect(shortButtons()).toEqual(['withdraw-add-money', 'withdraw-balance'])
     })
 
     test('a balance that is not priced is not offered', () => {

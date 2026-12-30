@@ -69,6 +69,8 @@ interface WithdrawBankReviewViewProps {
     /** the error says that the fee changed: the user confirms the new amounts, nothing failed */
     isFeeChange?: boolean
     balanceErrorMessage: string | null
+    /** the typed amount fits the balance: only the fee is missing */
+    isOnlyFeeShort?: boolean
     /** The total is over the user's limit: says so, and submit stays disabled. */
     limitsValidation?: ReturnType<typeof useLimitsValidation>
     /** The limits of the rail's reference field; null when the rail takes none. */
@@ -124,6 +126,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     error,
     isFeeChange = false,
     balanceErrorMessage,
+    isOnlyFeeShort,
     limitsValidation,
     referenceSpec,
     payoutNoteKey,
@@ -408,6 +411,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     addMoney={addMoney}
                     balanceUsd={spendBalanceUsd}
                     bankGets={spendBalanceBankGets}
+                    feeOnly={isOnlyFeeShort}
                     onSpendBalance={onSpendBalance}
                     fromSendFlow={fromSendFlow}
                     testId="withdraw-bank-add-money"
