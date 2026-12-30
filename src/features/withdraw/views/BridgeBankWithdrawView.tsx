@@ -174,6 +174,7 @@ export default function BridgeBankWithdrawView() {
             {step === 'success' && (
                 <PaymentSuccessView
                     isWithdrawFlow
+                    bankIntentId={flow.bankIntentId}
                     receiptStatus={flow.payoutCompleted ? 'completed' : 'processing'}
                     isFromSendFlow={fromSendFlow}
                     currencyAmount={successAmounts?.headline}

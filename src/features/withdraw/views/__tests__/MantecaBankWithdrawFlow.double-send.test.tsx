@@ -413,14 +413,20 @@ afterEach(async () => {
 
 // ---------- tests ----------
 
-it.each(['PENDING', 'UNKNOWN_STATUS'])('shows processing without success feedback for %s', async (status) => {
+it.each([
+    ['PENDING', 'processing'],
+    ['UNKNOWN_STATUS', 'processing'],
+    ['FAILED', 'failed'],
+    ['CANCELLED', 'cancelled'],
+    ['REFUNDED', 'refunded'],
+])('shows the receipt without success feedback for %s', async (status, label) => {
     mockWithdrawWithSignedTx.mockResolvedValue({ data: { id: 'order-1', status } })
     const view = await openReview()
     fireEvent.click(withdrawButton())
     await flush()
     view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
 
-    expect(screen.getByText('common.status.processing')).toBeInTheDocument()
+    expect(screen.getByText(`common.status.${label}`)).toBeInTheDocument()
     expect(screen.getByText(`ARS ${formatCurrency(LOCK.fiatAmount)}`)).toBeInTheDocument()
     expect(screen.getByText(formatBankAmount(LOCK.usdAmount, 'USD'))).toBeInTheDocument()
     expect(screen.getByText(/^withdraw\.manteca\.toDestination/)).toHaveTextContent(DESTINATION)

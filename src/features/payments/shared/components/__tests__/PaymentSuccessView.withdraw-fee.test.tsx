@@ -191,19 +191,90 @@ it.each(['DIRECT_SEND', 'REQUEST'] as const)(
     }
 )
 
+it('keeps one success cue for a mined payment while history catches up, then honors a refund', () => {
+    const withdrawal = charge('WITHDRAW', { status: 'PENDING' })
+    const receipt = () => (
+        <PaymentSuccessView
+            type="SEND"
+            isWithdrawFlow
+            chargeDetails={withdrawal}
+            paymentDetails={paymentDetails}
+            receiptStatus="completed"
+        />
+    )
+    const view = render(receipt())
+    const sound = screen.getByTestId('success-sound')
+
+    mockEntry = historyEntry('CRYPTO_WITHDRAW', 'PENDING', { publicReceipt: true })
+    view.rerender(receipt())
+    expect(lastReceipt().status).toBe('completed')
+    expect(lastReceipt().completedAt).toBeDefined()
+    expect(lastReceipt().extraDataForDrawer?.publicReceipt).toBe(true)
+    expect(screen.getByTestId('success-sound')).toBe(sound)
+
+    mockEntry = historyEntry('CRYPTO_WITHDRAW', 'COMPLETED', { networkFeeStatus: 'settled', networkFeeUsd: 0 })
+    view.rerender(receipt())
+    expect(lastReceipt().networkFeeDetails).toEqual({ state: 'sponsored' })
+    expect(screen.getByTestId('success-sound')).toBe(sound)
+
+    mockEntry = historyEntry('CRYPTO_WITHDRAW', 'REFUNDED', {})
+    view.rerender(receipt())
+    expect(lastReceipt().status).toBe('refunded')
+    expect(screen.getByText('status.refunded')).toBeInTheDocument()
+    expect(screen.queryByTestId('success-sound')).toBeNull()
+})
+
+it('keeps recovered bank completion over a late submission row and honors a returned payout', () => {
+    const receipt = () => <PaymentSuccessView isWithdrawFlow bankIntentId={INTENT_UUID} receiptStatus="completed" />
+    const view = render(receipt())
+    const sound = screen.getByTestId('success-sound')
+    mockEntry = historyEntry('OFFRAMP', 'PAYMENT_SUBMITTED', { provider: 'BRIDGE' })
+    view.rerender(receipt())
+    expect(screen.getByTestId('success-sound')).toBe(sound)
+
+    mockEntry = historyEntry('OFFRAMP', 'RETURNED', { provider: 'BRIDGE' })
+    view.rerender(receipt())
+    expect(screen.getByText('status.failed')).toBeInTheDocument()
+    expect(screen.queryByTestId('success-sound')).toBeNull()
+})
+
 it('can show a completed charge recovered after leaving the original payment screen', () => {
     render(<PaymentSuccessView type="SEND" chargeDetails={charge('DIRECT_SEND', { status: 'COMPLETED' })} />)
     expect(lastReceipt().status).toBe('completed')
     expect(screen.getByTestId('success-sound')).toBeInTheDocument()
 })
 
+it.each([
+    ['PAYMENT_SUBMITTED', false],
+    ['PAYMENT_PROCESSED', true],
+    ['RETURNED', false],
+    ['FAILED', false],
+])('shows the bank check only after delivery, including a later %s read', (state, success) => {
+    const receipt = () => (
+        <PaymentSuccessView
+            isWithdrawFlow
+            receiptStatus="processing"
+            bankIntentId={INTENT_UUID}
+            currencyAmount="$64.50"
+        />
+    )
+    const view = render(receipt())
+    expect(screen.getByText('status.processing')).toBeInTheDocument()
+    expect(screen.queryByTestId('success-sound')).toBeNull()
+    expect(mockUseHistoryEntry).toHaveBeenCalledWith(INTENT_UUID, 'OFFRAMP', expect.objectContaining({ enabled: true }))
+    mockEntry = historyEntry('OFFRAMP', state as string, { provider: 'BRIDGE' })
+    view.rerender(receipt())
+    expect(!!screen.queryByTestId('success-sound')).toBe(success)
+    expect(screen.getByText('$64.50')).toBeInTheDocument()
+})
+
 describe('PaymentSuccessView — the settled network fee on the receipt', () => {
-    it('reads the charge entry by its uuid and kind, without retrying a 404', () => {
+    it('allows a late first receipt to arrive, then uses the normal history cadence', () => {
         renderWithdraw()
-        expect(mockUseHistoryEntry).toHaveBeenCalledWith(INTENT_UUID, 'CRYPTO_WITHDRAW', {
-            enabled: true,
-            retry: false,
-        })
+        const [id, kind, config] = mockUseHistoryEntry.mock.calls.at(-1)
+        expect([id, kind, config.enabled, config.retry]).toEqual([INTENT_UUID, 'CRYPTO_WITHDRAW', true, false])
+        expect(config.pollMs(undefined)).toBe(3000)
+        expect(config.pollMs(historyEntry('CRYPTO_WITHDRAW', 'PENDING', {}))).toBeUndefined()
     })
 
     it('reads Pending before the entry loads, never a $0 placeholder', () => {

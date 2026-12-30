@@ -118,6 +118,8 @@ type DirectSuccessViewProps = {
      * external-wallet payment. A newly recorded charge can still be in flight.
      */
     receiptStatus?: IconStatusType
+    /** A bank payout has an OFFRAMP intent, even though it is not a payment charge. */
+    bankIntentId?: string
     /**
      * The QR reward the payment earned (a Pix send to another person's key earns Manteca's key-send
      * reward): the same card and hold-to-claim as the QR payment's success. Absent for every other flow.
@@ -153,6 +155,7 @@ const PaymentSuccessView = ({
     transactionDetails: transactionDetailsProp,
     providerId,
     receiptStatus: suppliedStatus,
+    bankIntentId,
     paidReward = null,
     onRewardClaimed = NO_REWARD_CLAIM,
 }: DirectSuccessViewProps) => {
@@ -298,13 +301,29 @@ const PaymentSuccessView = ({
     // fee, polled while a withdrawal's fee settles. A guest cannot read it (the
     // API answers 404 by design), and demo mode has no backend.
     const { data: historyEntry } = useHistoryEntry(
-        chargeDetails?.uuid,
-        chargeDetails ? receiptKindForCharge(chargeDetails) : undefined,
+        chargeDetails?.uuid ?? bankIntentId,
+        chargeDetails ? receiptKindForCharge(chargeDetails) : bankIntentId ? 'OFFRAMP' : undefined,
         {
-            enabled: !!authUser?.user.userId && !isDemoMode() && !transactionDetailsProp && !!chargeDetails,
+            enabled:
+                !!authUser?.user.userId &&
+                !isDemoMode() &&
+                !transactionDetailsProp &&
+                !!(chargeDetails || bankIntentId),
             retry: false,
+            // The receipt can open before the indexer answers. The history hook
+            // bounds failed first reads. Once found, keep its usual settlement cadence.
+            pollMs: receiptStatus === 'processing' ? (entry) => (entry ? undefined : 3000) : undefined,
         }
     )
+
+    const historyFields = useMemo(() => {
+        if (!historyEntry) return
+        const fields = settledReceiptFields(historyEntry)
+        // A mined payment or a recovered payout can beat its history projection.
+        // Do not replay success when the row catches up. A refund or failure still wins.
+        if (receiptStatus === 'completed' && (fields.status === 'pending' || fields.status === 'processing')) return
+        return fields
+    }, [historyEntry, receiptStatus])
 
     // the one transaction this view's receipt drawer shows — the drawer opens
     // when the url's `?tx=` matches its id (see useTransactionDetailsDrawer).
@@ -314,11 +333,11 @@ const PaymentSuccessView = ({
     const receiptTransaction = useMemo(() => {
         if (transactionDetailsProp) return transactionDetailsProp
         if (!transactionForDrawer || !historyEntry) return transactionForDrawer
-        return withPublicReceipt({ ...transactionForDrawer, ...settledReceiptFields(historyEntry) }, historyEntry)
-    }, [transactionDetailsProp, transactionForDrawer, historyEntry])
+        return withPublicReceipt({ ...transactionForDrawer, ...historyFields }, historyEntry)
+    }, [transactionDetailsProp, transactionForDrawer, historyEntry, historyFields])
 
     const common = useTranslations('common')
-    const status = receiptTransaction?.status ?? receiptStatus
+    const status = receiptTransaction?.status ?? historyFields?.status ?? receiptStatus
     const confirmed = type !== 'REQUEST' && status === 'completed'
     const showStatus = type !== 'REQUEST' && !confirmed
     const pointsDivRef = useRef<HTMLDivElement>(null)

@@ -388,6 +388,7 @@ describe('useBridgeOfframpFlow — submit path (Chip review round 4)', () => {
         expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xtx')
         await waitFor(() => expect(view.result.current.step).toBe('success'))
         expect(view.result.current.payoutCompleted).toBe(false)
+        expect(view.result.current.bankIntentId).toBe('offramp-intent-1')
         expect(mockApiFetch).not.toHaveBeenCalled()
     })
 

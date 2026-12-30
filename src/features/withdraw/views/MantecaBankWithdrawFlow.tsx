@@ -67,6 +67,7 @@ import { loadingStateContext } from '@/context/loadingStates.context'
 import { countryData } from '@/components/AddMoney/consts'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { formatCurrency } from '@/utils/general.utils'
+import { qrPaymentDisplayStatus } from '@/utils/qr-payment.utils'
 import { validateCbuCvuAlias } from '@/utils/withdraw.utils'
 import ValidatedInput from '@/components/Global/ValidatedInput'
 import AmountInput from '@/components/Global/AmountInput'
@@ -321,7 +322,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // submission. A hand-edited ?step=success (or =failure) with no completed
     // operation falls back to a working step (Chip review, PR #2917).
     const [outcome, setOutcome] = useState<MantecaOutcome>(null)
-    const [completedOnSubmit, setCompletedOnSubmit] = useState(false)
+    const [submittedStatus, setSubmittedStatus] = useState<string>()
     // Destination first; the rate is locked only after the amount is entered.
     const stepper = useFlowStepper({
         steps: WITHDRAW_MANTECA_STEPS,
@@ -1235,7 +1236,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 return
             }
 
-            setCompletedOnSubmit(result.data?.status === 'COMPLETED')
+            setSubmittedStatus(result.data?.status)
             setOutcome('success')
             void stepper.goTo('success')
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_COMPLETED, {
@@ -1310,7 +1311,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         resetSeed()
         setDestinationConfirmed(isSavedAccount)
         setOutcome(null)
-        setCompletedOnSubmit(false)
+        setSubmittedStatus(undefined)
         setCurrencyAmount(undefined)
         setUsdAmount(undefined)
         setAmountEnteredIn('local')
@@ -1432,8 +1433,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Use flowId as uniqueId to prevent cache collisions between different withdrawal flows
     const { pointsData, pointsDivRef } = usePointsCalculation(PointsAction.MANTECA_TRANSFER, usdAmount, true, flowId)
 
-    // The success step also shows accepted orders. Recovery sets bookedAmounts only for a matching COMPLETED row.
-    const confirmed = step === 'success' && !isPaymentStatusUnknown && (completedOnSubmit || bookedAmounts !== null)
+    // Manteca uses the same terminal statuses as QR payments. A provider order ID cannot resolve
+    // an OFFRAMP receipt. Recovery sets bookedAmounts only for a matching COMPLETED row.
+    const receiptStatus = bookedAmounts ? 'completed' : qrPaymentDisplayStatus(submittedStatus)
+    const confirmed = step === 'success' && !isPaymentStatusUnknown && receiptStatus === 'completed'
     const points = confirmed ? pointsData?.estimatedPoints : undefined
     usePointsConfetti(points, pointsDivRef)
 
@@ -1520,16 +1523,16 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 <NavHeader title={tNav(isFromSendFlow ? 'send' : 'withdraw')} />
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
                     <Card className="flex flex-row items-center gap-3 p-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex size-12 shrink-0 items-center justify-center">
                             {confirmed ? (
                                 <IconBubble className="app-success" icon="check" color="green" />
                             ) : (
-                                <Badge status="processing" type="icon" />
+                                <Badge status={receiptStatus} type="icon" />
                             )}
                         </div>
                         <div className="space-y-1">
                             <h1 className="text-body-s font-normal text-foreground-secondary">
-                                {confirmed ? t('manteca.youJustWithdrew') : tCommon(STATUS_LABEL_KEYS.processing)}
+                                {confirmed ? t('manteca.youJustWithdrew') : tCommon(STATUS_LABEL_KEYS[receiptStatus])}
                             </h1>
                             {/* The amounts come from the price lock or the booked withdrawal. */}
                             {successAmount && (

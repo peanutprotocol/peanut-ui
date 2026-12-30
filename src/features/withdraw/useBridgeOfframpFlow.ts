@@ -176,6 +176,7 @@ export function useBridgeOfframpFlow() {
     // The editable ?step=success cannot unlock it. Only the OFFRAMP intent proves completion.
     const [hasReceipt, setHasReceipt] = useState(false)
     const [payoutCompleted, setPayoutCompleted] = useState(false)
+    const [bankIntentId, setBankIntentId] = useState<string>()
     // A recovery could not confirm the outcome: the confirming screen shows
     // and the withdrawal is never offered again meanwhile.
     const [isPaymentStatusUnknown, setIsPaymentStatusUnknown] = useState(false)
@@ -299,7 +300,13 @@ export function useBridgeOfframpFlow() {
         walletAddress: address as Hash | undefined,
         readOrder: async (send) => {
             const order = await readOfframp(send)
-            return { ...order, show: () => setPayoutCompleted(order.state === 'completed') }
+            return {
+                ...order,
+                show: () => {
+                    setPayoutCompleted(order.state === 'completed')
+                    setBankIntentId(send.intentId ?? undefined)
+                },
+            }
         },
         recordPayment: confirmFoundDeposit,
         canResume: step === 'review',
@@ -772,6 +779,7 @@ export function useBridgeOfframpFlow() {
 
             // Confirm attaches the deposit hash. The bank payout can still be processing.
             setPayoutCompleted(false)
+            setBankIntentId(data.intentId ?? undefined)
             setHasReceipt(true)
             setExecutedAmountUsd(amountUsd)
             setExecutedPayout(payout)
@@ -866,6 +874,7 @@ export function useBridgeOfframpFlow() {
             isSpeedReady &&
             !pendingSend.isPending,
         payoutCompleted,
+        bankIntentId,
         executedAmountUsd,
         executedPayout,
         amountToWithdraw,
