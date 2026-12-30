@@ -90,10 +90,10 @@ export function RateConverterCard({
         flatFeeUsd: isUsdWithdrawal ? flatFeeLocal : 0,
         small: smallPayout,
     })
-    const pctFeeLocal = !pctFee ? 0 : isUsdWithdrawal ? payoutFees.pctUsd : parsedAmount * pctFee
+    const pctFeeLocal = !pctFee ? 0 : isUsdWithdrawal ? (payoutFees?.pctUsd ?? 0) : parsedAmount * pctFee
 
     const convertedAmount =
-        activeRate && activeRate > 0
+        activeRate && activeRate > 0 && payoutFees
             ? convertCurrencyAmount({
                   // the part of a small withdrawal is in dollars, before the rate
                   amount: parsedAmount - payoutFees.smallUsd,
@@ -247,7 +247,7 @@ export function RateConverterCard({
                 </div>
             )}
 
-            {smallPayout && payoutFees.smallUsd > 0 && (
+            {smallPayout && payoutFees && payoutFees.smallUsd > 0 && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={t('fees.rows.smallPayout', {

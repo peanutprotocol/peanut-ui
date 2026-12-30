@@ -288,6 +288,9 @@ describe('RateConverterCard with a fee on small withdrawals (TASK-26382)', () =>
     const output = () => screen.getByTestId('rates-converted-output')
 
     it.each([
+        ['0.50', '0', true],
+        ['1', '0', true],
+        ['1.01', '0.01', true],
         ['50', '49', true],
         ['99.99', '98.99', true],
         ['100', '100', false],
@@ -302,8 +305,23 @@ describe('RateConverterCard with a fee on small withdrawals (TASK-26382)', () =>
             />,
             { wrapper: IntlWrapper }
         )
-        expect(output()).toHaveTextContent(received)
+        expect(output()).toHaveTextContent(new RegExp(`^${received}$`))
         expect(screen.queryAllByText('Withdrawals below $100')).toHaveLength(isSmall ? 1 : 0)
+    })
+
+    // the search for the bank sum ended never above what a number holds in cents
+    it('has no estimate for a pasted amount too large to count', () => {
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={feeSchedule}
+                amount="12345678901234567"
+            />,
+            { wrapper: IntlWrapper }
+        )
+        expect(output()).toHaveTextContent('—')
     })
 
     it('says nothing when dollars are added', () => {

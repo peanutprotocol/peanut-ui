@@ -48,6 +48,8 @@ interface AmountInputProps {
     onBalanceFilled?: (value: string) => void
     /** A new value fills the balance as a tap on the balance row does (withdraw's "Withdraw $X", TASK-25467). */
     fillBalanceRequest?: number
+    /** What the line under the field states in the other currency, when a fee makes it another amount than the rate gives. */
+    pricedConversion?: string
     /** Called with the denomination symbol the user types in; a balance fill,
      *  a currency toggle or an `initialAmount` sync does not call it. */
     onAmountTyped?: (denomination: string) => void
@@ -86,6 +88,7 @@ const AmountInput = ({
     balanceFillAmount,
     onBalanceFilled,
     fillBalanceRequest,
+    pricedConversion,
     onAmountTyped,
     hideCurrencyToggle,
     hideBalance,
@@ -248,11 +251,12 @@ const AmountInput = ({
 
     // A cent-denominated line reads like every other amount: "0.10", "11", never
     // "0.1" (design.md, copy). A finer denomination keeps its own digits.
+    const statedAlternativeAmount = pricedConversion ?? rawAlternativeAmount
     const conversionLabel =
         denominations[alternativeDisplaySymbol]?.decimals === 2
-            ? rawAlternativeAmount === null
+            ? statedAlternativeAmount === null
                 ? '—'
-                : formatAmountNumber(rawAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
+                : formatAmountNumber(statedAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
             : alternativeDisplayValue
 
     // primaryDenomination.symbol is included: it decides which consumer gets the

@@ -270,7 +270,8 @@ export function getSmallPayout(
 
 /**
  * The fees inside a withdrawal of `totalUsd`, in dollars, as the API counts them: on what the bank gets, to the
- * cent, for the largest sum whose own total fits. `flatFeeUsd` is known before and only takes its room.
+ * cent, for the largest sum whose own total fits. `flatFeeUsd` is known before and only takes its room. A total
+ * under its fee brings the bank nothing and still names that fee. Null for a total too large to count in cents.
  */
 export function payoutFeesInTotal(
     totalUsd: number,
@@ -285,7 +286,7 @@ export function payoutFeesInTotal(
         flatFeeUsd?: number
         small?: { feeUsd: number; belowUsd: number } | null
     }
-): { pctUsd: number; smallUsd: number } {
+): { pctUsd: number; smallUsd: number } | null {
     const toCents = (usd: number) => Math.round(usd * 100)
     const bps = Math.round(pctFee * 10_000)
     const freeCents = toCents(monthlyFreeUsd)
@@ -296,6 +297,8 @@ export function payoutFeesInTotal(
             ? 0
             : Math.min(toCents(small.feeUsd), belowCents + pct(belowCents) - bank - pct(bank))
     const available = Math.max(0, toCents(totalUsd - flatFeeUsd))
+    // above it the search never ends: the midpoint of two sums rounds back to one of them
+    if (available * 10_000 > Number.MAX_SAFE_INTEGER) return null
     let bank = 0
     let tooMuch = available + 1
     while (tooMuch - bank > 1) {
@@ -303,7 +306,7 @@ export function payoutFeesInTotal(
         if (middle + pct(middle) + smallFee(middle) <= available) bank = middle
         else tooMuch = middle
     }
-    const smallCents = bank > 0 ? smallFee(bank) : 0
+    const smallCents = available > 0 ? smallFee(Math.max(bank, 1)) : 0
     return { pctUsd: bank > 0 && bps > 0 ? (available - bank - smallCents) / 100 : 0, smallUsd: smallCents / 100 }
 }
 

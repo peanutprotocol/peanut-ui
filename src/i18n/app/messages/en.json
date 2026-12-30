@@ -2871,7 +2871,7 @@
             "bankAccount": "Bank account",
             "transferProcessing": "Transfer processing",
             "confirmPending": "Your transfer is processing. Funds were sent on-chain successfully. This can take a few minutes to confirm. If you don't see the withdrawal in your activity within 30 minutes, please contact support.",
-            "feeUnavailable": "We could not read the fee. Try again in a moment.",
+            "feeUnavailable": "We could not read the fee.",
             "total": "Total"
         },
         "manteca": {

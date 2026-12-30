@@ -32,6 +32,7 @@ import { useWithdrawFlow } from './WithdrawFlowContext'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
 import { bankAmountCurrency, isUsdBankAccount, normalizeBankAmount } from './bank-amount'
 import { DEFAULT_USD_PAYOUT_SPEED } from './usd-payout-speed'
+import { useBalanceOffer } from './useBalanceOffer'
 import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
@@ -213,6 +214,8 @@ export function useWithdrawRootFlow() {
     // standard ACH's, which the review opens on; the backend counts it.
     const isUsdBank = selectedMethod?.type === 'bridge' && isUsdBankAccount(selectedBankAccount)
     const isUsdTotal = isUsdBank && isMaxWithdrawal
+    /** The balance the last fill took, in dollars: a balance that moves later is not what the user asked for. */
+    const [filledBalanceUsd, setFilledBalanceUsd] = useState<string | null>(null)
     const usdCents = isUsdBank ? usdAmountInCents(rawTokenAmount) : null
     const pricedCents = useDebounce(usdCents, 300)
     const usdPrice = useUsdPayoutSpeeds({
@@ -224,10 +227,18 @@ export function useWithdrawRootFlow() {
     const usdOption = usdPrice.options.find(({ speed }) => speed === DEFAULT_USD_PAYOUT_SPEED)
     const usdQuote = (pricedCents === usdCents && usdOption?.quote) || null
     // A small payout in another currency pays a flat fee on top of its price: the quote for the amount has it.
-    const convertedSum = !bankCurrency
+    // Dollars typed, and the whole balance, are a total: the fee comes out of them, as on the review.
+    const convertedTotal = !bankCurrency
         ? null
         : isBankFieldInUsd
-          ? { sourceAmount: usdAmountInCents(rawTokenAmount) ?? undefined }
+          ? usdAmountInCents(rawTokenAmount)
+          : isMaxWithdrawal
+            ? filledBalanceUsd
+            : null
+    const convertedSum = !bankCurrency
+        ? null
+        : isBankFieldInUsd || convertedTotal
+          ? { sourceAmount: convertedTotal ?? undefined }
           : { destinationAmount: destinationAmount || undefined }
     const convertedKey = JSON.stringify(convertedSum)
     const pricedKey = useDebounce(convertedKey, 300)
@@ -270,8 +281,9 @@ export function useWithdrawRootFlow() {
     // currency: exactly 50 MXN passes (TASK-23054). The USD floor above still
     // applies to what it converts to. Shared with the submit-side re-check in
     // useBridgeOfframpFlow.
-    const belowBankMinimum =
-        !!bankCurrency && !!destinationAmount && !meetsBankPayoutMinimum(Number(destinationAmount), bankCurrency)
+    // Out of a total the bank gets what the quote says, less than the rate alone gives.
+    const bankPayout = (convertedTotal && isConvertedPriced && convertedQuote?.destinationAmount) || destinationAmount
+    const belowBankMinimum = !!bankCurrency && !!bankPayout && !meetsBankPayoutMinimum(Number(bankPayout), bankCurrency)
 
     // validate against user's limits for bank withdrawals
     // note: crypto withdrawals don't have fiat limits
@@ -378,9 +390,10 @@ export function useWithdrawRootFlow() {
     const handleBalanceFilled = useCallback(
         (value: string) => {
             filledFromBalanceRef.current = value
+            setFilledBalanceUsd(usdAmountInCents(String(maxDecimalAmount)))
             setIsMaxWithdrawal(true)
         },
-        [setIsMaxWithdrawal]
+        [setIsMaxWithdrawal, maxDecimalAmount]
     )
 
     const handleAmountChange = useCallback(
@@ -392,7 +405,8 @@ export function useWithdrawRootFlow() {
             }
             setRawTokenAmount(newValue)
 
-            if (newValue !== filledFromBalanceRef.current) {
+            // a field in the bank's currency is filled in it: handleDestinationAmountChange compares that
+            if (!bankCurrency && newValue !== filledFromBalanceRef.current) {
                 filledFromBalanceRef.current = null
                 setIsMaxWithdrawal(false)
             }
@@ -436,6 +450,10 @@ export function useWithdrawRootFlow() {
 
     const handleDestinationAmountChange = useCallback(
         (value: string) => {
+            if (value !== filledFromBalanceRef.current) {
+                filledFromBalanceRef.current = null
+                setIsMaxWithdrawal(false)
+            }
             // "90." or ".5" mid-typing is stored the way the quote API accepts it
             const next = normalizeBankAmount(value) ?? ''
             // The field re-reports an unchanged amount when the quote rate refreshes.
@@ -444,7 +462,7 @@ export function useWithdrawRootFlow() {
             if (next === destinationAmount) return
             trackUrlWrite(setDestinationAmount(next || null))
         },
-        [setDestinationAmount, destinationAmount, trackUrlWrite]
+        [setDestinationAmount, destinationAmount, trackUrlWrite, setIsMaxWithdrawal]
     )
 
     // only validate when rawTokenAmount changes and we're on the amount step
@@ -467,8 +485,11 @@ export function useWithdrawRootFlow() {
             const params = new URLSearchParams()
             for (const [key, value] of Object.entries(extra ?? {})) params.set(key, value)
             if (isFromSendFlow && methodParam && !params.has('method')) params.set('method', methodParam)
-            // a bank-currency amount is handed on as typed; the review quotes its USDC
-            if (bankCurrency && !isBankFieldInUsd) {
+            // a bank-currency amount is handed on as typed, and the review quotes its USDC; the whole
+            // balance is handed on as the total
+            if (convertedTotal && !isBankFieldInUsd) {
+                params.set('amount', convertedTotal)
+            } else if (bankCurrency && !isBankFieldInUsd) {
                 if (destinationAmount) params.set('destinationAmount', destinationAmount)
             } else if (isUsdBank && !isUsdTotal) {
                 if (usdCents) params.set('destinationAmount', usdCents)
@@ -484,6 +505,7 @@ export function useWithdrawRootFlow() {
             rawTokenAmount,
             bankCurrency,
             destinationAmount,
+            convertedTotal,
             isBankFieldInUsd,
             isUsdBank,
             isUsdTotal,
@@ -670,18 +692,15 @@ export function useWithdrawRootFlow() {
         },
     })
     const [fillBalanceRequest, setFillBalanceRequest] = useState(0)
-    // "Withdraw $<balance>" only when that amount can go: at or above the USD floor and the bank's own
-    // payout minimum (Chip on ui#4340). The field fills it in the currency it shows, so a bank field
-    // toggled to USD offers nothing.
+    // "Withdraw $<balance>" only when that amount can go: at or above the USD floor, and priced at or above
+    // the bank's own payout minimum (Chip on ui#4340). The field fills it in the currency it shows, so a
+    // bank field toggled to USD offers nothing.
     const flooredBalanceUsd = Math.floor(maxDecimalAmount * 100) / 100
-    const balanceOfferUsd =
-        !isBankFieldInUsd &&
-        flooredBalanceUsd >= Math.max(minUsdAmount, isUsdBank ? Number(usdOption?.minimumUsd ?? 0) : 0) &&
-        (!bankCurrency ||
-            (!!bankRate.quote?.rate &&
-                meetsBankPayoutMinimum(flooredBalanceUsd * Number(bankRate.quote.rate), bankCurrency)))
-            ? flooredBalanceUsd
-            : 0
+    const balanceOfferUsd = !isBankFieldInUsd && flooredBalanceUsd >= minUsdAmount ? flooredBalanceUsd : 0
+    const balanceOffer = useBalanceOffer({
+        currency: isUsdBank ? 'usd' : bankCurrency,
+        balanceUsd: isShort ? balanceOfferUsd : undefined,
+    })
     const shortfall: WithdrawShortfall | undefined = isShort
         ? {
               gapUsd: addMoney.gapUsd,
@@ -690,7 +709,8 @@ export function useWithdrawRootFlow() {
                   keepWithdrawAddMoneyReturn({ method: selectedMethod, account: selectedBankAccount })
                   addMoney.openAddMoney()
               },
-              balanceUsd: balanceOfferUsd,
+              balanceUsd: balanceOffer || !(isUsdBank || bankCurrency) ? balanceOfferUsd : 0,
+              bankGets: balanceOffer?.bankGets,
               onWithdrawBalance: () => {
                   // the field can hold this number already, then no change clears the error that blocks Continue
                   setError({ showError: false, errorMessage: '' })

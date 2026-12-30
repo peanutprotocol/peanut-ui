@@ -2871,7 +2871,7 @@
             "bankAccount": "银行账户",
             "transferProcessing": "提现处理中",
             "confirmPending": "你的转账正在处理中。资金已成功在链上发送。确认可能需要几分钟。如果 30 分钟内未在交易记录中看到该笔提现，请联系客服。",
-            "feeUnavailable": "无法读取手续费。请稍后再试。",
+            "feeUnavailable": "无法读取手续费。",
             "total": "总计"
         },
         "manteca": {

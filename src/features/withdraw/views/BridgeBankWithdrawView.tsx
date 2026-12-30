@@ -29,7 +29,8 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
-import { bankBalanceOffer } from '@/features/withdraw/amount-validation'
+import { BRIDGE_OFFRAMP_MIN_USD, spendableBalanceOffer } from '@/features/withdraw/amount-validation'
+import { useBalanceOffer } from '@/features/withdraw/useBalanceOffer'
 
 /**
  * Bridge bank-withdraw review page. Steps live in the URL
@@ -90,6 +91,12 @@ export default function BridgeBankWithdrawView() {
         flow.spendableBalance === undefined
             ? undefined
             : Math.min(Number(formatUnits(flow.spendableBalance, PEANUT_WALLET_TOKEN_DECIMALS)), amountUsd)
+    const balanceOfferUsd = spendableBalanceOffer(spendableOfferUsd, BRIDGE_OFFRAMP_MIN_USD)
+    const balanceOffer = useBalanceOffer({
+        currency: flow.payout?.currency ?? null,
+        balanceUsd: flow.balanceErrorMessage ? balanceOfferUsd : undefined,
+        speed: flow.usdSpeed?.selected,
+    })
 
     if (flow.savedAccountReadFailed) return <BackendErrorScreen reason="fetch_error" />
     if (!bankAccount || !flow.payout) {
@@ -104,11 +111,9 @@ export default function BridgeBankWithdrawView() {
         executedPayout.currency.toLowerCase() === 'usd' &&
         !!executedPayout.amount &&
         Number(executedPayout.amount) !== Number(flow.executedAmountUsd)
-    const secondDollarLine = !isFeeInDollars
-        ? undefined
-        : executedPayout.enteredInBankCurrency
-          ? `${t('bank.total')}: ${formatBankAmount(flow.executedAmountUsd ?? '', 'USD')}`
-          : `${t('bank.bankReceives')}: ${formatBankAmount(executedPayout.amount ?? '', 'USD')}`
+    const totalLine = isFeeInDollars
+        ? `${t('bank.total')}: ${formatBankAmount(flow.executedAmountUsd ?? '', 'USD')}`
+        : undefined
 
     // A recovery could not confirm the withdrawal: show confirming copy and keep
     // Pay off. When recovery HAS confirmed completion (step === 'success' &&
@@ -180,7 +185,8 @@ export default function BridgeBankWithdrawView() {
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
                     addMoney={addMoney}
-                    spendBalanceUsd={bankBalanceOffer(spendableOfferUsd, flow.payout.currency, flow.payout.rate)}
+                    spendBalanceUsd={balanceOffer ? balanceOfferUsd : undefined}
+                    spendBalanceBankGets={balanceOffer?.bankGets}
                     onSpendBalance={(usd) => flow.setAmountUsd(usd.toFixed(2))}
                 />
             )}
@@ -190,7 +196,7 @@ export default function BridgeBankWithdrawView() {
                     isWithdrawFlow
                     isFromSendFlow={fromSendFlow}
                     currencyAmount={successAmounts?.headline}
-                    secondaryAmount={successAmounts ? (successAmounts.secondary ?? secondDollarLine) : undefined}
+                    secondaryAmount={successAmounts ? (successAmounts.secondary ?? totalLine) : undefined}
                     message={bankAccount ? shortenStringLong(bankAccount.identifier.toUpperCase()) : ''}
                     points={flow.pointsData?.estimatedPoints}
                     providerId={providerId}

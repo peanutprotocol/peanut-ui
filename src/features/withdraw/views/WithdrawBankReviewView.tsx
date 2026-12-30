@@ -27,7 +27,6 @@ import {
 } from '@/features/withdraw/bank-reference'
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
-import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps } from '@/features/limits/utils'
 import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
@@ -106,6 +105,8 @@ interface WithdrawBankReviewViewProps {
     addMoney: ReturnType<typeof useAddMoneyAction>
     /** "Withdraw $<balance>": the balance it offers, undefined to hide it */
     spendBalanceUsd?: number
+    /** What the bank gets of that balance: the button names it. */
+    spendBalanceBankGets?: string
     onSpendBalance: (usd: number) => void
 }
 
@@ -138,6 +139,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     providerId,
     addMoney,
     spendBalanceUsd,
+    spendBalanceBankGets,
     onSpendBalance,
 }) => {
     // a half-typed reference is not an error yet — name the problem on blur
@@ -146,6 +148,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
     const tManteca = useTranslations('addMoney.manteca')
+    const tLimits = useTranslations('limits.warningCard')
 
     // The flag is the account's own country, read off the IBAN, not the one
     // picked upstream (QA round 3, W1). The country never picks the currency:
@@ -156,7 +159,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
         ''
     ).toLowerCase()
 
-    const { headline, secondary } = payoutAmounts(amount, payout)
+    // until the bank amount is known the total would stand in its place
+    const { headline, secondary } = payout.amount ? payoutAmounts(amount, payout) : { headline: '-' }
     // who the bank shows as the sender is a fact about the provider: its sheet says it
     const senderNoteKey = payoutNoteKey === 'payoutReferenceReplacesDefaultSepa' ? null : payoutNoteKey
     const usdFeeParts = usdSpeed?.options.find(({ speed }) => speed === usdSpeed.selected)?.feeParts
@@ -176,17 +180,17 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const isCostLoading = usdSpeed ? usdSpeed.isFeeLoading : isRateLoading
     // a dollar total without its fee read would look like the price
     const isPriced = !!amount && (!usdSpeed || !!usdSpeed.quote)
-    const feeText = !usdSpeed
-        ? formatBankAmount(convertedFeeUsd ?? 0, 'USD')
-        : !usdSpeed.quote
-          ? '-'
-          : Number(usdSpeed.quote.feeUsd) > 0
-            ? formatBankAmount(Number(usdSpeed.quote.feeUsd), 'USD')
-            : t('bank.speedFree')
+    const feeUsd = usdSpeed ? usdSpeed.quote?.feeUsd : convertedFeeUsd
+    const feeText = !feeUsd ? '-' : Number(feeUsd) > 0 ? formatBankAmount(feeUsd, 'USD') : t('bank.speedFree')
 
-    const limitsCardProps = limitsValidation?.isBlocking
-        ? getLimitsWarningCardProps({ validation: limitsValidation, flowType: 'offramp', currency: 'USD' })
-        : null
+    // the amount step has the full card: only a fee that a speed adds gets a review here
+    const limitAmount = limitsValidation?.isBlocking
+        ? getLimitsWarningCardProps({
+              validation: limitsValidation,
+              flowType: 'offramp',
+              currency: 'USD',
+          })?.items.find(({ kind }) => kind === 'limit-amount')?.amount
+        : undefined
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
         if (!referenceSpec) return undefined
@@ -307,12 +311,15 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                             label={t('bank.bankReceives')}
                             value={payout.amount ? formatBankAmount(payout.amount, payout.currency) : '-'}
                         />
-                        <DataRow
-                            loading={isCostLoading}
-                            label={t('bank.fee')}
-                            moreInfoText={usdFeeInfo || undefined}
-                            value={feeText}
-                        />
+                        {/* only a small converted payout has a fee of its own: Peanut's other part is in the rate */}
+                        {(usdSpeed || convertedFeeUsd !== null) && (
+                            <DataRow
+                                loading={isCostLoading}
+                                label={t('bank.fee')}
+                                moreInfoText={usdFeeInfo || undefined}
+                                value={feeText}
+                            />
+                        )}
                         <DataRow
                             loading={isCostLoading}
                             label={t('bank.total')}
@@ -368,7 +375,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
             {(usdSpeed?.hasPayoutFee || convertedFeeUsd !== null) && <UpdatedTermsLine />}
-            {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
+            {limitAmount && <Callout priority="error">{tLimits('withdrawUpTo', { amount: limitAmount })}</Callout>}
             {onRetryQuote && (
                 <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />
             )}
@@ -399,6 +406,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     short={!!balanceErrorMessage}
                     addMoney={addMoney}
                     balanceUsd={spendBalanceUsd}
+                    bankGets={spendBalanceBankGets}
                     onSpendBalance={onSpendBalance}
                     fromSendFlow={fromSendFlow}
                     testId="withdraw-bank-add-money"

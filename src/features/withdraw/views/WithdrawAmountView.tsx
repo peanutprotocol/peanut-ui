@@ -47,6 +47,8 @@ interface WithdrawAmountViewProps {
         /** Destination units per 1 USD, fees included. */
         rate: number
         initialAmount: string
+        /** The field takes the USD amount now. */
+        isInUsd: boolean
         /** 'USD' when the user had toggled the field to USD; `initialAmount` is then the USD. */
         initialDenomination: string
         onAmountChange: (value: string) => void
@@ -123,6 +125,14 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             secondaryDenomination={{ symbol: 'USD', price: 1, decimals: 2 }}
                             // the quote rounds the USDC up to the cent; the line and the balance check match it
                             roundSecondaryUp
+                            // with a fee, the other side of the conversion is what the rows below state
+                            pricedConversion={
+                                cost && Number(cost.feeUsd) > 0
+                                    ? bankAmount.isInUsd
+                                        ? cost.bankReceives
+                                        : cost.totalUsd
+                                    : undefined
+                            }
                             walletBalance={walletBalance}
                             // the balance row is USD and the field is the bank currency:
                             // floor the USD to cents first so the fill never quotes above it

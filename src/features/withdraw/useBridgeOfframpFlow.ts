@@ -396,6 +396,8 @@ export function useBridgeOfframpFlow() {
     const amountToWithdraw =
         held?.request.amount ??
         (bankCurrency ? (quote?.sourceAmount ?? '') : usdBankSum ? (usdQuote?.totalUsd ?? '') : (usdCents ?? usdAmount))
+    /** The fee on the review, of a payout in any currency; null while it is not known. */
+    const chargedFeeUsd = isUsdPayout ? speedFeeUsd : (quote?.feeUsd ?? null)
     // the refusal was for one speed: when another is on the review (a tap, or the wire no longer
     // covers its fee), that one may still go out, and the old message is not about it
     const refusalIsStale = refusedAmount !== null && refusedAmount.speed !== speed
@@ -428,12 +430,12 @@ export function useBridgeOfframpFlow() {
         // a USD payout converts nothing: what the bank gets is the sum typed, or the total less the fee
         if (!accountCurrency) {
             const amount = usdBankSum ?? usdQuote?.bankReceivesUsd
-            return { currency, bankConvertsTo, amount, enteredInBankCurrency: !!usdBankSum }
+            return { currency, bankConvertsTo, amount }
         }
         const rate = quote?.rate
         // the bank amount typed, or the API's payout for the USDC typed
         const amount = bankCurrency ? destinationAmount : rate ? quote?.destinationAmount : undefined
-        return { currency, bankConvertsTo, rate, amount, enteredInBankCurrency: !!bankCurrency }
+        return { currency, bankConvertsTo, rate, amount }
     }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, quote, usdBankSum, usdQuote])
     const payoutId = payout ? `${Number(payout.amount)} ${payout.currency}` : ''
     // the fee can bring the total over the limit that the typed amount met
@@ -592,7 +594,7 @@ export function useBridgeOfframpFlow() {
             if (remedy === 'accept-tos') {
                 // just accepted, and the account does not show it yet: the same terms again cannot help
                 if (afterTos) return
-                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd, debitUsd: amountToWithdraw, payout: payoutId }
+                tapBeforeTos.current = { speed, feeUsd: chargedFeeUsd, debitUsd: amountToWithdraw, payout: payoutId }
                 setSubmitted(
                     bankAccount && speed ? { accountId: bankAccount.id, amountId: typedAmountId, speed } : null
                 )
@@ -625,7 +627,7 @@ export function useBridgeOfframpFlow() {
         // The user confirmed the review from before the terms step: a fee read since then, or a debit
         // that moved with the quote, needs a new tap.
         const tapped = afterTos ? tapBeforeTos.current : null
-        const isFeeUnknownNow = speedFeeUsd === null && !!tapped && tapped.feeUsd !== null
+        const isFeeUnknownNow = chargedFeeUsd === null && !!tapped && tapped.feeUsd !== null
         const isDebitNew = !!tapped && Number(tapped.debitUsd) !== Number(amountToWithdraw)
         if (
             tapped &&
@@ -633,7 +635,7 @@ export function useBridgeOfframpFlow() {
                 tapped.payout !== payoutId ||
                 isFeeUnknownNow ||
                 tapped.speed !== speed ||
-                Number(tapped.feeUsd) !== Number(speedFeeUsd))
+                Number(tapped.feeUsd) !== Number(chargedFeeUsd))
         ) {
             setIsFeeChange(true)
             // the notice is about the speed on the review now, which can be another one than the tapped
