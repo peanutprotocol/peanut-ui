@@ -5741,7 +5741,7 @@
                 "why": "Un pago único de otra persona tiene un límite de {cap}. Una empresa puede pagar cualquier monto. Para recibir más de {cap} de una persona en un solo pago, escribe a soporte."
             },
             "individualCapFamily": {
-                "label": "Familia",
+                "label": "Familia, mismo apellido",
                 "value": "Cualquier monto",
                 "why": "Los familiares con tu mismo apellido pueden pagar cualquier monto. El resto tiene el límite por transferencia."
             },

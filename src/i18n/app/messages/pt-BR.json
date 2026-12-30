@@ -5741,7 +5741,7 @@
                 "why": "Um pagamento único de outra pessoa tem limite de {cap}. Uma empresa pode pagar qualquer valor. Para receber mais de {cap} de uma pessoa em um único pagamento, fale com o suporte."
             },
             "individualCapFamily": {
-                "label": "Família",
+                "label": "Família, mesmo sobrenome",
                 "value": "Qualquer valor",
                 "why": "Familiares com o mesmo sobrenome que você podem pagar qualquer valor. Os demais têm o limite por transferência."
             },
