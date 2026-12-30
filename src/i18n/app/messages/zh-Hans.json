@@ -5812,7 +5812,9 @@
         },
         "payers": {
             "onlyYou": "仅限你本人付款",
-            "onlyYouAndBusinesses": "仅限你本人和企业付款"
+            "onlyYouAndBusinesses": "仅限你本人和企业付款",
+            "onlyYouAndBusinessesFrom": "仅限你本人和企业付款，最低 {min}",
+            "from": "最低金额：{min}"
         }
     },
     "provider": {

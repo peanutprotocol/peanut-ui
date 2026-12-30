@@ -483,7 +483,7 @@ describe('bank views', () => {
             ACH_US: { ...ACH_ACCOUNT, matching: { nameOnAccount: 'user', sender: 'own-name-only' } },
         }
         const details = openOnlyAccount('USD')
-        expect(within(details).getByText('payers.onlyYou')).toBeInTheDocument()
+        expect(within(details).getByText(/^payers\.onlyYou\b/)).toBeInTheDocument()
     })
 
     it('shows the skeleton while the account opens, with no "sent" to tap yet', () => {
