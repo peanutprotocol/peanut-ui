@@ -358,13 +358,23 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-paused': fixture(
         'accounts',
-        'No money arrived in the EUR account, so it is paused: its row offers Switch on.',
+        'The EUR account was not used, so it is paused: its row offers Switch it on.',
         {
             residence: 'DE',
             bank: { EUR: ON },
             accounts: {
                 accountLimit: 1,
                 accountsHeld: 0,
+                unavailable: [
+                    {
+                        railId: 'bridge.bank_transfer_co',
+                        method: 'BANK_TRANSFER_CO',
+                        country: 'CO',
+                        currency: 'COP',
+                        reason: 'not-offered',
+                        cause: 'paused',
+                    },
+                ],
                 claimable: [
                     {
                         ...CLAIMABLE_EUR,

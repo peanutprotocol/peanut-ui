@@ -2687,6 +2687,9 @@
         "pay": {
             "renewalValue": "Solo si la elegís",
             "ifNotPaid": "Si no pagás"
+        },
+        "payers": {
+            "onlyYouAndBusinessesFrom": "Solo vos y empresas, desde {min}"
         }
     },
     "provider": {

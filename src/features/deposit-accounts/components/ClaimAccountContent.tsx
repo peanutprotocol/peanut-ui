@@ -26,6 +26,9 @@ import { AccountWait } from './AccountWait'
 import { DepositLimitsAccordionItem } from './DepositLimitsAccordionItem'
 import { TermRows } from './TermRows'
 
+/** the size of the payment screen, so both "switch it on" screens carry the same one-line title */
+const PAUSED_TITLE_CLASSES = 'py-2 text-heading-xs md:py-1 md:text-heading-s'
+
 /**
  * The claim step — the one screen where the user decides to hold an account.
  *
@@ -138,7 +141,7 @@ export function ClaimAccountContent({
     if (paused?.switchingOn) {
         return (
             <PageStack>
-                <NavHeader title={t('paused.titleBar')} onPrev={onBack} />
+                <NavHeader title={t('paused.titleBar')} titleClassName={PAUSED_TITLE_CLASSES} onPrev={onBack} />
                 <AccountWait
                     icon="clock"
                     title={t('paused.switchingTitle', { currency })}
@@ -166,7 +169,11 @@ export function ClaimAccountContent({
 
     return (
         <PageStack>
-            <NavHeader title={t(paused ? 'paused.titleBar' : 'title')} onPrev={onBack} />
+            <NavHeader
+                title={t(paused ? 'paused.titleBar' : 'title')}
+                titleClassName={paused ? PAUSED_TITLE_CLASSES : undefined}
+                onPrev={onBack}
+            />
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"

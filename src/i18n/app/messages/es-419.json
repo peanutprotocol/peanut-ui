@@ -5714,7 +5714,7 @@
             },
             "ownOrBusinessAny": {
                 "label": "Tú y empresas",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contacta a soporte antes de enviar más de US$100.000."
             },
             "ownAccount": {
@@ -5734,7 +5734,7 @@
             },
             "businessAny": {
                 "label": "Una empresa",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Un pago de una empresa no tiene límite. El sueldo y las facturas pasan sin cambios."
             },
             "businessNotYet": {
@@ -5749,7 +5749,7 @@
             },
             "individualAny": {
                 "label": "Otros",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Se aceptan pagos de otras personas en esta moneda, así que puedes dar estos datos a quien te pague."
             },
             "individualCap": {
@@ -5758,8 +5758,8 @@
                 "why": "Un pago único de otra persona tiene un límite de {cap}. Una empresa puede pagar cualquier monto. Para recibir más de {cap} de una persona en un solo pago, escribe a soporte."
             },
             "individualCapFamily": {
-                "label": "Familia",
-                "value": "Cualquier monto",
+                "label": "Familia, mismo apellido",
+                "value": "Sin límite",
                 "why": "Los familiares con tu mismo apellido pueden pagar cualquier monto. El resto tiene el límite por transferencia."
             },
             "individualVolume": {
@@ -5829,7 +5829,9 @@
         },
         "payers": {
             "onlyYou": "Solo acepta pagos tuyos",
-            "onlyYouAndBusinesses": "Solo acepta pagos tuyos y de empresas"
+            "onlyYouAndBusinesses": "Solo acepta pagos tuyos y de empresas",
+            "onlyYouAndBusinessesFrom": "Solo tú y empresas, desde {min}",
+            "from": "Mínimo: {min}"
         },
         "paused": {
             "title": "Cuenta en {currency} en pausa",
@@ -5839,7 +5841,7 @@
             "providerTerms": "Al activarla, aceptas los <terms>{termsName}</terms>.",
             "balanceSafe": "No cambia",
             "paymentsTo": "Pagos a esta cuenta",
-            "paymentsReturn": "Vuelven a quien los envió",
+            "paymentsReturn": "Se devuelven",
             "detailsMayChange": "Pueden cambiar",
             "titleBar": "Reactivar la cuenta"
         },

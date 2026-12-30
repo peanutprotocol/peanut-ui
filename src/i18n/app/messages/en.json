@@ -5758,7 +5758,7 @@
                 "why": "A single payment from another person is capped at {cap}. A business can pay any amount. To receive more than {cap} from one person in a single payment, contact support."
             },
             "individualCapFamily": {
-                "label": "Family",
+                "label": "Family, same surname",
                 "value": "Any amount",
                 "why": "Family members with the same surname as you can pay any amount. Everyone else has the limit per transfer."
             },
@@ -5829,7 +5829,9 @@
         },
         "payers": {
             "onlyYou": "Only you can pay in",
-            "onlyYouAndBusinesses": "Only you and businesses can pay in"
+            "onlyYouAndBusinesses": "Only you and businesses can pay in",
+            "onlyYouAndBusinessesFrom": "Only you and businesses, from {min}",
+            "from": "Minimum: {min}"
         },
         "paused": {
             "title": "{currency} account paused",
@@ -5841,7 +5843,7 @@
             "paymentsTo": "Payments to it",
             "paymentsReturn": "Back to the sender",
             "detailsMayChange": "Can change",
-            "titleBar": "Switch the account on"
+            "titleBar": "Switch account on"
         },
         "pay": {
             "price": "Price",

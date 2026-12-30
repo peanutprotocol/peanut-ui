@@ -281,7 +281,7 @@ describe('the claim screen when the backend previewed the terms', () => {
     it('states the Colombian terms in the lines the details screen uses', () => {
         claim({ rail: DEPOSIT_RAILS.BANK_TRANSFER_CO, terms: CLAIMABLE_COP })
         // before the tap that opens anything
-        expect(screen.getByText(payers.onlyYouAndBusinesses)).toBeInTheDocument()
+        expect(screen.getByText(/^Only you and businesses, from .*100$/)).toBeInTheDocument()
         openWhoCanPay()
 
         expect(screen.getByText(rules.youAndBusinesses.label)).toBeInTheDocument()
