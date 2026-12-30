@@ -61,6 +61,11 @@ export function claimErrorOffersSupport(key: ClaimErrorKey): boolean {
     return OFFERS_SUPPORT.has(key)
 }
 
+/** The provider said no and says it again to the same tap, so the screen offers a person and no retry. */
+export function claimRefusedForGood(key: ClaimErrorKey): boolean {
+    return key === 'providerRefused'
+}
+
 /** The provider has not said yet whether it opened the account. The same tap settles it a few minutes later. */
 export function claimStillWaiting(code: string | undefined): boolean {
     return code === API_ERROR_CODES.DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT

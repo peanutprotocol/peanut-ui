@@ -9,7 +9,13 @@ import { trackAddressStepApproved, trackAddressStepStarted, trackDetailsViewed, 
 import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
-import { claimErrorKey, claimErrorOffersSupport, claimRailPaused, claimStillWaiting } from '../claimErrors'
+import {
+    claimErrorKey,
+    claimErrorOffersSupport,
+    claimRailPaused,
+    claimRefusedForGood,
+    claimStillWaiting,
+} from '../claimErrors'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -506,6 +512,7 @@ export function DepositAccountsFlow({
                         : undefined
                 }
                 isWaiting={claimStillWaiting(failure?.code)}
+                isRefused={!!failure && claimRefusedForGood(claimErrorKey(failure.code, failure.status))}
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
                 onTopUp={terms?.swapFrom && hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}

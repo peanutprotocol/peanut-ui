@@ -8704,7 +8704,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'get-paid-claim-closed-unused': {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
-        about: 'The last euro account closed because no money arrived: the step says so and offers a new one.',
+        about: 'The last euro account closed because it was not used: the step says so and offers a new one.',
         responses: {
             ...VA_READY_RESPONSE,
             'GET /users/deposit-accounts': {

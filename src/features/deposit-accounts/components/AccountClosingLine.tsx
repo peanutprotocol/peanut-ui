@@ -9,7 +9,7 @@ import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { useKeepDepositAccount } from '../useKeepDepositAccount'
 
 /**
- * The day an account closes because no money arrived, and the one way to keep it.
+ * The day an account closes because nobody used it, and the one way to keep it.
  * The email and the push tell its owner; this is only where they can act on it, so
  * it is the last line of the screen and gone once it is kept. Their link carries `closing=1`,
  * and then the screen opens at this line.
@@ -31,11 +31,10 @@ function KeepLine({ accountId, closesAt }: { accountId: string; closesAt: string
     return (
         <div
             ref={line}
-            className="flex items-center justify-center gap-2 text-body-xs text-foreground-secondary"
+            className="flex flex-col items-center gap-2 text-body-xs text-foreground-secondary"
             data-testid="deposit-account-closing"
         >
             <span>{t('list.closesOn', { day: formatEffectiveDate(closesAt, locale) ?? '' })}</span>
-            <span aria-hidden>·</span>
             <LinkButton onClick={() => keep.mutate()} disabled={keep.isPending}>
                 {t('details.closingKeep')}
             </LinkButton>
