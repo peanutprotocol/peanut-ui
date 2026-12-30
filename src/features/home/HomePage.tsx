@@ -14,6 +14,7 @@ import { useHomeFlow } from './useHomeFlow'
 import { BalanceSection } from './views/BalanceSection'
 import { WrappedGiftLink } from './views/WrappedGiftLink'
 import { useWrappedArrival } from '@/features/wrapped/useWrappedArrival'
+import { useWrappedPreload } from '@/features/wrapped/useWrappedPreload'
 import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -54,6 +55,8 @@ export function HomePage() {
     const addMoney = useAddMoneyReadiness(!!address)
     useHomeViewAnalytics(isPageLoading)
     useWrappedArrival(!isPageLoading)
+    // not before the live profile: the recap counts its badges and friends
+    useWrappedPreload(showWrapped && isUserLive)
     const wrappedInvitedAt = useRef<number | null>(null)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(

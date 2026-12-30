@@ -18,11 +18,14 @@ import styles from './wrapped.module.css'
 export function Wrapped() {
     const t = useTranslations('wrapped')
     const { user, fetchUser } = useAuth()
-    const { facts, error, tooLong, retry, ineligible } = useWrappedFacts()
+    const { facts, unwrap, error, tooLong, retry, ineligible } = useWrappedFacts()
     const back = useSafeBack('/home')
     const exit = useGiftNavigation(back)
     const userId = user?.user.userId
-    const opened = useCallback(() => updateUserPreferences(userId, { wrappedOpened: true }), [userId])
+    const opened = useCallback(() => {
+        unwrap()
+        updateUserPreferences(userId, { wrappedOpened: true })
+    }, [unwrap, userId])
     const code = facts && badgeCode(facts)
     const badge = badgeTitle(user?.user.badges)
     const claim = useCallback(async () => {

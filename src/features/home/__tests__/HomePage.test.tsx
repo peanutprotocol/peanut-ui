@@ -14,6 +14,8 @@ let mockFlow: {
     userId?: string
     username?: string
     isBalanceSettled?: boolean
+    showWrapped?: boolean
+    isUserLive?: boolean
 }
 jest.mock('../useHomeFlow', () => ({
     useHomeFlow: () => ({
@@ -35,6 +37,10 @@ jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
 }))
 jest.mock('../useHomeViewAnalytics', () => ({ useHomeViewAnalytics: () => {} }))
 jest.mock('@/features/wrapped/useWrappedArrival', () => ({ useWrappedArrival: () => {} }))
+const mockPreload = jest.fn()
+jest.mock('@/features/wrapped/useWrappedPreload', () => ({
+    useWrappedPreload: (ready: boolean) => mockPreload(ready),
+}))
 jest.mock('@/features/add-money/verified/useBankReadyReminder', () => ({ useBankReadyReminder: () => {} }))
 jest.mock('@/features/attention/AttentionZone', () => ({ HomeAttention: () => <div>attention-zone</div> }))
 const mockHistory = jest.fn()
@@ -112,4 +118,14 @@ it('hands identity verification to the balance section', () => {
     expect(mockBalanceSection).toHaveBeenCalledWith(
         expect.objectContaining({ isVerified: true, balance: 0n, isSettled: false, isStale: false })
     )
+})
+
+it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+])('reads Wrapped ahead with the gift (%p) and the live profile (%p): %p', (showWrapped, isUserLive, ready) => {
+    mockFlow = { isOnboardingComplete: true, isActivated: true, isPageLoading: true, showWrapped, isUserLive }
+    render(<HomePage />)
+    expect(mockPreload).toHaveBeenLastCalledWith(ready)
 })
