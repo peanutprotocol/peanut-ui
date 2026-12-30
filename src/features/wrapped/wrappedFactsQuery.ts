@@ -7,9 +7,9 @@ import { computeWrappedFacts, type WrappedFacts } from './facts'
 
 // the most the API serves
 const PAGE_SIZE = 100
-// 30 pages hold 3,000 rows, and three more allow for windows that end on a part-filled page. Never show partial counts.
-// Even with two retries for every page this is 99 requests; the API allows 120 a minute.
-export const MAX_WRAPPED_PAGES = 33
+// 30 pages hold 3,000 rows, and four more allow for windows that share rows and end on a part-filled page.
+// Never show partial counts. Even with two retries for every page this is 102 requests; the API allows 120 a minute.
+export const MAX_WRAPPED_PAGES = 34
 // The API filters on creation, the facts count by settlement: half a year keeps whatever settled late.
 const HISTORY_FROM = '2025-07-01T00:00:00.000Z'
 // Where the rest of a long history is cut, as shares of its span from the oldest end.
@@ -31,6 +31,24 @@ function splitRest(reached: Date | string | undefined, joined: Date | string): H
     const end = Math.max(start, reached ? new Date(reached).getTime() : Date.now())
     const cuts = CUTS.map((share) => new Date(start + (end - start) * share).toISOString())
     return [...cuts, HISTORY_FROM].map((from, i) => ({ from, to: cuts[i - 1] }))
+}
+
+/**
+ * A payment from a friend can also exist as a deposit with the same transaction hash. The API hides that deposit
+ * only when it reads both for one page, and a cut or a page end can separate them.
+ */
+function withoutTwinDeposits(entries: HistoryEntry[]): HistoryEntry[] {
+    const isDeposit = (entry: HistoryEntry) => entry.extraData?.kind === 'CRYPTO_DEPOSIT'
+    const paid = new Set(
+        entries
+            .filter((entry) => !isDeposit(entry))
+            .flatMap((entry) => [
+                entry.txHash,
+                // a request's rollup names the payments inside it
+                ...(entry.charges ?? []).flatMap((charge) => charge.payments?.map((p) => p.payerTransactionHash) ?? []),
+            ])
+    )
+    return entries.filter((entry) => !isDeposit(entry) || !entry.txHash || !paid.has(entry.txHash))
 }
 
 async function readWrappedFacts(user: IUserProfile): Promise<WrappedFacts | typeof TOO_LONG> {
@@ -72,7 +90,7 @@ async function readWrappedFacts(user: IUserProfile): Promise<WrappedFacts | type
             if (rows === TOO_LONG) return TOO_LONG
             entries.push(...rows)
         }
-        return computeWrappedFacts(entries, user)
+        return computeWrappedFacts(withoutTwinDeposits(entries), user)
     } catch (error) {
         // the other windows stop after the page they are on
         pagesLeft = 0

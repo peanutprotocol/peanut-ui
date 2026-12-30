@@ -142,10 +142,61 @@ it.each([
     for (const { from, to } of requests()) if (to) expect(from! <= to).toBe(true)
 })
 
-it('still answers at 3,000 rows', async () => {
-    read.mockImplementation(feed(spends(3000, 4)))
-    await expect(run()).resolves.not.toBe(TOO_LONG)
-    expect(read.mock.calls.length).toBeLessThanOrEqual(MAX_WRAPPED_PAGES)
+it.each(['transfer', 'request'])('counts a %s and its deposit once when a cut separates them', async (paidBy) => {
+    const base = spends(900)
+    read.mockImplementation(feed(base))
+    await run()
+    const cut = Date.parse(requests().find(({ to }) => to)!.to!)
+    const friend = { identifier: 'friend', userId: 'friend', type: 'peanut-wallet', isUser: true }
+    const received = {
+        uuid: spend(9001, 0).uuid,
+        userRole: 'RECIPIENT' as const,
+        createdAt: new Date(cut - 1),
+        timestamp: new Date(cut - 1),
+        senderAccount: friend,
+    }
+    const payment = { status: 'SUCCESSFUL', createdAt: received.createdAt, payerTransactionHash: '0xabc' }
+    const paid =
+        paidBy === 'transfer'
+            ? row('DIRECT_TRANSFER', { ...received, txHash: '0xabc' })
+            : row('P2P_REQUEST_FULFILL', {
+                  ...received,
+                  isRequestLink: true,
+                  charges: [
+                      { uuid: 'charge', status: 'COMPLETED', payments: [{ ...payment, payerAccount: friend }] },
+                  ] as unknown as HistoryEntry['charges'],
+              })
+    const deposit = row('CRYPTO_DEPOSIT', {
+        ...received,
+        uuid: '0xabc-0',
+        txHash: '0xabc',
+        createdAt: new Date(cut + 1),
+        timestamp: new Date(cut + 1),
+    })
+    read.mockImplementation(feed([...base, paid, deposit]))
+    await expect(run()).resolves.toMatchObject({ received: 1, cryptoIn: 0 })
+})
+
+it('still answers at 3,000 rows when the windows fill their pages badly', async () => {
+    const newest = spends(100, 1)
+    // with the first page's end and the join date known, so are the cuts
+    const end = newest.at(-1)!.timestamp.getTime()
+    const start = Date.parse(FROM)
+    const cuts = [0.9, 0.7, 0.4].map((share) => Math.trunc(start + (end - start) * share))
+    const group = (firstId: number, count: number, below: number) =>
+        Array.from({ length: count }, (_, i) => spend(firstId + i, below - 1 - i, 0))
+    const rows = [
+        ...newest,
+        ...group(1000, 99, end),
+        ...[cuts[0], cuts[0], cuts[1], cuts[2]].map((cut, i) => spend(2000 + i, cut, 0)),
+        ...group(3000, 98, cuts[0]),
+        ...group(4000, 99, cuts[1]),
+        ...group(5000, 2600, cuts[2]),
+    ]
+    expect(rows).toHaveLength(3000)
+    read.mockImplementation(feed(rows))
+    await expect(run()).resolves.toEqual(computeWrappedFacts(rows, profile()))
+    expect(read).toHaveBeenCalledTimes(MAX_WRAPPED_PAGES)
 })
 
 it('answers "too long" at the page limit of all windows together instead of a partial year', async () => {
