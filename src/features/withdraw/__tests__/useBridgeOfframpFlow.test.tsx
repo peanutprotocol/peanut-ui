@@ -10,7 +10,7 @@
  * `gate.kind === 'loading'` no-op forever (dead button until remount).
  */
 import React from 'react'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { fireEvent, render, renderHook, act, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 // ---------- module-level mocks ----------
@@ -172,9 +172,20 @@ jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
 }))
 
-jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
+// what the real terms step reads; useTosGuard is real too
+jest.mock('@/app/actions/users', () => ({
+    getBridgeTosLink: async () => ({ data: { tosLink: 'https://compliance.test/tos' } }),
 }))
+jest.mock('@/components/Global/IframeWrapper', () => ({
+    __esModule: true,
+    default: ({ visible, onClose }: { visible: boolean; onClose: (source: string) => void }) =>
+        visible ? <button data-testid="accept-terms" onClick={() => onClose('tos_accepted')} /> : null,
+}))
+jest.mock('@/components/Kyc/BridgeTermsCard', () => ({ BridgeTermsCard: () => null }))
+jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'bridge' }))
+jest.mock('@/hooks/useOptionalQueryClient', () => ({ useOptionalQueryClient: () => undefined }))
+jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ DEPOSIT_ACCOUNTS_QUERY_KEY: ['accounts'] }))
+jest.mock('@/features/paperwork-verification/analytics', () => ({ useKycControl: () => ({ track: jest.fn() }) }))
 
 let mockShowWrapper = false
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
@@ -183,6 +194,10 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
         showWrapper: mockShowWrapper,
         handleSelfHealResubmit: jest.fn(),
     }),
+    resolveBridgeTosClose: async (fetchUser: () => Promise<unknown>) => {
+        await fetchUser()
+        return 'accepted'
+    },
 }))
 
 jest.mock('@/hooks/useWaitingOnProviderModal', () => ({
@@ -230,6 +245,16 @@ jest.mock('@/app/actions/offramp', () => ({
 // mutable gate + balance: the stale-closure regression flips these mid-test.
 // gateFor is a fresh function each render, so the hook's gate memo recomputes.
 let mockGateKind: string = 'ready'
+// another bank account of the user, which the unscoped deposit gate reads
+let mockDepositGateKind: string = 'ready'
+// react-query tells its readers of a new profile in a later task, and they render at once
+let mockProfileVersion = 0
+const mockProfileReaders = new Set<() => void>()
+const refreshProfile = (gate: string) => async () => {
+    mockGateKind = gate
+    mockProfileVersion += 1
+    setTimeout(() => mockProfileReaders.forEach((tell) => tell()), 0)
+}
 let mockAdvisory: { effectiveDate: string; actionKey: string; requirementKey?: string } | undefined
 let mockInformationRequestId: string | undefined
 let mockCapabilitiesBankRequest:
@@ -243,16 +268,27 @@ let mockCapabilitiesBankRequest:
       }
     | undefined
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({
-        capabilities: mockCapabilitiesBankRequest
-            ? { features: { bank: { state: 'on', accounts: {}, informationRequest: mockCapabilitiesBankRequest } } }
-            : undefined,
-        gateFor: () => ({
-            kind: mockGateKind,
-            advisory: mockAdvisory,
-            ...(mockInformationRequestId ? { informationRequestId: mockInformationRequestId } : {}),
-        }),
-    }),
+    useCapabilities: () => {
+        jest.requireActual('react').useSyncExternalStore(
+            (tell: () => void) => {
+                mockProfileReaders.add(tell)
+                return () => mockProfileReaders.delete(tell)
+            },
+            () => mockProfileVersion
+        )
+        // the render's own gate: a callback of an older render keeps the older one
+        const kind = mockGateKind
+        return {
+            capabilities: mockCapabilitiesBankRequest
+                ? { features: { bank: { state: 'on', accounts: {}, informationRequest: mockCapabilitiesBankRequest } } }
+                : undefined,
+            gateFor: (feature: string) => ({
+                kind: feature === 'deposit' ? mockDepositGateKind : kind,
+                advisory: mockAdvisory,
+                ...(mockInformationRequestId ? { informationRequestId: mockInformationRequestId } : {}),
+            }),
+        }
+    },
 }))
 
 const mockSendMoney = jest.fn()
@@ -285,6 +321,7 @@ jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
 }))
 
 import posthog from 'posthog-js'
+import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { useBridgeOfframpFlow } from '../useBridgeOfframpFlow'
 import { useWithdrawAmount } from '../useWithdrawAmount'
 import { usdPayoutSpeedOptions } from '../usd-payout-speed'
@@ -320,6 +357,8 @@ beforeEach(() => {
         json: async () => ({ extraData: { intentStatus: 'PENDING' } }),
     })
     mockGateKind = 'ready'
+    mockDepositGateKind = 'ready'
+    mockFetchUser.mockReset()
     mockAdvisory = undefined
     mockBalance = 100n * 10n ** 6n
     mockCountryId = 'US'
@@ -762,6 +801,23 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
             expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ quotedFeeUsd: now })
         })
 
+        it('the notice stays when same day no longer covers its new fee and standard ACH takes over', async () => {
+            const view = await tapAt('0.00')
+            mockGateKind = 'ready'
+            mockSpeedOptions = [
+                { speed: 'ach', feeUsd: '0.15', bankReceivesUsd: '49.85', minimumUsd: '1.00', block: null },
+                { ...sameDay('5.15')[0], block: 'belowMinimum' },
+            ]
+            view.rerender()
+            await resume(view)
+            expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach' })
+            expect(view.result.current.isFeeChange).toBe(true)
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.bank.feeChanged',
+            })
+        })
+
         it('compares with the last tap, not with one whose terms step was dismissed', async () => {
             const view = await tapAt('5.00')
             read(view, 'accept-tos', '0.00')
@@ -776,6 +832,72 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
             read(view, 'ready', '5.00')
             await resume(view)
             expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('the bank terms of the account', () => {
+        const Review = () => {
+            const flow = useBridgeOfframpFlow()
+            return (
+                <>
+                    <button data-testid="confirm" onClick={flow.handleCreateAndInitiateOfframp} />
+                    {/* as BridgeBankWithdrawView wires it */}
+                    <BridgeTosStep
+                        visible={flow.showBridgeTos}
+                        onComplete={() => {
+                            flow.hideTos()
+                            flow.resumeAfterTos()
+                        }}
+                        onSkip={flow.hideTos}
+                    />
+                </>
+            )
+        }
+        const acceptTerms = async (gateAfter: string) => {
+            armHappyOfframp()
+            mockGateKind = 'accept-tos'
+            render(
+                <NuqsTestingAdapter searchParams={{ amount: '50', step: 'review' }}>
+                    <Review />
+                </NuqsTestingAdapter>
+            )
+            fireEvent.click(screen.getByTestId('confirm'))
+            fireEvent.click(screen.getByRole('button', { name: 'common.continue' }))
+            const accept = await screen.findByTestId('accept-terms')
+            mockFetchUser.mockImplementation(refreshProfile(gateAfter))
+            fireEvent.click(accept)
+        }
+        const termsStep = () => screen.queryByText('kyc.bridgeTos.title')
+
+        it('open on Confirm, also while another bank account of the user works', async () => {
+            mockGateKind = 'accept-tos'
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await confirm(view)
+            expect(view.result.current.showBridgeTos).toBe(true)
+        })
+
+        // 'accept-tos' for the deposit gate: the old profile must not open the step a second time
+        it.each(['ready', 'accept-tos'])(
+            'accepted once, continue the withdrawal by themselves (deposit gate: %s)',
+            async (depositGate) => {
+                mockDepositGateKind = depositGate
+                await acceptTerms('ready')
+                await waitFor(() => expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xtx'))
+                expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+                await waitFor(() => expect(termsStep()).toBeNull())
+            }
+        )
+
+        it('go back to the review when the account still asks for them, and open again only on a tap', async () => {
+            mockDepositGateKind = 'accept-tos'
+            await acceptTerms('accept-tos')
+            await waitFor(() => expect(termsStep()).toBeNull())
+            await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+            expect(termsStep()).toBeNull()
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+
+            fireEvent.click(screen.getByTestId('confirm'))
+            expect(termsStep()).toBeInTheDocument()
         })
     })
 

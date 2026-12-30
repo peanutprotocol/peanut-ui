@@ -124,7 +124,9 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         const noPercent = { schedule: { ...schedule, bps: 0 } }
         expect(charged(table(['0.00', '5.00', '20.00'], noPercent))).toEqual([false, true, false])
         // the backend refused the wire's old fee, and the table is not read again yet
-        expect(charged(table(['0.00', '0.00', '20.30'], { isFromRefusal: true }))).toEqual([false, false, true])
+        const refused = { wireOwnFeeUsd: '20.00' }
+        expect(charged(table(['0.00', '0.00', '20.30'], refused))).toEqual([false, false, true])
+        expect(charged(table(['0.00', '0.00', '20.00'], refused))).toEqual([false, false, false])
     })
 
     it('states the same-day minimum of the API: $6.02 at 0.30% and $5', () => {

@@ -166,7 +166,7 @@ export function useBridgeOfframpFlow() {
         setSelectedBankAccount(urlBankAccount)
     }, [bankAccount, urlBankAccount, setSelectedBankAccount])
     const { address, sendMoney, spendableBalance: balance } = useWallet()
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const queryClient = useQueryClient()
     const router = useRouter()
     // native/capacitor passes the country as ?country= instead of a path segment
@@ -541,11 +541,11 @@ export function useBridgeOfframpFlow() {
                 return
             }
             if (remedy === 'accept-tos') {
-                if (!afterTos) {
-                    tapBeforeTos.current = { speed, feeUsd: speedFeeUsd }
-                    setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
-                }
-                guardWithTos()
+                // just accepted, and the account does not show it yet: the same terms again cannot help
+                if (afterTos) return
+                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd }
+                setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+                openTos()
             } else if (remedy === 'provide-email') {
                 // the KYC modal could only offer support here; the email sheet clears it
                 setShowProvideEmail(true)
@@ -575,6 +575,8 @@ export function useBridgeOfframpFlow() {
         const tapped = afterTos ? tapBeforeTos.current : null
         if (tapped && (tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))) {
             setIsFeeChange(true)
+            // the notice is about the speed on the review now, which can be another one than the tapped
+            setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
             setError({
                 showError: true,
                 errorMessage: t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
