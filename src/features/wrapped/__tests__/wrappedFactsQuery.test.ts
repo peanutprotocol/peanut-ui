@@ -39,7 +39,24 @@ it.each(['same', ''])('fails when the cursor stops moving (%p)', async (cursor) 
     expect(read.mock.calls.length).toBeLessThanOrEqual(2)
 })
 
-it('fails when a page fails', async () => {
-    read.mockResolvedValueOnce(page([qr('2026-02-01')], 'a')).mockRejectedValueOnce(new Error('offline'))
-    await expect(run()).rejects.toThrow('offline')
+it('retries a failed page and goes on from there', async () => {
+    jest.useFakeTimers()
+    read.mockResolvedValueOnce(page([qr('2026-02-01')], 'a'))
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce(page([qr('2026-02-02')]))
+    const facts = run()
+    await jest.runAllTimersAsync()
+    await expect(facts).resolves.toMatchObject({ total: 2 })
+    expect(read.mock.calls.map(([request]) => request.cursor)).toEqual([undefined, 'a', 'a'])
+    jest.useRealTimers()
+})
+
+it('fails when a page keeps failing', async () => {
+    jest.useFakeTimers()
+    read.mockResolvedValueOnce(page([qr('2026-02-01')], 'a')).mockRejectedValue(new Error('offline'))
+    const failed = expect(run()).rejects.toThrow('offline')
+    await jest.runAllTimersAsync()
+    await failed
+    expect(read).toHaveBeenCalledTimes(4)
+    jest.useRealTimers()
 })

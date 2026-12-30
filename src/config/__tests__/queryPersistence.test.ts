@@ -598,7 +598,7 @@ describe('the saved Wrapped recap', () => {
         expect(client.getQueryData([WRAPPED_FACTS, 'u2'])).toBeUndefined()
     })
 
-    it('is dropped on logout', () => {
+    it('is dropped with the rest of the account', () => {
         const client = saveFrom((c) => {
             c.setQueryData([USER], profile)
             c.setQueryData([WRAPPED_FACTS, 'u1'], facts)

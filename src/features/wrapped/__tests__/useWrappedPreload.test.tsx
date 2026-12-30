@@ -9,6 +9,7 @@ import { useWrappedPreload } from '../useWrappedPreload'
 let mockUser: unknown
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: mockUser }) }))
 jest.mock('@/hooks/useTransactionHistory', () => ({ fetchHistoryPage: jest.fn() }))
+jest.mock('@/utils/retry.utils', () => ({ retryAsync: (read: () => unknown) => read() }))
 const read = jest.mocked(fetchHistoryPage)
 
 const KEY = [WRAPPED_FACTS, ME]

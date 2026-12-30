@@ -9,9 +9,11 @@ import { useWrappedFacts } from '../useWrappedFacts'
 import { TOO_LONG } from '../wrappedFactsQuery'
 
 const mockFetchUser = jest.fn()
-let mockAuth: { user: unknown; isFetchingUser: boolean }
+let mockAuth: { user: unknown; isFetchingUser: boolean; isUserConfirmed: boolean }
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ ...mockAuth, fetchUser: mockFetchUser }) }))
 jest.mock('@/hooks/useTransactionHistory', () => ({ fetchHistoryPage: jest.fn() }))
+// the page retry has its own test in wrappedFactsQuery.test.ts
+jest.mock('@/utils/retry.utils', () => ({ retryAsync: (read: () => unknown) => read() }))
 const read = jest.mocked(fetchHistoryPage)
 
 const KEY = [WRAPPED_FACTS, ME]
@@ -41,7 +43,7 @@ beforeEach(() => {
     read.mockReset()
     mockFetchUser.mockReset()
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    mockAuth = { user: profile(), isFetchingUser: false }
+    mockAuth = { user: profile(), isFetchingUser: false, isUserConfirmed: true }
 })
 
 it('loads the recap when the device holds none', async () => {
@@ -59,6 +61,23 @@ it('shows the saved recap at once and takes the fresh one until the member unwra
     expect(result.current).toMatchObject({ facts: { total: 1 }, loading: false })
     await act(async () => fresh.resolve(payments(2)))
     await waitFor(() => expect(result.current.facts?.total).toBe(2))
+})
+
+it('waits for the live profile: one saved on the device can miss a badge or a friend', async () => {
+    mockAuth = { user: profile(), isFetchingUser: false, isUserConfirmed: false }
+    read.mockResolvedValue(payments(1))
+    const { result, rerender } = open()
+    expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
+    expect(read).not.toHaveBeenCalled()
+
+    const badge = { code: 'OG', earnedAt: '2026-03-01' }
+    mockAuth = {
+        user: profile({ user: { userId: ME, createdAt: '2025-05-01', badges: [badge] } } as never),
+        isFetchingUser: false,
+        isUserConfirmed: true,
+    }
+    rerender()
+    await waitFor(() => expect(result.current.facts?.badges).toBe(1))
 })
 
 it('keeps the story as it was unwrapped, and saves the late answer for the next visit', async () => {
@@ -115,17 +134,18 @@ it("never plays another account's recap", async () => {
     mockAuth = {
         user: profile({ user: { userId: 'other', createdAt: '2025-05-01', badges: [] } }),
         isFetchingUser: false,
+        isUserConfirmed: true,
     }
     rerender()
     expect(result.current).toMatchObject({ facts: null, loading: true })
 })
 
 it('waits for the profile, then offers to load it again', () => {
-    mockAuth = { user: null, isFetchingUser: true }
+    mockAuth = { user: null, isFetchingUser: true, isUserConfirmed: false }
     const { result, rerender } = open()
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
 
-    mockAuth = { user: null, isFetchingUser: false }
+    mockAuth = { user: null, isFetchingUser: false, isUserConfirmed: true }
     rerender()
     expect(result.current.error).toBe(true)
     result.current.retry()
@@ -134,7 +154,7 @@ it('waits for the profile, then offers to load it again', () => {
 })
 
 it('reads nothing for a member who joined after 2026', () => {
-    mockAuth = { user: profile({}, '2027-01-01T04:00:00Z'), isFetchingUser: false }
+    mockAuth = { user: profile({}, '2027-01-01T04:00:00Z'), isFetchingUser: false, isUserConfirmed: true }
     const { result } = open()
     expect(result.current).toMatchObject({ ineligible: true, facts: null, loading: false, error: false })
     result.current.retry()
@@ -143,7 +163,7 @@ it('reads nothing for a member who joined after 2026', () => {
 })
 
 it('builds the story for a member who joins on the last evening of 2026 in Argentina', async () => {
-    mockAuth = { user: profile({}, '2027-01-01T00:30:00Z'), isFetchingUser: false }
+    mockAuth = { user: profile({}, '2027-01-01T00:30:00Z'), isFetchingUser: false, isUserConfirmed: true }
     read.mockResolvedValue({
         entries: [row('QR_PAY', { timestamp: new Date('2027-01-01T01:00:00Z') })],
         hasMore: false,

@@ -2,6 +2,7 @@ import { WRAPPED_FACTS } from '@/constants/query.consts'
 import { fetchHistoryPage } from '@/hooks/useTransactionHistory'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import type { HistoryEntry } from '@/utils/history.utils'
+import { retryAsync } from '@/utils/retry.utils'
 import { computeWrappedFacts, type WrappedFacts } from './facts'
 
 const PAGE_SIZE = 50
@@ -17,7 +18,8 @@ async function readWrappedFacts(user: IUserProfile): Promise<WrappedFacts | type
     const entries: HistoryEntry[] = []
     let cursor: string | undefined
     for (let read = 0; read < MAX_WRAPPED_PAGES; read++) {
-        const page = await fetchHistoryPage({ cursor, limit: PAGE_SIZE, from: HISTORY_FROM })
+        const request = { cursor, limit: PAGE_SIZE, from: HISTORY_FROM }
+        const page = await retryAsync(() => fetchHistoryPage(request))
         entries.push(...page.entries)
         // The cursor dates creation, not settlement, so only the end of the feed covers the year.
         if (!page.hasMore) return computeWrappedFacts(entries, user)
@@ -34,4 +36,6 @@ async function readWrappedFacts(user: IUserProfile): Promise<WrappedFacts | type
 export const wrappedFactsQuery = (user: IUserProfile | null | undefined) => ({
     queryKey: [WRAPPED_FACTS, user?.user.userId],
     queryFn: () => readWrappedFacts(user!),
+    // each page retries on its own: a retry here would start a long history over
+    retry: false,
 })

@@ -8,7 +8,7 @@ import { eligibleForWrapped } from './season'
 import { TOO_LONG, wrappedFactsQuery } from './wrappedFactsQuery'
 
 export function useWrappedFacts() {
-    const { user, isFetchingUser, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, fetchUser } = useAuth()
     const id = user?.user.userId
     const ineligible = !!user && !eligibleForWrapped(user.user.createdAt)
     // The gift shows at once from the saved recap, and a fresh one replaces it until the member unwraps.
@@ -17,7 +17,8 @@ export function useWrappedFacts() {
     const playing = unwrapped && unwrapped.id === id ? unwrapped.facts : null
     const { data, isError, refetch } = useQuery({
         ...wrappedFactsQuery(user),
-        enabled: !!user && !ineligible && !playing,
+        // the recap counts badges and friends, so it waits for the live profile, not the one saved on the device
+        enabled: isUserConfirmed && !!user && !ineligible && !playing,
     })
     const tooLong = !ineligible && !playing && data === TOO_LONG
     const latest = data && data !== TOO_LONG ? data : null
