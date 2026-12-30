@@ -1,161 +1,153 @@
-import { renderHook } from '@testing-library/react'
-import { profile, row } from '../testFixtures'
-import type { HistoryEntry } from '@/utils/history.utils'
-import { MAX_WRAPPED_PAGES, useWrappedFacts } from '../useWrappedFacts'
+import type { ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { WRAPPED_FACTS } from '@/constants/query.consts'
+import { fetchHistoryPage, type HistoryResponse } from '@/hooks/useTransactionHistory'
+import type { WrappedFacts } from '../facts'
+import { ME, profile, quiet, row } from '../testFixtures'
+import { useWrappedFacts } from '../useWrappedFacts'
+import { TOO_LONG } from '../wrappedFactsQuery'
 
-const fetchNextPage = jest.fn()
-const refetch = jest.fn()
 const mockFetchUser = jest.fn()
 let mockAuth: { user: unknown; isFetchingUser: boolean }
-let mockHistory: Record<string, unknown>
-
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ ...mockAuth, fetchUser: mockFetchUser }) }))
-jest.mock('@/hooks/useTransactionHistory', () => ({ useTransactionHistory: () => mockHistory }))
+jest.mock('@/hooks/useTransactionHistory', () => ({ fetchHistoryPage: jest.fn() }))
+const read = jest.mocked(fetchHistoryPage)
 
-const qr = (date: string) => row('QR_PAY', { uuid: date, timestamp: new Date(date) })
-const december = qr('2026-12-01')
-const page = (entries: HistoryEntry[], hasMore = true, boundary = '2026-01-01T00:00:00.000Z') => ({
-    entries,
-    hasMore,
-    cursor: `${boundary}::11111111-1111-4111-8111-111111111111`,
+const KEY = [WRAPPED_FACTS, ME]
+const payments = (count: number): HistoryResponse => ({
+    entries: Array.from({ length: count }, () => row('QR_PAY')),
+    hasMore: false,
 })
 
-function setHistory(pages: ReturnType<typeof page>[] | undefined, extra: Record<string, unknown> = {}) {
-    mockHistory = {
-        data: pages && { pages, pageParams: [] },
-        hasNextPage: !!pages?.[pages.length - 1]?.hasMore,
-        isFetchedAfterMount: true,
-        isFetching: false,
-        isError: false,
-        fetchNextPage,
-        refetch,
-        ...extra,
-    }
+let client: QueryClient
+const open = () =>
+    renderHook(useWrappedFacts, {
+        wrapper: ({ children }: { children: ReactNode }) => (
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+    })
+/** What an earlier visit left on the device: restored as stale. */
+const save = (facts: WrappedFacts | typeof TOO_LONG) => client.setQueryData(KEY, facts, { updatedAt: 1 })
+
+/** A read that ends when the test says so. */
+function pending() {
+    let settle!: { resolve: (page: HistoryResponse) => void; reject: (error: Error) => void }
+    read.mockReturnValueOnce(new Promise((resolve, reject) => (settle = { resolve, reject })))
+    return settle
 }
 
 beforeEach(() => {
-    jest.clearAllMocks()
+    read.mockReset()
+    mockFetchUser.mockReset()
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     mockAuth = { user: profile(), isFetchingUser: false }
 })
 
-it('includes late settlements beyond December', () => {
-    const first = page([december, qr('2025-12-01')])
-    setHistory([first])
-    const { result, rerender } = renderHook(useWrappedFacts)
+it('loads the recap when the device holds none', async () => {
+    read.mockResolvedValue(payments(3))
+    const { result } = open()
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
-    expect(fetchNextPage).toHaveBeenCalledTimes(1)
-
-    const earlier = page([], true, '2025-12-31T23:59:59.999Z')
-    setHistory([first, earlier])
-    rerender()
-    expect(result.current.facts).toBeNull()
-    expect(fetchNextPage).toHaveBeenCalledTimes(2)
-    const late = { ...qr('2026-01-02T00:00:00Z'), createdAt: new Date('2025-12-30') }
-    setHistory([first, earlier, page([late], false)])
-    rerender()
-    expect(fetchNextPage).toHaveBeenCalledTimes(2)
-    expect(result.current.loading).toBe(false)
-    expect(result.current.facts).toMatchObject({ total: 2, qr: 2 })
+    await waitFor(() => expect(result.current.facts?.total).toBe(3))
+    expect(result.current).toMatchObject({ loading: false, error: false, tooLong: false })
 })
 
-it.each(['opaque', '2025-12-01T00:00:00.000Z::bad', '2025-01-01', ''])(
-    'restarts on a stalled cursor (%s)',
-    (cursor) => {
-        const repeated = page([qr('2026-02-01'), qr('2025-12-01')])
-        repeated.cursor = cursor
-        setHistory([repeated, repeated], { hasNextPage: false })
-        const { result } = renderHook(useWrappedFacts)
-        expect(result.current).toMatchObject({ facts: null, loading: false, error: true, tooLong: false })
-        expect(fetchNextPage).not.toHaveBeenCalled()
-        result.current.retry()
-        expect(refetch).toHaveBeenCalledTimes(1)
-    }
-)
-
-it('waits for in-flight pages', () => {
-    setHistory([page([december])], { isFetching: true })
-    renderHook(useWrappedFacts)
-    expect(fetchNextPage).not.toHaveBeenCalled()
+it('shows the saved recap at once and takes the fresh one until the member unwraps', async () => {
+    save({ ...quiet, total: 1 })
+    const fresh = pending()
+    const { result } = open()
+    expect(result.current).toMatchObject({ facts: { total: 1 }, loading: false })
+    await act(async () => fresh.resolve(payments(2)))
+    await waitFor(() => expect(result.current.facts?.total).toBe(2))
 })
 
-it('treats an ended feed as the whole year', () => {
-    setHistory([page([qr('2026-06-01')], false)])
-    const { result } = renderHook(useWrappedFacts)
+it('keeps the story as it was unwrapped, and saves the late answer for the next visit', async () => {
+    save({ ...quiet, total: 1 })
+    const fresh = pending()
+    const { result, unmount } = open()
+    act(() => result.current.unwrap())
+    await act(async () => fresh.resolve(payments(2)))
+    expect(client.getQueryData(KEY)).toMatchObject({ total: 2 })
     expect(result.current.facts?.total).toBe(1)
-    expect(fetchNextPage).not.toHaveBeenCalled()
+
+    unmount()
+    read.mockResolvedValue(payments(2))
+    expect(open().result.current.facts?.total).toBe(2)
 })
 
-it('rejects a partial year at the page limit as too long to retry', () => {
-    setHistory(Array.from({ length: MAX_WRAPPED_PAGES }, () => page([december])))
-    const { result } = renderHook(useWrappedFacts)
+it('finishes the read for a member who left before it ended', async () => {
+    const slow = pending()
+    open().unmount()
+    await act(async () => slow.resolve(payments(4)))
+    await waitFor(() => expect(client.getQueryData(KEY)).toMatchObject({ total: 4 }))
+})
+
+it('still plays the saved recap when the refresh fails', async () => {
+    save({ ...quiet, total: 1 })
+    read.mockRejectedValue(new Error('offline'))
+    const { result } = open()
+    await waitFor(() => expect(client.getQueryState(KEY)?.status).toBe('error'))
+    expect(result.current).toMatchObject({ facts: { total: 1 }, error: false })
+})
+
+it('offers a retry when there is nothing to show', async () => {
+    read.mockRejectedValueOnce(new Error('offline'))
+    const { result } = open()
+    await waitFor(() => expect(result.current).toMatchObject({ error: true, tooLong: false, loading: false }))
+    read.mockResolvedValue(payments(1))
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current).toMatchObject({ facts: { total: 1 }, error: false }))
+})
+
+it('says a history past the limit is too long, also from the device', () => {
+    save(TOO_LONG)
+    pending()
+    const { result } = open()
     expect(result.current).toMatchObject({ facts: null, loading: false, error: true, tooLong: true })
-    expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('resumes pagination after failure', () => {
-    setHistory([page([december])], { isError: true })
-    const { result } = renderHook(useWrappedFacts)
-    expect(result.current.error).toBe(true)
-    expect(fetchNextPage).not.toHaveBeenCalled()
-    result.current.retry()
-    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+it("never plays another account's recap", async () => {
+    save({ ...quiet, total: 1 })
+    pending()
+    pending()
+    const { result, rerender } = open()
+    act(() => result.current.unwrap())
+    mockAuth = {
+        user: profile({ user: { userId: 'other', createdAt: '2025-05-01', badges: [] } }),
+        isFetchingUser: false,
+    }
+    rerender()
+    expect(result.current).toMatchObject({ facts: null, loading: true })
 })
 
-it('refetches when the first page failed', () => {
-    setHistory(undefined, { isError: true })
-    const { result } = renderHook(useWrappedFacts)
-    result.current.retry()
-    expect(refetch).toHaveBeenCalledTimes(1)
-})
-
-it('ignores cached history while authentication is pending', () => {
+it('waits for the profile, then offers to load it again', () => {
     mockAuth = { user: null, isFetchingUser: true }
-    setHistory([page([qr('2026-03-01')], false)])
-    const { result } = renderHook(useWrappedFacts)
+    const { result, rerender } = open()
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
-    expect(fetchNextPage).not.toHaveBeenCalled()
-})
-
-it('settles without paging or retrying for a member who joined after 2026', () => {
-    mockAuth = { user: profile({}, '2027-01-01T04:00:00Z'), isFetchingUser: false }
-    setHistory([page([december])])
-    const { result } = renderHook(useWrappedFacts)
-    expect(result.current).toMatchObject({ ineligible: true, facts: null, loading: false, error: false })
-    result.current.retry()
-    expect(fetchNextPage).not.toHaveBeenCalled()
-    expect(refetch).not.toHaveBeenCalled()
-    expect(mockFetchUser).not.toHaveBeenCalled()
-})
-
-it('builds the story for a member who joins on the last evening of 2026 in Argentina', () => {
-    mockAuth = { user: profile({}, '2027-01-01T00:30:00Z'), isFetchingUser: false }
-    setHistory([page([qr('2027-01-01T01:00:00Z')], false)])
-    const { result } = renderHook(useWrappedFacts)
-    expect(result.current).toMatchObject({ ineligible: false, facts: { total: 1, joinedThisYear: true } })
-})
-
-it('retries a missing profile after loading', () => {
-    mockAuth = { user: null, isFetchingUser: true }
-    setHistory(undefined)
-    const { result, rerender } = renderHook(useWrappedFacts)
-    expect(result.current).toMatchObject({ loading: true, error: false })
 
     mockAuth = { user: null, isFetchingUser: false }
     rerender()
     expect(result.current.error).toBe(true)
     result.current.retry()
     expect(mockFetchUser).toHaveBeenCalledTimes(1)
+    expect(read).not.toHaveBeenCalled()
 })
 
-it('freezes the first fresh snapshot', () => {
-    const old = qr('2026-05-01')
-    setHistory([page([old], false)], { isFetching: true, isFetchedAfterMount: false })
-    const { result, rerender } = renderHook(useWrappedFacts)
-    expect(result.current.facts).toBeNull()
-    setHistory([page([qr('2026-12-24'), old], false)])
-    rerender()
-    expect(result.current.facts?.total).toBe(2)
-    setHistory([page([old], false)], { isFetching: true })
-    rerender()
-    expect(result.current.facts?.total).toBe(2)
+it('reads nothing for a member who joined after 2026', () => {
+    mockAuth = { user: profile({}, '2027-01-01T04:00:00Z'), isFetchingUser: false }
+    const { result } = open()
+    expect(result.current).toMatchObject({ ineligible: true, facts: null, loading: false, error: false })
+    result.current.retry()
+    expect(read).not.toHaveBeenCalled()
+    expect(mockFetchUser).not.toHaveBeenCalled()
+})
+
+it('builds the story for a member who joins on the last evening of 2026 in Argentina', async () => {
+    mockAuth = { user: profile({}, '2027-01-01T00:30:00Z'), isFetchingUser: false }
+    read.mockResolvedValue({
+        entries: [row('QR_PAY', { timestamp: new Date('2027-01-01T01:00:00Z') })],
+        hasMore: false,
+    })
+    const { result } = open()
+    await waitFor(() => expect(result.current.facts).toMatchObject({ total: 1, joinedThisYear: true }))
 })

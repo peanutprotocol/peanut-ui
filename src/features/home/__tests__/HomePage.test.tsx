@@ -32,6 +32,7 @@ jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
 }))
 jest.mock('../useHomeViewAnalytics', () => ({ useHomeViewAnalytics: () => {} }))
 jest.mock('@/features/wrapped/useWrappedArrival', () => ({ useWrappedArrival: () => {} }))
+jest.mock('@/features/wrapped/useWrappedPreload', () => ({ useWrappedPreload: () => {} }))
 jest.mock('@/features/add-money/verified/useBankReadyReminder', () => ({ useBankReadyReminder: () => {} }))
 jest.mock('@/features/attention/AttentionZone', () => ({ HomeAttention: () => <div>attention-zone</div> }))
 const mockHistory = jest.fn()

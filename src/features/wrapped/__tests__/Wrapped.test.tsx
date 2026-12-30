@@ -12,7 +12,7 @@ jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/services/wrapped-badge', () => ({ claimWrappedBadge: jest.fn() }))
 jest.mock('../useWrappedFacts', () => ({ useWrappedFacts: jest.fn() }))
-let story: { badge?: string; onFinish: () => void }
+let story: { badge?: string; onOpen: () => void; onFinish: () => void }
 jest.mock('../StoryScreen', () => ({
     Story: (props: typeof story) => {
         story = props
@@ -22,13 +22,14 @@ jest.mock('../StoryScreen', () => ({
 
 const mockClaim = jest.mocked(claimWrappedBadge)
 const fetchUser = jest.fn()
+const unwrap = jest.fn()
 
 function open(facts: Partial<WrappedFacts>, badges: { code: string }[] = []) {
     jest.mocked(useAuth).mockReturnValue({
         user: { user: { userId: 'me', username: 'ana', badges } },
         fetchUser,
     } as unknown as ReturnType<typeof useAuth>)
-    jest.mocked(useWrappedFacts).mockReturnValue({ facts: { ...quiet, ...facts } } as ReturnType<
+    jest.mocked(useWrappedFacts).mockReturnValue({ facts: { ...quiet, ...facts }, unwrap } as unknown as ReturnType<
         typeof useWrappedFacts
     >)
     renderWithIntl(<Wrapped />)
@@ -79,4 +80,11 @@ it('stays as it was when the claim fails', async () => {
     await finish()
     expect(mockClaim).toHaveBeenCalledWith('WRAPPED_2026_MOVE')
     expect(fetchUser).not.toHaveBeenCalled()
+})
+
+it('holds on to the facts the member unwrapped', () => {
+    open({ total: 1 })
+    expect(unwrap).not.toHaveBeenCalled()
+    act(() => story.onOpen())
+    expect(unwrap).toHaveBeenCalledTimes(1)
 })
