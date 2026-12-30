@@ -119,7 +119,11 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                         />
                         <TitleBlock
                             size="s"
-                            title={<h1 data-testid="account-opened">{heading}</h1>}
+                            title={
+                                <h1 data-testid="account-opened" className="text-balance">
+                                    {heading}
+                                </h1>
+                            }
                             description={body}
                         />
                     </>
