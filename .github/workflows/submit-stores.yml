@@ -12,7 +12,8 @@ name: Submit store builds
 #
 # Only the newest `v*` tag can be submitted. A failed release run leaves builds
 # on the tester tracks with no tag (Release 164: 1.12.0, 1.13.0); those must
-# never reach users.
+# never reach users. The one way around it is `override_reason`: a person decided
+# it, and the run's summary records who and why.
 
 on:
     workflow_dispatch:
@@ -37,6 +38,11 @@ on:
                 required: true
                 default: true
                 type: boolean
+            override_reason:
+                description: 'Only when a person decided it: submits a build with no tag or before the smoke test ends. Who decided, and why. Capgo refuses uploads now, so no run can write a tag'
+                required: false
+                default: ''
+                type: string
             whats_new:
                 description: 'The approved update note (mono ops/releases.md "Update notes"): {"en":"…","es":"…","pt":"…"}. Notes already typed in App Store Connect are kept'
                 required: true
@@ -68,10 +74,16 @@ jobs:
                   VERSION: ${{ inputs.version }}
                   SMOKE_TESTED: ${{ inputs.smoke_tested }}
                   DRY_RUN: ${{ inputs.dry_run }}
+                  OVERRIDE_REASON: ${{ inputs.override_reason }}
               run: |
                   if [ "$GITHUB_REF_NAME" != main ]; then
                       echo "::error::run this on main" >&2
                       exit 1
+                  fi
+                  if [ -n "$OVERRIDE_REASON" ]; then
+                      echo "::warning::tag and smoke test checks skipped for v$VERSION"
+                      printf '**Tag and smoke test checks skipped for v%s.** %s\n' "$VERSION" "$OVERRIDE_REASON" >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
                   fi
                   if [ "$DRY_RUN" != true ] && [ "$SMOKE_TESTED" != true ]; then
                       echo "::error::tick smoke_tested only after the native smoke test passed on one iPhone and one Android" >&2
