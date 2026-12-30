@@ -178,8 +178,9 @@ export function useDepositAccountCopy() {
         const wire = paymentRails.includes('wire')
         if (!ach && !wire) return undefined
         const instant = paymentRails.includes('fednow') || paymentRails.includes('rtp')
+        const row = !ach ? 'arrivalRowWire' : wire || instant ? 'arrivalRowFaster' : 'arrivalRow'
         return {
-            value: t(wire || instant ? 'corridors.ACH_US.arrivalRowFaster' : 'corridors.ACH_US.arrivalRow'),
+            value: t(`corridors.ACH_US.${row}`),
             why: [
                 ach && t('corridors.ACH_US.arrivalByRail.ach'),
                 wire && t('corridors.ACH_US.arrivalByRail.wire'),

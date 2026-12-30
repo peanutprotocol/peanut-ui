@@ -5606,6 +5606,7 @@
                 "railName": "ACH, FedNow, RTP o wire",
                 "arrivalRow": "1 a 3 días hábiles",
                 "arrivalRowFaster": "Hasta 3 días hábiles",
+                "arrivalRowWire": "El mismo día",
                 "arrivalByRail": {
                     "ach": "ACH tarda de uno a tres días hábiles.",
                     "wire": "Una transferencia wire llega el mismo día."

@@ -378,13 +378,13 @@ describe('the details heading names the rails the account takes', () => {
         instructions: { accountHolderName: 'Ana Pérez', accountNumber: '9600', routingNumber: '0210', paymentRails },
     })
 
-    const { arrivalRow, arrivalRowFaster, arrivalByRail } = messages.depositAccounts.corridors.ACH_US
+    const { arrivalRow, arrivalRowFaster, arrivalRowWire, arrivalByRail } = messages.depositAccounts.corridors.ACH_US
     it.each([
         [['ach_push'], arrivalRow, [arrivalByRail.ach]],
         [['ach_push', 'wire'], arrivalRowFaster, [arrivalByRail.ach, arrivalByRail.wire]],
         // FedNow and RTP have no confirmed time, so no sentence
         [['ach_push', 'fednow', 'wire'], arrivalRowFaster, [arrivalByRail.ach, arrivalByRail.wire]],
-        [['wire'], arrivalRowFaster, [arrivalByRail.wire]],
+        [['wire'], arrivalRowWire, [arrivalByRail.wire]],
         [['ach_push', 'some_new_rail'], arrivalRow, [arrivalByRail.ach]],
     ])('says when money arrives on the rails this account takes: %s', (paymentRails, value, sentences) => {
         const { arrives, achPushOnly } = messages.depositAccounts.details
