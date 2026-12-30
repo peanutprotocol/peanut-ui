@@ -16,7 +16,8 @@ import {
     TRANSACTIONS,
     USER,
 } from '@/constants/query.consts'
-import type { RainCardBalanceChangedData } from '@/services/websocket'
+import type { HistoryEntry } from '@/hooks/useTransactionHistory'
+import { useLiveBalanceRefresh } from './useLiveBalanceRefresh'
 import type { PixPayment } from '@/services/pix'
 import { isPixPaymentOpen } from '@/features/payments/flows/qr-pay/pixPaymentOpen'
 
@@ -41,6 +42,7 @@ export function SocketQueryRefresh() {
     const userRef = useRef(user)
     userRef.current = user
     const hasConnectedRef = useRef(false)
+    const { changed, catchUp } = useLiveBalanceRefresh(userId)
 
     // Default cancelRefetch (true) on purpose: a fetch already in flight when
     // the ping arrives started before the change and may lack the new row, so
@@ -49,13 +51,31 @@ export function SocketQueryRefresh() {
         void queryClient.invalidateQueries({ queryKey: [REQUEST_FULFILLMENT] })
     }, [queryClient])
 
-    // Home and Activity already handle typed pushes while mounted. Mark their other
-    // caches stale so returning within the 30-second cache window reads the new row.
-    const handleHistoryEntry = useCallback(() => {
-        refetchRequestFulfillment()
-        void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS], type: 'inactive', refetchType: 'none' })
-        void queryClient.invalidateQueries({ queryKey: ['balance'], type: 'inactive', refetchType: 'none' })
-    }, [queryClient, refetchRequestFulfillment])
+    // Activity merges typed entries directly into its paged feed. Other screens and
+    // the wallet must still refresh when Home is not mounted.
+    const handleHistoryEntry = useCallback(
+        (entry: HistoryEntry) => {
+            refetchRequestFulfillment()
+            void queryClient.invalidateQueries(
+                {
+                    queryKey: [TRANSACTIONS],
+                    predicate: (query) => query.queryKey[1] !== 'infinite' || !query.isActive(),
+                },
+                { cancelRefetch: false }
+            )
+            const status = entry.status?.toUpperCase()
+            if (
+                status === 'COMPLETED' ||
+                status === 'CLAIMED' ||
+                status === 'REFUNDED' ||
+                status === 'RETURNED' ||
+                (entry.extraData?.kind === 'ONRAMP' && status === 'PAYMENT_PROCESSED')
+            ) {
+                changed()
+            }
+        },
+        [queryClient, refetchRequestFulfillment, changed]
+    )
 
     // [TRANSACTIONS] covers the history list and every history entry read (useHistoryEntry). A Pix QR
     // payment's read is not under it, and its screen waits on that read: after a ping an open payment
@@ -67,9 +87,9 @@ export function SocketQueryRefresh() {
             queryKey: [PIX_PAY],
             predicate: (query) => isPixPaymentOpen(query.state.data as PixPayment | undefined),
         })
-        queryClient.invalidateQueries({ queryKey: ['balance'] })
+        changed()
         refetchRequestFulfillment()
-    }, [queryClient, refetchRequestFulfillment])
+    }, [queryClient, refetchRequestFulfillment, changed])
 
     const refetchRainOverview = useCallback(() => {
         queryClient.invalidateQueries({ queryKey: [RAIN_CARD_OVERVIEW_QUERY_KEY, userId] })
@@ -83,6 +103,8 @@ export function SocketQueryRefresh() {
 
     const scheduleUserRefresh = useCallback(() => {
         if (userRefreshTimerRef.current) return
+        const cardKey = [RAIN_CARD_OVERVIEW_QUERY_KEY, userId]
+        const cardVersion = queryClient.getQueryState(cardKey)?.dataUpdateCount
         userRefreshTimerRef.current = setTimeout(() => {
             userRefreshTimerRef.current = null
             // Default cancelRefetch, as above: a read already in flight is
@@ -90,9 +112,10 @@ export function SocketQueryRefresh() {
             // marks it stale, and it refetches on unlock.
             queryClient.invalidateQueries({ queryKey: [USER] })
             queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
-            refetchRainOverview()
+            // A reconnect can already have refreshed the card in this window.
+            if (queryClient.getQueryState(cardKey)?.dataUpdateCount === cardVersion) refetchRainOverview()
         }, USER_REFRESH_WINDOW_MS)
-    }, [queryClient, refetchRainOverview])
+    }, [queryClient, refetchRainOverview, userId])
 
     // A window opened for one session must not refetch after logout or an
     // account switch.
@@ -112,24 +135,19 @@ export function SocketQueryRefresh() {
         const isReconnect = hasConnectedRef.current
         hasConnectedRef.current = true
         if (isReconnect) {
+            catchUp()
             void queryClient.invalidateQueries({ queryKey: [MANTECA_LIMIT_INCREASE] })
             void queryClient.invalidateQueries({ queryKey: [LIMITS] })
         }
         if (isReconnect || hasPreparingCapability(userRef.current) || isInSubmissionWindow()) {
             scheduleUserRefresh()
         }
-    }, [queryClient, refetchRequestFulfillment, scheduleUserRefresh])
+    }, [queryClient, refetchRequestFulfillment, scheduleUserRefresh, catchUp])
 
-    const handleRainCardBalanceChanged = useCallback(
-        (_data: RainCardBalanceChangedData) => {
-            refetchRainOverview()
-            // Rain pulls every card payment out of the smart account, so a card
-            // event moves the wallet balance too. Refresh both so the spendable
-            // sum doesn't wait for useBalance's next 30s poll.
-            queryClient.invalidateQueries({ queryKey: ['balance'] })
-        },
-        [refetchRainOverview, queryClient]
-    )
+    const handleRainCardBalanceChanged = useCallback(() => {
+        changed(true)
+        void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] }, { cancelRefetch: false })
+    }, [changed, queryClient])
 
     const handleMantecaKycStatusUpdate = useCallback(
         (status: string) => {

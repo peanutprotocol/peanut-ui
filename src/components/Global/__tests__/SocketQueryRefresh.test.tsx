@@ -1,5 +1,5 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { InvalidateQueryFilters } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
@@ -103,7 +103,7 @@ describe('SocketQueryRefresh', () => {
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [TRANSACTIONS] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY], predicate: expect.any(Function) })
-        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] }, { cancelRefetch: false })
     })
 
     it('marks cached lists and balance stale for a typed deposit on Settings without starting a read', () => {
@@ -125,17 +125,18 @@ describe('SocketQueryRefresh', () => {
         expect(serverFetchMock).not.toHaveBeenCalled()
     })
 
-    it('leaves an active feed and wallet to their screen and refreshes Home on return', async () => {
+    it('refreshes the active wallet off Home while the full feed handles the typed entry', async () => {
         const { App, client } = makeApp()
         const activity = [TRANSACTIONS, 'infinite', { limit: 20 }]
         const balance = ['balance', 'wallet']
         const home = [TRANSACTIONS, 'latest', { limit: 10 }]
         const read = jest.fn(async () => 'new')
         const active = { queryFn: read, initialData: 'current', staleTime: 30000 }
+        const walletRead = jest.fn(async () => 'latest balance')
         renderHook(
             () => {
                 useQuery({ queryKey: activity, ...active })
-                useQuery({ queryKey: balance, ...active })
+                useQuery({ queryKey: balance, ...active, queryFn: walletRead })
             },
             { wrapper: App }
         )
@@ -143,27 +144,9 @@ describe('SocketQueryRefresh', () => {
         emit('history_entry', { ...ping('settled'), extraData: { kind: 'DIRECT_TRANSFER' } })
         expect(client.getQueryState(home)?.isInvalidated).toBe(true)
         expect(client.getQueryState(activity)?.isInvalidated).toBe(false)
-        expect(client.getQueryState(balance)?.isInvalidated).toBe(false)
+        await waitFor(() => expect(client.getQueryData(balance)).toBe('latest balance'))
         expect(read).not.toHaveBeenCalled()
         expect(await client.fetchQuery({ queryKey: home, queryFn: read, staleTime: 30000 })).toBe('new')
-    })
-
-    it('refreshes the card overview at once on a card balance event', () => {
-        const { App, client } = makeApp()
-        const invalidateSpy = jest.spyOn(client, 'invalidateQueries')
-        render(<App />)
-
-        emit('rain_card_balance_changed', { reason: 'auto_balance_deposit' })
-        expect(invalidateSpy).toHaveBeenCalledTimes(2)
-        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['rain-card-overview', 'user-1'] })
-        expect(invalidateSpy).toHaveBeenLastCalledWith({ queryKey: ['balance'] })
-
-        // a completed card payment refreshes the overview (and so the funding
-        // state read from it) and the balance the same way
-        emit('rain_card_balance_changed', { reason: 'transaction_completed' })
-        expect(invalidateSpy).toHaveBeenCalledTimes(4)
-        expect(invalidateSpy).toHaveBeenNthCalledWith(3, { queryKey: ['rain-card-overview', 'user-1'] })
-        expect(invalidateSpy).toHaveBeenLastCalledWith({ queryKey: ['balance'] })
     })
 
     it('invalidates limits, limit-increase status, and user capabilities on Manteca LIMIT_INCREASE_UPDATED', async () => {
@@ -452,4 +435,195 @@ it('refreshes request fulfillment once for a typed payment push or reconnect', (
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['manteca-limit-increase'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['limits'] })
+})
+
+describe('live Home totals', () => {
+    const walletKey = ['balance', 'wallet']
+    const cardKey = ['rain-card-overview', 'user-1']
+    const homeKey = [TRANSACTIONS, 'latest', { limit: 10 }]
+    const credit = { ...ping('bank'), extraData: { kind: 'ONRAMP' }, status: 'PAYMENT_PROCESSED' }
+    const advance = (ms: number) =>
+        act(async () => {
+            await jest.advanceTimersByTimeAsync(ms)
+        })
+    function watch() {
+        const { App, client } = makeApp()
+        const wallet = jest.fn(async () => 100n)
+        const card = jest.fn(async () => ({ status: { hasApplication: true }, balance: { spendingPower: 300 } }))
+        const history = jest.fn(async () => ['latest'])
+        const view = renderHook(
+            () => {
+                const warm = { staleTime: 30000 }
+                const amount = useQuery({ queryKey: walletKey, queryFn: wallet, initialData: 100n, ...warm })
+                const overview = useQuery({
+                    queryKey: cardKey,
+                    queryFn: card,
+                    initialData: { status: { hasApplication: true }, balance: { spendingPower: 300 } },
+                    ...warm,
+                })
+                const entries = useQuery({ queryKey: homeKey, queryFn: history, initialData: ['old'], ...warm })
+                return [amount.data, overview.data?.balance.spendingPower, entries.data]
+            },
+            { wrapper: App }
+        )
+        return { ...view, client, wallet, card, history }
+    }
+    beforeEach(() => {
+        jest.useFakeTimers()
+        focusManager.setFocused(true)
+        onlineManager.setOnline(true)
+    })
+    afterEach(() => {
+        focusManager.setFocused(undefined)
+        onlineManager.setOnline(true)
+        jest.useRealTimers()
+    })
+    it('recovers a deposit when its signal precedes the updated wallet and repeated signals arrive together', async () => {
+        const { client, wallet, card, history } = watch()
+        emit('history_entry', { ...credit, status: 'PAYMENT_SUBMITTED' })
+        await advance(5)
+        expect(wallet).not.toHaveBeenCalled()
+        emit('history_entry', credit)
+        emit('history_entry', credit)
+        await advance(5)
+        expect(wallet).toHaveBeenCalledTimes(1)
+        expect(client.getQueryData(walletKey)).toBe(100n)
+        wallet.mockResolvedValue(125n)
+        await advance(2500)
+        expect(client.getQueryData(walletKey)).toBe(125n)
+        await advance(10000)
+        expect(wallet).toHaveBeenCalledTimes(2)
+        expect(card.mock.calls.length).toBeLessThanOrEqual(2)
+        expect(history.mock.calls.length).toBeLessThanOrEqual(3)
+    })
+    it('checks a slow in-flight read once it has finished without continuously polling', async () => {
+        const { client, wallet } = watch()
+        let finish!: (value: bigint) => void
+        wallet
+            .mockImplementationOnce(
+                () =>
+                    new Promise<bigint>((resolve) => {
+                        finish = resolve
+                    })
+            )
+            .mockResolvedValue(115n)
+        emit('history_entry', ping('new-deposit'))
+        await advance(3000)
+        expect(wallet).toHaveBeenCalledTimes(1)
+        finish(100n)
+        await advance(2500)
+        expect(client.getQueryData(walletKey)).toBe(115n)
+        expect(wallet).toHaveBeenCalledTimes(2)
+    })
+    it('updates both sources and recent Activity on a card notice alone, then checks for a late card posting', async () => {
+        const { client, wallet, card, history } = watch()
+        wallet.mockResolvedValue(94n)
+        emit('rain_card_balance_changed', { reason: 'transaction_completed' })
+        await advance(10)
+        expect(client.getQueryData(walletKey)).toBe(94n)
+        expect(client.getQueryData(homeKey)).toEqual(['latest'])
+        expect(card).toHaveBeenCalledTimes(1)
+        card.mockResolvedValue({ status: { hasApplication: true }, balance: { spendingPower: 150 } })
+        history.mockResolvedValue(['card charge'])
+        await advance(2600)
+        expect(client.getQueryData(cardKey)).toMatchObject({ balance: { spendingPower: 150 } })
+        expect(client.getQueryData(homeKey)).toEqual(['card charge'])
+        expect(wallet).toHaveBeenCalledTimes(2)
+    })
+    it.each(['foreground', 'online', 'socket'])(
+        'catches up a still-fresh screen on %s without refetching at first connect',
+        async (trigger) => {
+            const { wallet, client, card } = watch()
+            emit('connect', undefined)
+            await advance(25)
+            expect(wallet).not.toHaveBeenCalled()
+            wallet.mockResolvedValue(140n)
+            if (trigger === 'foreground') {
+                act(() => focusManager.setFocused(false))
+                await advance(500)
+                act(() => focusManager.setFocused(true))
+            } else if (trigger === 'online') {
+                act(() => onlineManager.setOnline(false))
+                await advance(500)
+                act(() => onlineManager.setOnline(true))
+            } else {
+                emit('connect', undefined)
+            }
+            await advance(650)
+            expect(client.getQueryData(walletKey)).toBe(140n)
+            expect(client.getQueryData(homeKey)).toEqual(['latest'])
+            expect(card).toHaveBeenCalledTimes(1)
+            expect(wallet).toHaveBeenCalledTimes(1)
+        }
+    )
+    it('ignores an older session when its settlement check falls due after a switch', async () => {
+        const { wallet, rerender } = watch()
+        emit('history_entry', credit)
+        await advance(10)
+        expect(wallet).toHaveBeenCalledTimes(1)
+        mockAuthUser = { ...ALICE, user: { userId: 'user-2', username: 'bob' } }
+        rerender()
+        mockAuthUser = ALICE
+        rerender()
+        await advance(4000)
+        expect(wallet).toHaveBeenCalledTimes(1)
+    })
+    it('does not restart the same read for a burst of typed, card and minimal notifications', async () => {
+        const { wallet, card, client } = watch()
+        wallet.mockResolvedValueOnce(76n).mockResolvedValue(80n)
+        emit('history_entry', credit)
+        emit('rain_card_balance_changed', { reason: 'transaction_updated' })
+        emit('history_entry', ping('same-change'))
+        await advance(1)
+        expect(client.getQueryData(walletKey)).toBe(76n)
+        expect(card).toHaveBeenCalledTimes(1)
+        expect(wallet).toHaveBeenCalledTimes(1)
+        await advance(10000)
+        expect(client.getQueryData(walletKey)).toBe(80n)
+        expect(wallet).toHaveBeenCalledTimes(2)
+        expect(card).toHaveBeenCalledTimes(2)
+    })
+    it('skips card reads for non-cardholders and ignores background connectivity until a return', async () => {
+        const { client, card, wallet } = watch()
+        client.setQueryData(cardKey, { status: { hasApplication: false }, balance: { spendingPower: 0 } })
+        act(() => focusManager.setFocused(false))
+        act(() => onlineManager.setOnline(false))
+        act(() => onlineManager.setOnline(true))
+        await advance(10)
+        expect(wallet).not.toHaveBeenCalled()
+        wallet.mockResolvedValue(123n)
+        act(() => focusManager.setFocused(true))
+        await advance(5)
+        expect(client.getQueryData(walletKey)).toBe(123n)
+        emit('history_entry', credit)
+        await advance(3000)
+        expect(card).not.toHaveBeenCalled()
+    })
+    it('does not let a slow settlement start another read after leaving the session', async () => {
+        const { wallet, unmount } = watch()
+        let finish!: (v: bigint) => void
+        wallet.mockImplementationOnce(
+            () =>
+                new Promise<bigint>((resolve) => {
+                    finish = resolve
+                })
+        )
+        emit('history_entry', credit)
+        await advance(2000)
+        unmount()
+        finish(90n)
+        await advance(4000)
+        expect(wallet).toHaveBeenCalledTimes(1)
+    })
+    it('includes a second update even if a different debit was already visible', async () => {
+        const { wallet, client } = watch()
+        wallet.mockResolvedValueOnce(74n).mockResolvedValue(89n)
+        emit('history_entry', { ...ping('coffee'), extraData: { kind: 'QR_PAY' } })
+        await advance(15)
+        expect(client.getQueryData(walletKey)).toBe(74n)
+        emit('history_entry', credit)
+        await advance(2600)
+        expect(client.getQueryData(walletKey)).toBe(89n)
+        expect(wallet.mock.calls.length).toBeLessThanOrEqual(3)
+    })
 })

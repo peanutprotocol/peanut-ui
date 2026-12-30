@@ -7,12 +7,9 @@ import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntry, useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { useTransactionDetailsDrawer } from '@/hooks/useTransactionDetailsDrawer'
-import type { IntentKind } from '@/components/TransactionDetails/strategies/registry'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import * as Sentry from '@sentry/nextjs'
 import { useAuth } from '@/context/authContext'
-import { useQueryClient } from '@tanstack/react-query'
-import { TRANSACTIONS } from '@/constants/query.consts'
 import { useTranslations } from 'next-intl'
 import { useActivityArrival } from '@/features/home/useActivityArrival'
 import { HomeMotion } from '@/components/Global/AppShell/motion'
@@ -22,7 +19,6 @@ import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
 import { KycStatusItem, isKycStatusItem, type KycHistoryEntry } from '../Kyc/KycStatusItem'
 import { buildKycHistoryEntry } from '@/utils/kyc-grouping.utils'
-import { useWallet } from '@/hooks/wallet/useWallet'
 import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
@@ -39,17 +35,6 @@ import {
     mergeVerificationRows,
     type VerificationActivityEntry,
 } from '@/features/home/verificationActivityEntry'
-
-/** Kinds that affect the user's wallet balance. Hoisted to module scope to avoid re-allocation. */
-const BALANCE_AFFECTING_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>([
-    'DIRECT_TRANSFER',
-    'CRYPTO_DEPOSIT',
-    'CRYPTO_WITHDRAW',
-    'OFFRAMP',
-    'ONRAMP',
-    'SEND_LINK',
-    'PERK_REWARD',
-])
 
 /**
  * component to display a preview of the most recent transactions on the home page.
@@ -91,9 +76,6 @@ const HomeHistory = ({
         filterMutualTxs,
         enabled: isLoggedIn,
     })
-    // check if the username is the same as the current user
-    const { fetchBalance } = useWallet()
-    const queryClient = useQueryClient()
     const { fetchUser } = useAuth()
     const isViewingOwnHistory = useMemo(
         () => (isLoggedIn && !username) || (isLoggedIn && username === user?.user.username),
@@ -127,22 +109,8 @@ const HomeHistory = ({
         onHistoryEntry: useCallback(
             (entry: HistoryEntry) => {
                 readAtPush.current.set(entry, dataUpdatedAt)
-                const kind = entry.extraData?.kind as IntentKind | undefined
-                const status = entry.status?.toUpperCase()
-                const isCompleted = status === 'COMPLETED' || (kind === 'ONRAMP' && status === 'PAYMENT_PROCESSED')
-                const isBalanceAffecting = !!kind && BALANCE_AFFECTING_KINDS.has(kind) && isCompleted
-
-                if (isBalanceAffecting || (kind === 'P2P_REQUEST_FULFILL' && isCompleted)) {
-                    fetchBalance()
-                }
-                // Any history-entry event invalidates the cached transactions
-                // query, so the Activity widget refetches immediately instead
-                // of waiting up to 30s tanstack staleTime. Covers OFFRAMP /
-                // ONRAMP / SEND_LINK / SEND_LINK_CLAIM / DIRECT_SEND / DEPOSIT
-                // / WITHDRAW / PERK_REWARD / etc — every WS-broadcast event.
-                queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
             },
-            [dataUpdatedAt, fetchBalance, queryClient]
+            [dataUpdatedAt]
         ),
         onKycStatusUpdate: useCallback(
             async (newStatus: string) => {

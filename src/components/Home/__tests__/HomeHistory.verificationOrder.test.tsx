@@ -6,7 +6,6 @@
 import React from 'react'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { TRANSACTIONS } from '@/constants/query.consts'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import type { ActivityStatusRow } from '@/features/home/homeVerification'
@@ -23,7 +22,6 @@ let mockHistory: {
 let mockRows: ActivityStatusRow[] = []
 let mockLiveEntries: HistoryEntry[] = []
 let mockOnHistoryEntry: (entry: HistoryEntry) => void
-const mockFetchBalance = jest.fn()
 const mockCompleteEntry = jest.fn(async (entry: HistoryEntry) => entry)
 const mockInteractions = {}
 // no ID check row here: its own placement is production's and is not under test
@@ -49,7 +47,6 @@ jest.mock('@/hooks/useWebSocket', () => ({
     },
 }))
 jest.mock('@/hooks/useUserInteractions', () => ({ useUserInteractions: () => ({ interactions: mockInteractions }) }))
-jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ fetchBalance: mockFetchBalance }) }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
     useTransactionDetailsDrawer: () => ({
@@ -263,25 +260,6 @@ it('consumes an arrival when motion is reduced, even if motion is enabled again'
     } finally {
         window.matchMedia = original
     }
-})
-
-it('refreshes history and the wallet when Bridge confirms a deposit', async () => {
-    const client = new QueryClient()
-    client.setQueryData([TRANSACTIONS], [])
-    const feed = activityFeed(client)
-    const deposit = {
-        ...payment('bank', '2026-11-30T12:00:00.000Z'),
-        extraData: { kind: 'ONRAMP', provider: 'BRIDGE' },
-    }
-    render(feed([{ ...deposit, status: 'PENDING' }]))
-    expect(await screen.findByText('bank')).toHaveAttribute('data-arriving', 'false')
-    mockOnHistoryEntry({ ...deposit, status: 'PAYMENT_SUBMITTED' })
-    expect(mockFetchBalance).not.toHaveBeenCalled()
-    client.setQueryData([TRANSACTIONS], [])
-    mockOnHistoryEntry({ ...deposit, status: 'PAYMENT_PROCESSED' })
-    expect(client.getQueryState([TRANSACTIONS])?.isInvalidated).toBe(true)
-    expect(mockFetchBalance).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('bank')).toHaveAttribute('data-arriving', 'false')
 })
 
 it('keeps the latest status when two updates for one payment carry its original timestamp', async () => {
