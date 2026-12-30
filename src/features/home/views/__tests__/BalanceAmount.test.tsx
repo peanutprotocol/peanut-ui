@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { HomeMotion, selectMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
+import { HomeMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
 import { HomeMotionProvider } from '@/components/Global/AppShell/HomeMotionProvider'
 import { BalanceAmount } from '../BalanceAmount'
@@ -65,56 +65,46 @@ describe('Home balance', () => {
     ] as const)(
         'rolls %s to %s in the direction of the real change in Pulse',
         (from, to, oldUnits, newUnits, direction) => {
-            selectMotion('pulse')
-            try {
-                const memory = {}
-                const frame = (value: string, units: bigint) => (
-                    <HomeMotion.Provider value={memory}>
-                        <BalanceAmount hidden={false} settled value={value} units={units} />
-                    </HomeMotion.Provider>
-                )
-                const view = render(frame(from, oldUnits))
-                view.rerender(frame(to, newUnits))
-                const live = view.container.querySelector('[aria-live]')!
-                expect(live).toHaveTextContent(to)
-                expect(animate).toHaveBeenCalledTimes(2)
-                expect(animate).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ transform: ['translateY(' + direction + ')', 'none'] }),
-                    expect.anything()
-                )
-                if (from[0] === to[0]) {
-                    const moving = animate.mock.contexts[1] as unknown as HTMLElement
-                    expect(moving.textContent).toBe(to.slice(from.split('').findIndex((digit, i) => digit !== to[i])))
-                }
-                const finished = animate.mock.results[1].value
-                act(() => finished.onfinish())
-                expect(live).toBeVisible()
-                expect(view.container.textContent).toBe(to)
-                expect(view.container.querySelector('[aria-hidden]')).toBeEmptyDOMElement()
-            } finally {
-                selectMotion('glide')
+            const memory = {}
+            const frame = (value: string, units: bigint) => (
+                <HomeMotion.Provider value={memory}>
+                    <BalanceAmount hidden={false} settled value={value} units={units} />
+                </HomeMotion.Provider>
+            )
+            const view = render(frame(from, oldUnits))
+            view.rerender(frame(to, newUnits))
+            const live = view.container.querySelector('[aria-live]')!
+            expect(live).toHaveTextContent(to)
+            expect(animate).toHaveBeenCalledTimes(2)
+            expect(animate).toHaveBeenLastCalledWith(
+                expect.objectContaining({ transform: ['translateY(' + direction + ')', 'none'] }),
+                expect.anything()
+            )
+            if (from[0] === to[0]) {
+                const moving = animate.mock.contexts[1] as unknown as HTMLElement
+                expect(moving.textContent).toBe(to.slice(from.split('').findIndex((digit, i) => digit !== to[i])))
             }
+            const finished = animate.mock.results[1].value
+            act(() => finished.onfinish())
+            expect(live).toBeVisible()
+            expect(view.container.textContent).toBe(to)
+            expect(view.container.querySelector('[aria-hidden]')).toBeEmptyDOMElement()
         }
     )
 
     it('discards the whole moving number when Pulse is interrupted or hidden', () => {
-        selectMotion('pulse')
-        try {
-            const memory: HomeMemory = {}
-            const view = render(amount(memory, '125.75'))
-            view.rerender(amount(memory, '124.75'))
-            view.rerender(amount(memory, '129.00'))
-            expect(view.container.textContent).toBe('129.00')
-            expect(view.container.querySelector('[aria-live]')).toBeVisible()
-            expect(animate).toHaveBeenCalledTimes(2)
-            view.rerender(amount(memory, '128.00'))
-            view.rerender(amount(memory, '128.00', true))
-            expect(view.container.textContent).toBe('****')
-            expect(memory.balance).toBeUndefined()
-            for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
-        } finally {
-            selectMotion('glide')
-        }
+        const memory: HomeMemory = {}
+        const view = render(amount(memory, '125.75'))
+        view.rerender(amount(memory, '124.75'))
+        view.rerender(amount(memory, '129.00'))
+        expect(view.container.textContent).toBe('129.00')
+        expect(view.container.querySelector('[aria-live]')).toBeVisible()
+        expect(animate).toHaveBeenCalledTimes(2)
+        view.rerender(amount(memory, '128.00'))
+        view.rerender(amount(memory, '128.00', true))
+        expect(view.container.textContent).toBe('****')
+        expect(memory.balance).toBeUndefined()
+        for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
     })
 
     it('never brings back an older total after Home has shown a different provisional amount', () => {

@@ -7,43 +7,6 @@ export type HomeMemory = {
 }
 export const HomeMotion = createContext<HomeMemory | null>(null)
 
-const glide = { menu: 12, duration: 'fast', ease: 'settle', balance: '6px', row: 4, mark: 0.96, roll: false } as const
-
-export const motionStyles = {
-    glide,
-    quiet: { ...glide, menu: 4, duration: 'instant', balance: '0px', row: 2, mark: 0.98 },
-    pop: { ...glide, duration: 'moderate', ease: 'spring', mark: 1.08 },
-    pulse: { ...glide, balance: '100%', row: -16, roll: true },
-} as const
-
-type Style = keyof typeof motionStyles
-function isStyle(name: string | null | undefined): name is Style {
-    return !!name && Object.prototype.hasOwnProperty.call(motionStyles, name)
-}
-
-export function selectMotion(name: string | null = new URLSearchParams(location.search).get('motion')) {
-    try {
-        if (isStyle(name)) sessionStorage.setItem('app-motion', name)
-        else name = sessionStorage.getItem('app-motion')
-    } catch {
-        // A private tab can still use the link.
-    }
-    const selected = isStyle(name) ? name : 'glide'
-    const style = motionStyles[selected]
-    const root = document.documentElement
-    root.dataset.motion = selected
-    root.style.setProperty('--app-row', style.row + 'px')
-    root.style.setProperty('--app-mark', String(style.mark))
-    root.style.setProperty('--app-duration', 'var(--transition-duration-' + style.duration + ')')
-    root.style.setProperty('--app-ease', 'var(--ease-' + style.ease + ')')
-    return selected
-}
-
-export function currentMotion() {
-    const name = document.documentElement.dataset.motion
-    return motionStyles[isStyle(name) ? name : selectMotion()]
-}
-
 export function canAnimate(element: HTMLElement) {
     return (
         typeof element.animate === 'function' && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches

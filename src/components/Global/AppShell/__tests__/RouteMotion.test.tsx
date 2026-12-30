@@ -1,7 +1,7 @@
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { render } from '@testing-library/react'
 import { TabSlide } from '../TabSlide'
-import { HomeMotion, entrance, motionStyles, selectMotion, timing } from '../motion'
+import { HomeMotion, type HomeMemory, entrance, timing } from '../motion'
 
 let mockPath = '/home'
 jest.mock('next/navigation', () => ({
@@ -97,15 +97,6 @@ it('lets only a change of step fade the flow', () => {
     expect(entrance({ path: '/home', step: null }, { path: '/card', step: null })).toBeNull()
 })
 
-it('keeps a valid style for navigation and ignores unknown links', () => {
-    history.replaceState(null, '', '/home?motion=quiet')
-    expect(selectMotion()).toBe('quiet')
-    history.replaceState(null, '', '/settings?motion=constructor')
-    expect(selectMotion()).toBe('quiet')
-    sessionStorage.clear()
-    expect(selectMotion()).toBe('glide')
-})
-
 it('converts minified seconds and unminified milliseconds to the same duration', () => {
     const root = document.documentElement
     for (const time of ['.5s', '500ms']) {
@@ -115,15 +106,20 @@ it('converts minified seconds and unminified milliseconds to the same duration',
     root.style.removeProperty('--transition-duration-slow')
 })
 
-it('keeps Glide navigation for Pulse and persists only the chosen style in the tab', () => {
+it('scopes Pulse to the signed-in shell and ignores saved styles and old preview links', () => {
+    sessionStorage.setItem('app-motion', 'quiet')
     try {
-        expect(selectMotion('pulse')).toBe('pulse')
-        expect(selectMotion(null)).toBe('pulse')
-        const { menu, duration, ease, mark } = motionStyles.glide
-        expect(motionStyles.pulse).toMatchObject({ menu, duration, ease, mark })
-        expect(motionStyles.pulse.row).toBeLessThan(0)
-        expect(motionStyles.pulse.balance).toBe('100%')
+        const tree = (memory: HomeMemory | null) => (
+            <HomeMotion.Provider value={memory}>
+                <TabSlide>Home</TabSlide>
+            </HomeMotion.Provider>
+        )
+        const view = render(tree({}), { wrapper: withNuqsTestingAdapter({ searchParams: '?motion=pop' }) })
+        expect(document.documentElement).toHaveAttribute('data-motion', 'pulse')
+        expect(sessionStorage.getItem('app-motion')).toBe('quiet')
+        view.rerender(tree(null))
+        expect(document.documentElement).not.toHaveAttribute('data-motion')
     } finally {
-        selectMotion('glide')
+        sessionStorage.removeItem('app-motion')
     }
 })

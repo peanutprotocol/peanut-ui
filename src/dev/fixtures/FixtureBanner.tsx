@@ -8,7 +8,6 @@
 import { useEffect, useState } from 'react'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { MotionLiveControls } from './MotionLiveControls'
-import { MotionPicker } from '@/components/Global/AppShell/MotionPicker'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { FIXTURE_PARAM, peekActiveFixture } from '@/dev/fixtures/active'
@@ -21,13 +20,7 @@ export function FixtureBanner() {
         if ((window as Window & { __screenCapture?: boolean }).__screenCapture) return
         if (DEV_TOOLS_ENABLED) setName(peekActiveFixture())
     }, [])
-    if (name === undefined) return null
-    if (!name)
-        return process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ? (
-            <div className="flex justify-center py-1">
-                <MotionPicker />
-            </div>
-        ) : null
+    if (!name) return null
     const exit = () => {
         window.location.href = `?${FIXTURE_PARAM}=off`
     }
@@ -42,8 +35,7 @@ export function FixtureBanner() {
                         : 'mx-auto flex items-center gap-2 rounded-full bg-background-badge-attention px-2'
                 }
             >
-                <span className="text-label-l">Simulated</span>
-                <MotionPicker />
+                <span className="text-label-l">Pulse · Simulated</span>
                 <LinkButton onClick={exit}>Exit demo</LinkButton>
                 {name === 'motion-live' && <MotionLiveControls />}
             </div>
@@ -60,7 +52,6 @@ export function FixtureBanner() {
             ctas={[{ label: 'Exit fixture', onClick: exit }]}
         >
             API responses on this page are simulated.
-            {process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' && <MotionPicker />}
         </Callout>
     )
 }

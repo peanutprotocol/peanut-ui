@@ -2538,6 +2538,12 @@ html[data-crisp-launcher='hidden'] .crisp-client {
     }
 }
 
+[data-motion] {
+    --app-duration: var(--transition-duration-fast);
+    --app-ease: var(--ease-settle);
+    --app-mark: 0.96;
+}
+
 /* Keep the amount and all controls in place. Only a settled mark or new row enters. */
 @keyframes app-reveal {
     from {
@@ -2585,7 +2591,7 @@ html[data-crisp-launcher='hidden'] .crisp-client {
 
 @keyframes app-arrival {
     from {
-        transform: translateY(var(--app-row));
+        transform: translateY(-16px);
         opacity: 0.55;
     }
     to {
@@ -2594,7 +2600,7 @@ html[data-crisp-launcher='hidden'] .crisp-client {
     }
 }
 
-[data-motion='pulse'] .app-balance {
+[data-motion] .app-balance {
     font-variant-numeric: tabular-nums;
     overflow: clip;
 }
@@ -2617,14 +2623,11 @@ html[data-crisp-launcher='hidden'] .crisp-client {
         animation: app-success var(--app-duration) var(--app-ease);
     }
     [data-motion] .app-arrival {
-        animation: app-arrival var(--app-duration) var(--app-ease);
-    }
-    [data-motion='pulse'] .app-arrival {
         position: relative;
         isolation: isolate;
-        animation-duration: var(--transition-duration-slow);
+        animation: app-arrival var(--transition-duration-slow) var(--app-ease);
     }
-    [data-motion='pulse'] .app-arrival::after {
+    [data-motion] .app-arrival::after {
         content: '';
         z-index: -1;
         position: absolute;

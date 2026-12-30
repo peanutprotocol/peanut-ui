@@ -2,7 +2,7 @@
 
 import { useContext, useLayoutEffect, useRef } from 'react'
 import { useHomeVisible } from '../useHomeVisible'
-import { canAnimate, currentMotion, HomeMotion, timing } from '@/components/Global/AppShell/motion'
+import { canAnimate, HomeMotion, timing } from '@/components/Global/AppShell/motion'
 
 // The overlay is hidden from assistive technology. The live region keeps the
 // complete final amount and reserves its exact width, even while only cents roll.
@@ -55,12 +55,11 @@ export function BalanceAmount({
         const next = incoming.current
         const old = outgoing.current
         if (!next || !old || !previous || previous.text === value || interrupted || !canAnimate(next)) return
-        const { balance, roll } = currentMotion()
         const options = timing('slow', 'settle')
-        const debit = roll && units !== undefined && previous.units !== undefined && units < previous.units
-        const up = 'translateY(-' + balance + ')'
-        const down = 'translateY(' + balance + ')'
-        const suffix = roll ? movingSuffix(old, previous.text, value) : undefined
+        const debit = units !== undefined && previous.units !== undefined && units < previous.units
+        const up = 'translateY(-100%)'
+        const down = 'translateY(100%)'
+        const suffix = movingSuffix(old, previous.text, value)
         if (suffix) {
             old.style.opacity = '1'
             next.style.opacity = '0'
