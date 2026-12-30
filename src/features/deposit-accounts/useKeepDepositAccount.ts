@@ -32,7 +32,18 @@ export function useKeepDepositAccount(id: string) {
                     held && {
                         ...held,
                         accounts: held.accounts.map((row) =>
-                            row.id === id ? { ...row, closing: { closesAt, canKeep: false, kept: true } } : row
+                            row.id === id
+                                ? {
+                                      ...row,
+                                      closing: {
+                                          reason: 'unused',
+                                          ...row.closing,
+                                          closesAt,
+                                          canKeep: false,
+                                          kept: true,
+                                      },
+                                  }
+                                : row
                         ),
                     }
             )

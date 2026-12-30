@@ -114,7 +114,8 @@ export interface UseDepositAccountsResult {
      * How many account slots the user has taken, counted the way the backend's
      * cap counts them. Every returned account counts, not one per corridor: a
      * rotation holds the new account and the retiring one at once. The
-     * backend's own count where it sends one.
+     * backend's own count where it sends one, without the accounts that are
+     * paid for: those stand beside the limit.
      */
     slotsHeld: number
     /** this user's account limit, which support can raise; undefined on an API that does not send it */
@@ -348,10 +349,12 @@ export function useDepositAccounts({
         return byCorridor
     }, [query.data, provisioningPolls])
 
-    const slotsHeld = useMemo(
-        () => query.data?.accountsHeld ?? (query.data?.accounts ?? []).filter(holdsSlot).length,
-        [query.data]
-    )
+    const slotsHeld = useMemo(() => {
+        const holding = (query.data?.accounts ?? []).filter(holdsSlot)
+        // the API counts paid accounts too, and only the free ones count against the limit
+        const paid = holding.filter((account) => account.paid).length
+        return (query.data?.accountsHeld ?? holding.length) - paid
+    }, [query.data])
 
     const offeredClaimable = useMemo(() => indexByCorridor(query.data?.claimable), [query.data])
 

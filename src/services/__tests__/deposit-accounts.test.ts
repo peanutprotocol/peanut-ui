@@ -151,7 +151,7 @@ describe('the swap and keep requests', () => {
 describe('accounts that cost money', () => {
     const answers = (body: unknown) =>
         mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => body } as unknown as Response)
-    const payment = { chargeId: 'charge', amountUsd: 10, months: 6, status: 'open' }
+    const payment = { chargeId: '7d9f1f6a-1f0e-4a53-9c1b-0c9f3f2f6a10', amountUsd: 10, months: 6, status: 'open' }
     const extra = {
         railId: 'bridge.sepa_eu',
         method: 'SEPA_EU',

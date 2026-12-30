@@ -18590,7 +18590,7 @@ export interface paths {
                                     /** Format: date-time */
                                     closesAt: string;
                                     kept: boolean;
-                                    reason?: "unused" | "idle";
+                                    reason: "unused" | "idle";
                                 };
                                 country: string;
                                 currency: string;
@@ -18676,11 +18676,13 @@ export interface paths {
                                 };
                                 payments: {
                                     amountUsd: number;
+                                    /** Format: uuid */
                                     chargeId: string;
                                     currency: string;
+                                    /** Format: uuid */
                                     depositAccountId?: string;
                                     method: string;
-                                    status: "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                                    status: "confirming" | "review" | "opening" | "refund_owed" | "refunded";
                                 }[];
                             };
                             unavailable: {
@@ -18723,8 +18725,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         method: string;
-                        /** @enum {boolean} */
-                        payExtra?: true;
+                        payExtra?: boolean;
                         /** Format: uuid */
                         swapFrom?: string;
                     };
@@ -18744,7 +18745,7 @@ export interface paths {
                                     /** Format: date-time */
                                     closesAt: string;
                                     kept: boolean;
-                                    reason?: "unused" | "idle";
+                                    reason: "unused" | "idle";
                                 };
                                 country: string;
                                 currency: string;
@@ -18840,9 +18841,10 @@ export interface paths {
                             outcome: "opened" | "endorsement_pending" | "endorsement_required" | "verification_required" | "payment_required" | "opening" | "payment_refunded";
                             payment?: {
                                 amountUsd: number;
+                                /** Format: uuid */
                                 chargeId: string;
                                 months: number;
-                                status: "open" | "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                                status: "open" | "confirming" | "review" | "opening" | "refund_owed" | "refunded";
                             };
                             requirements?: {
                                 issues: string[];
@@ -19058,15 +19060,27 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "outcome": "payment_required",
+                         *       "payment": {
+                         *         "amountUsd": 10,
+                         *         "chargeId": "91c2f3a4-5b6d-5e7f-8a9b-0c1d2e3f4a5b",
+                         *         "months": 6,
+                         *         "status": "open"
+                         *       }
+                         *     }
+                         */
                         "application/json": {
                             outcome: "payment_required" | "renewed" | "opening" | "payment_refunded";
                             /** Format: date-time */
                             paidUntil?: string;
                             payment?: {
                                 amountUsd: number;
+                                /** Format: uuid */
                                 chargeId: string;
                                 months: number;
-                                status: "open" | "confirming" | "opening" | "review" | "refund_owed" | "refunded";
+                                status: "open" | "confirming" | "review" | "opening" | "refund_owed" | "refunded";
                             };
                         };
                     };
@@ -19078,7 +19092,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code?: string;
                             error: string;
                         };
                     };
@@ -19102,7 +19115,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code?: string;
                             error: string;
                         };
                     };

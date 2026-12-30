@@ -37468,7 +37468,8 @@
 														"required": [
 															"closesAt",
 															"canKeep",
-															"kept"
+															"kept",
+															"reason"
 														],
 														"type": "object"
 													},
@@ -37903,19 +37904,20 @@
 													"type": "object"
 												},
 												"payments": {
-													"type": "array",
 													"items": {
 														"properties": {
 															"amountUsd": {
 																"type": "number"
 															},
 															"chargeId": {
+																"format": "uuid",
 																"type": "string"
 															},
 															"currency": {
 																"type": "string"
 															},
 															"depositAccountId": {
+																"format": "uuid",
 																"type": "string"
 															},
 															"method": {
@@ -37931,13 +37933,13 @@
 																	},
 																	{
 																		"enum": [
-																			"opening"
+																			"review"
 																		],
 																		"type": "string"
 																	},
 																	{
 																		"enum": [
-																			"review"
+																			"opening"
 																		],
 																		"type": "string"
 																	},
@@ -37964,7 +37966,8 @@
 															"chargeId"
 														],
 														"type": "object"
-													}
+													},
+													"type": "array"
 												}
 											},
 											"required": [
@@ -38153,9 +38156,6 @@
 										"type": "string"
 									},
 									"payExtra": {
-										"enum": [
-											true
-										],
 										"type": "boolean"
 									},
 									"swapFrom": {
@@ -38212,7 +38212,8 @@
 													"required": [
 														"closesAt",
 														"canKeep",
-														"kept"
+														"kept",
+														"reason"
 													],
 													"type": "object"
 												},
@@ -38829,6 +38830,7 @@
 													"type": "number"
 												},
 												"chargeId": {
+													"format": "uuid",
 													"type": "string"
 												},
 												"months": {
@@ -38850,13 +38852,13 @@
 														},
 														{
 															"enum": [
-																"opening"
+																"review"
 															],
 															"type": "string"
 														},
 														{
 															"enum": [
-																"review"
+																"opening"
 															],
 															"type": "string"
 														},
@@ -39353,6 +39355,15 @@
 					"200": {
 						"content": {
 							"application/json": {
+								"example": {
+									"outcome": "payment_required",
+									"payment": {
+										"amountUsd": 10,
+										"chargeId": "91c2f3a4-5b6d-5e7f-8a9b-0c1d2e3f4a5b",
+										"months": 6,
+										"status": "open"
+									}
+								},
 								"schema": {
 									"properties": {
 										"outcome": {
@@ -39393,6 +39404,7 @@
 													"type": "number"
 												},
 												"chargeId": {
+													"format": "uuid",
 													"type": "string"
 												},
 												"months": {
@@ -39414,13 +39426,13 @@
 														},
 														{
 															"enum": [
-																"opening"
+																"review"
 															],
 															"type": "string"
 														},
 														{
 															"enum": [
-																"review"
+																"opening"
 															],
 															"type": "string"
 														},
@@ -39462,9 +39474,6 @@
 							"application/json": {
 								"schema": {
 									"properties": {
-										"code": {
-											"type": "string"
-										},
 										"error": {
 											"type": "string"
 										}
@@ -39504,9 +39513,6 @@
 							"application/json": {
 								"schema": {
 									"properties": {
-										"code": {
-											"type": "string"
-										},
 										"error": {
 											"type": "string"
 										}

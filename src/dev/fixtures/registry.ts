@@ -2412,7 +2412,7 @@ const EXTRA_CLAIMABLE: ClaimableCorridor[] = BESIDE_EUR.map((offer) => ({
     ...offer,
     ...EXTRA,
 }))
-const PAID_CHARGE = 'fixture-bank-account-payment'
+const PAID_CHARGE = '7d9f1f6a-1f0e-4a53-9c1b-0c9f3f2f6a10'
 const orderPayment = (status: string) => ({ chargeId: PAID_CHARGE, amountUsd: 10, months: 6, status })
 const listedPayment = (status: string) => ({
     method: 'ACH_US',

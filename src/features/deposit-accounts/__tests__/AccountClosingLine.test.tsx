@@ -20,7 +20,7 @@ const account: DepositAccountView = {
     status: 'active',
     isPrimary: true,
     matching: { nameOnAccount: 'user', sender: 'anyone' },
-    closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false },
+    closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false, reason: 'unused' },
 }
 const read = jest.fn()
 /** The line as a screen shows it: from the accounts that were read last. */
@@ -83,7 +83,10 @@ describe('AccountClosingLine', () => {
 
     it.each([
         ['it does not close', undefined],
-        ['it was kept', { closesAt: '2027-02-27T00:00:00.000Z', canKeep: false, kept: true }],
+        [
+            'it was kept',
+            { closesAt: '2027-02-27T00:00:00.000Z', canKeep: false, kept: true, reason: 'unused' as const },
+        ],
     ])('is not there when %s', async (_name, closing) => {
         resolves(closing)
         show()
