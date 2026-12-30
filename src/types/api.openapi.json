@@ -24810,6 +24810,68 @@
 													"hasStoredWithdrawApproval": {
 														"type": "boolean"
 													},
+													"walletRefusal": {
+														"properties": {
+															"retryAt": {
+																"type": "string"
+															},
+															"state": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"waiting"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"support"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"country"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"wrong_code"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"retry_now"
+																		],
+																		"type": "string"
+																	}
+																]
+															},
+															"wallet": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"apple"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"google"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"wallet",
+															"state"
+														],
+														"type": "object"
+													},
 													"hasWithdrawApproval": {
 														"type": "boolean"
 													},

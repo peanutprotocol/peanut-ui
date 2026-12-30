@@ -12628,6 +12628,11 @@ export interface paths {
                                 expiryMonth: number;
                                 expiryYear: number;
                                 hasStoredWithdrawApproval: boolean;
+                                walletRefusal?: {
+                                    retryAt?: string;
+                                    state: "waiting" | "support" | "country" | "wrong_code" | "retry_now";
+                                    wallet: "apple" | "google";
+                                };
                                 hasWithdrawApproval: boolean;
                                 id: string;
                                 issuedAt: string;

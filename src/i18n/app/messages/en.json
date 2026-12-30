@@ -2568,6 +2568,17 @@
             "bankSentPendingNoAmount": "Your transfer is on the way. We'll let you know when it lands.",
             "statusCheckFailedTitle": "We couldn't check this address",
             "statusCheckFailedBody": "A deposit may be on its way. Try again before you send."
+        },
+        "walletRefusal": {
+            "waitingTitle": "Apple couldn't add your card yet",
+            "waitingBody": "We'll remind you to try again on {day}. Until then, you can pay online.",
+            "supportTitle": "Apple couldn't add your card",
+            "supportBody": "Contact support and we'll look into it. You can still pay online.",
+            "supportMessage": "Apple couldn't add my card to Apple Wallet.",
+            "countryTitle": "Apple Pay isn't in your country yet",
+            "countryBody": "You can still pay online with your card.",
+            "wrongCode": "The security code didn't match. Check it and try again.",
+            "googleRetry": "Google couldn't add it yet. You can try again now."
         }
     },
     "addMoney": {

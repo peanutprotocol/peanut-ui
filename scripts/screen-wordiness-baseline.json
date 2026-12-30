@@ -32,7 +32,7 @@
         "components/Card/CardPinScreen.tsx": 105,
         "components/Card/CardTermsScreen.tsx": 118,
         "components/Card/LockCardModal.tsx": 101,
-        "components/Card/YourCardScreen.tsx": 279,
+        "components/Card/YourCardScreen.tsx": 349,
         "components/Claim/Link/Initial.view.tsx": 376,
         "components/Claim/Link/Onchain/Success.view.tsx": 275,
         "components/Claim/Link/views/BankFlowManager.view.tsx": 552,

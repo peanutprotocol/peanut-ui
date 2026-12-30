@@ -19,6 +19,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import CardFace, { type CopyableCardField } from '@/components/Card/CardFace'
 import AppleWalletRow from '@/components/Card/AppleWalletRow'
 import GoogleWalletButton from '@/components/Card/GoogleWalletButton'
+import WalletRefusal from '@/components/Card/WalletRefusal'
 import CancelCardModal from '@/components/Card/CancelCardModal'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import LockCardModal from '@/components/Card/LockCardModal'
@@ -142,7 +143,24 @@ const YourCardScreen: FC<Props> = ({
             <AppleWalletRow isAdding={isAdding} onClick={() => void handleAddToWallet()} />
         ) : null
 
+    // Offer manual instructions when push provisioning is unavailable.
+    const manualWalletRow = showWalletControls && walletLabel && !walletButton && (
+        <ListItem
+            title={walletLabel}
+            leading={<Icon name="wallet" size={24} />}
+            chevron
+            onClick={() => router.push('/card/add-to-wallet')}
+        />
+    )
+
     const isLocked = card.status === 'LOCKED'
+    // Takes the wallet row's place, on the phone whose wallet refused. A frozen card keeps the row:
+    // it cannot pay online either.
+    const refusal =
+        showWalletControls &&
+        !isLocked &&
+        walletPlatform === (card.walletRefusal?.wallet === 'google' ? 'android' : 'ios') &&
+        card.walletRefusal
     // the limits page's own query: the row shows what that page will open on
     const { data: limits } = useQuery<RainCardLimit[]>({
         queryKey: [CARD_LIMITS_QUERY_KEY, card.id],
@@ -292,6 +310,10 @@ const YourCardScreen: FC<Props> = ({
                 </Callout>
             )}
 
+            {refusal && (
+                <WalletRefusal refusal={refusal} walletRow={walletButton ?? <ListGroup>{manualWalletRow}</ListGroup>} />
+            )}
+
             <Section title={t('managementTitle')}>
                 <ListGroup>
                     <ListItem
@@ -307,19 +329,11 @@ const YourCardScreen: FC<Props> = ({
                         chevron
                         onClick={() => router.push('/card/limit')}
                     />
-                    {/* Offer manual instructions when push provisioning is unavailable. */}
-                    {showWalletControls && walletLabel && !walletButton && (
-                        <ListItem
-                            title={walletLabel}
-                            leading={<Icon name="wallet" size={24} />}
-                            chevron
-                            onClick={() => router.push('/card/add-to-wallet')}
-                        />
-                    )}
+                    {!refusal && manualWalletRow}
                 </ListGroup>
             </Section>
 
-            {walletButton}
+            {!refusal && walletButton}
 
             <Callout priority="info" title={t('payAsCreditTitle')}>
                 {t('payAsCreditBody')}

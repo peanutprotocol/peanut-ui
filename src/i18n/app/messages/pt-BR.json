@@ -2568,6 +2568,17 @@
             "bankSentPendingNoAmount": "Sua transferência está a caminho. Avisamos quando chegar.",
             "statusCheckFailedTitle": "Não conseguimos verificar este endereço",
             "statusCheckFailedBody": "Pode haver um depósito a caminho. Tente de novo antes de enviar."
+        },
+        "walletRefusal": {
+            "waitingTitle": "A Apple ainda não conseguiu adicionar seu cartão",
+            "waitingBody": "Vamos lembrar você de tentar de novo em {day}. Até lá, você pode pagar online.",
+            "supportTitle": "A Apple não conseguiu adicionar seu cartão",
+            "supportBody": "Fale com o suporte e vamos verificar. Você ainda pode pagar online.",
+            "supportMessage": "A Apple não conseguiu adicionar meu cartão à Carteira da Apple.",
+            "countryTitle": "O Apple Pay ainda não chegou ao seu país",
+            "countryBody": "Você ainda pode pagar online com seu cartão.",
+            "wrongCode": "O código de segurança não confere. Verifique e tente de novo.",
+            "googleRetry": "O Google ainda não conseguiu adicionar. Você já pode tentar de novo."
         }
     },
     "addMoney": {
