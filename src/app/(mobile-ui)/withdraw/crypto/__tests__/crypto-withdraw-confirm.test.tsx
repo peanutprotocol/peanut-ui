@@ -109,9 +109,10 @@ jest.mock('@/utils/api-fetch', () => ({
     serverFetch: jest.fn(),
 }))
 
+let mockDemoMode = false
 jest.mock('@/utils/demo', () => ({
     ...jest.requireActual('@/utils/demo'),
-    isDemoMode: () => false,
+    isDemoMode: () => mockDemoMode,
 }))
 
 jest.mock('@/utils/cross-chain-fee.utils', () => ({
@@ -498,6 +499,7 @@ const confirm = async () => {
 }
 
 beforeEach(() => {
+    mockDemoMode = false
     mockWithdrawFlow.showCompatibilityModal = false
     jest.clearAllMocks()
     window.localStorage.clear()
@@ -1130,6 +1132,20 @@ describe('crypto withdraw confirm — charge completion', () => {
         mockStepper.step = 'success'
         view.rerender(<WithdrawCryptoPage />)
         expect(screen.getByTestId('payment-success')).toHaveAttribute('data-status', 'completed')
+    })
+
+    it.each([
+        { demo: true, expected: 'completed' },
+        { demo: false, expected: 'processing' },
+    ])('shows $expected for a smart-only send without a mined receipt (demo = $demo)', async ({ demo, expected }) => {
+        mockDemoMode = demo
+        mockSendMoney.mockResolvedValue({ strategy: 'smart-only', userOpHash: '0x' + 'de'.repeat(32), receipt: null })
+        const view = render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await waitFor(() => expect(mockStepperGoTo).toHaveBeenCalledWith('success'))
+        mockStepper.step = 'success'
+        view.rerender(<WithdrawCryptoPage />)
+        expect(screen.getByTestId('payment-success')).toHaveAttribute('data-status', expected)
     })
 
     it('skips recordPayment when a mixed spend has no mined receipt (a userOp hash would poison the validator)', async () => {

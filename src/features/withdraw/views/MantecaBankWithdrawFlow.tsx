@@ -1433,8 +1433,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Use flowId as uniqueId to prevent cache collisions between different withdrawal flows
     const { pointsData, pointsDivRef } = usePointsCalculation(PointsAction.MANTECA_TRANSFER, usdAmount, true, flowId)
 
-    // Manteca uses the same terminal statuses as QR payments. A provider order ID cannot resolve
-    // an OFFRAMP receipt. Recovery sets bookedAmounts only for a matching COMPLETED row.
+    // Recovery proves completion only for the matched order. The submitted status
+    // controls receipt feedback and must never release the recovery guard.
     const receiptStatus = bookedAmounts ? 'completed' : qrPaymentDisplayStatus(submittedStatus)
     const confirmed = step === 'success' && !isPaymentStatusUnknown && receiptStatus === 'completed'
     const points = confirmed ? pointsData?.estimatedPoints : undefined

@@ -12,6 +12,7 @@ import {
 import { useAuth } from '@/context/authContext'
 import { PaymentConfirmingView } from '@/features/payments/shared/components/PaymentConfirmingView'
 import { formatBankAmount } from '@/utils/currency'
+import { isDemoMode } from '@/utils/demo'
 
 import ActionModal from '@/components/Global/ActionModal'
 import SlideToConfirm from '@/components/0_Bruddle/SlideToConfirm'
@@ -828,8 +829,8 @@ export default function WithdrawCryptoPage() {
             setTransactionHash(finalTxHash)
             setExecutedAmountUsd(broadcastAmount)
             setPaymentDetails(payment)
-            // A direct collateral payment settles on submit. Other same-chain sends need a mined receipt.
-            if (!isCrossChainWithdrawal && (strategy === 'collateral-only' || minedTxHash)) {
+            // A successful simulated debit has no chain receipt. Live sends need proof of delivery.
+            if (isDemoMode() || (!isCrossChainWithdrawal && (strategy === 'collateral-only' || minedTxHash))) {
                 setDeliveredChargeId(chargeDetails.uuid)
             }
             void stepper.goTo('success')
