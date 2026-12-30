@@ -300,6 +300,10 @@ export interface HistoryEntryExtraData {
     cardSettledAmount?: string | null
     cardLocalAmount?: string | null
     cardLocalCurrency?: string | null
+    /** The whole currency fee inside the payment's amount, as a fraction ('0.013'), Visa's part included. */
+    cardCurrencyFeePct?: string
+    /** Peanut's flat fee on the payment, in dollars, on top of its amount. Absent until it is charged. */
+    cardPaymentFeeUsd?: string
     settlementAdjusted?: boolean
     cancellationReason?: string | null
     declineReason?: string | null

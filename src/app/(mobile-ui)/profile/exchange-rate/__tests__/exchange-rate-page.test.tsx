@@ -82,6 +82,7 @@ jest.mock('@/features/rates-fees/useRatesAndFees', () => ({
     useFeeSchedule: () => ({
         isLoading: false,
         schedule: FALLBACK_FEE_SCHEDULE,
+        source: 'api',
     }),
     useReferenceBenchmarks: () => ({
         isLoading: false,

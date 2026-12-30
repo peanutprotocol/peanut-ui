@@ -544,6 +544,10 @@ export interface TransactionDetails {
             merchantId: string | null
             localAmount: string | null
             localCurrency: string | null
+            /** The whole currency fee inside the amount, as a fraction ('0.013'); absent when there is none. */
+            currencyFeePct?: string
+            /** Peanut's flat fee in dollars, on top of the amount; absent when none was charged. */
+            paymentFeeUsd?: string
             declineReason: string | null
             /** Synthetic category set by the BE. Preferred over the raw
              *  `declineReason` for friendly-copy mapping because Rain returns
@@ -935,6 +939,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                           merchantId: entry.extraData?.merchantId as string | null,
                           localAmount: entry.extraData?.cardLocalAmount as string | null,
                           localCurrency: entry.extraData?.cardLocalCurrency as string | null,
+                          currencyFeePct: entry.extraData?.cardCurrencyFeePct,
+                          paymentFeeUsd: entry.extraData?.cardPaymentFeeUsd,
                           declineReason: (entry.extraData?.declineReason as string | null | undefined) ?? null,
                           declineCategory:
                               (entry.extraData?.declineCategory as

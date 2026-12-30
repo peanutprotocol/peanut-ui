@@ -1092,6 +1092,7 @@
                 "brlPixBr": "BRL · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
+                "cardOtherCurrency": "其他币种付款",
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
                 "eurSepaIn": "EUR · SEPA（汇入）",
@@ -1101,6 +1102,7 @@
                 "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
                 "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
+                "cardCurrencyFee": "其他币种付款采用 Visa 汇率。{total} 中，{visa} 归 Visa，{peanut} 归 Peanut。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
             },
             "fullScheduleLink": "完整费率表和条款 ↗"
@@ -3307,6 +3309,10 @@
             "evidenceRequested": "已要求提供证据",
             "flagAlt": "{country}旗帜",
             "initialHold": "初始冻结",
+            "currencyFee": "货币转换费",
+            "feeIncluded": "{percent}，已包含",
+            "paymentFee": "刷卡手续费",
+            "totalWithFee": "总计",
             "adjustment": "调整",
             "settlementAdjustedNotice": "最终金额比初始冻结高出 {amount}。小费和更新总额时常会出现这种情况。不认识这笔交易？请联系商户。"
         },

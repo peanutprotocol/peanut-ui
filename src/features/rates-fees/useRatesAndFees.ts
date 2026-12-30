@@ -35,6 +35,7 @@ export function useFeeSchedule() {
     return {
         ...query,
         schedule: query.data ?? FALLBACK_FEE_SCHEDULE,
+        source: query.data ? ('api' as const) : query.isPending ? ('loading' as const) : ('unavailable' as const),
     }
 }
 

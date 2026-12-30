@@ -1092,6 +1092,7 @@
                 "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly fee and adding money",
                 "cardPayments": "Card payments",
+                "cardOtherCurrency": "Payments in another currency",
                 "cryptoL2Withdrawals": "Other L2s and networks",
                 "cryptoL2Quoted": "Shown in quote",
                 "eurSepaIn": "EUR · SEPA (in)",
@@ -1101,6 +1102,7 @@
                 "bankTransfers": "When a transfer changes currency, the cost is already in the rate.",
                 "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
+                "cardCurrencyFee": "Payments in another currency use Visa's exchange rate. The {total} is {visa} for Visa and {peanut} for Peanut.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
             },
             "fullScheduleLink": "Full fee schedule and terms ↗"
@@ -3307,6 +3309,10 @@
             "evidenceRequested": "Evidence requested",
             "flagAlt": "{country} flag",
             "initialHold": "Initial hold",
+            "currencyFee": "Currency fee",
+            "feeIncluded": "{percent}, included",
+            "paymentFee": "Card payment fee",
+            "totalWithFee": "Total",
             "adjustment": "Adjustment",
             "settlementAdjustedNotice": "The final amount was {amount} higher than the initial hold. This is common with tips and updated totals. Don’t recognize it? Contact the merchant."
         },

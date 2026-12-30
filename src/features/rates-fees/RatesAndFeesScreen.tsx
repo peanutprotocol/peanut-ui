@@ -114,7 +114,7 @@ export function RatesAndFeesScreen() {
         amountOverrides[amountKey] ?? (activeDirection === 'add' ? DEFAULT_INPUT_AMOUNT[activeCurrency] : '100')
 
     const { data: ratesSnapshot, isLoading: ratesLoading } = useAllDisplayRates()
-    const { schedule: feeSchedule } = useFeeSchedule()
+    const { schedule: feeSchedule, source: feeScheduleSource } = useFeeSchedule()
     const hasBenchmarks = BENCHMARK_CURRENCIES.has(activeCurrency)
     const { data: benchmarksData, isLoading: benchmarksLoading } = useReferenceBenchmarks(
         activeCurrency,
@@ -245,7 +245,7 @@ export function RatesAndFeesScreen() {
                                 </ListGroup>
                             </div>
                         ) : (
-                            <FeesScheduleView schedule={feeSchedule} />
+                            <FeesScheduleView schedule={feeSchedule} source={feeScheduleSource} />
                         )}
                     </div>
                 )}

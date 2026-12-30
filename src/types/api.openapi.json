@@ -11508,6 +11508,18 @@
 													"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 													"type": "string"
 												},
+												"currencyFeePct": {
+													"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+													"type": "string"
+												},
+												"currencyFeePeanutPct": {
+													"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+													"type": "string"
+												},
+												"paymentFeeUsd": {
+													"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+													"type": "string"
+												},
 												"peanutPaymentFeePct": {
 													"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 													"type": "string"
