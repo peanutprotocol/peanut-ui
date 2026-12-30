@@ -2,13 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { useAuth } from '@/context/authContext'
-import {
-    isUnrevealedWrappedBadge,
-    loadSeenCodes,
-    persistSeenCodes,
-    pickCelebrationBadges,
-    type CelebrationBadge,
-} from './badgeCelebration.utils'
+import { loadSeenCodes, persistSeenCodes, pickCelebrationBadges, type CelebrationBadge } from './badgeCelebration.utils'
 
 type UseBadgeEarnToast = {
     /** Freshly-earned, not-yet-seen, non-excluded badges (newest first). */
@@ -44,7 +38,7 @@ export function useBadgeEarnToast(): UseBadgeEarnToast {
 
     const pending = useMemo(() => {
         if (!userId) return []
-        return pickCelebrationBadges(badges, seen, Date.now()).filter((b) => !isUnrevealedWrappedBadge(b.code, userId))
+        return pickCelebrationBadges(badges, seen, Date.now())
     }, [userId, badges, seen])
 
     const markSeen = useCallback(

@@ -1,5 +1,4 @@
-import { PEANUT_TEAM_BADGE, WRAPPED_BADGE } from '@/constants/badges.consts'
-import { getUserPreferences } from '@/utils/general.utils'
+import { PEANUT_TEAM_BADGE } from '@/constants/badges.consts'
 
 // Pure helpers for the badge-earn toast (TASK-19791).
 //
@@ -87,11 +86,6 @@ export function isFresh(earnedAt: string | Date, now: number): boolean {
     const earned = new Date(earnedAt).getTime()
     if (!Number.isFinite(earned)) return false
     return earned >= now - FRESHNESS_WINDOW_MS
-}
-
-/** Home does not name a Wrapped badge until this device has opened Wrapped: its title is the reveal inside. */
-export function isUnrevealedWrappedBadge(code: string, userId: string | undefined): boolean {
-    return code.startsWith(WRAPPED_BADGE) && !getUserPreferences(userId)?.wrappedOpened
 }
 
 // All visible, fresh, not-yet-seen, non-excluded badges, newest first. Returned
