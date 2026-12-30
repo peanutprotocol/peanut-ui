@@ -13729,10 +13729,7 @@ export interface paths {
                         fundsIntentId?: string;
                         recipientAddress: string;
                         totalAmountCents?: string;
-                        /**
-                         * Format: uuid
-                         * @description Required for an unlock payment, an unlock refund or a paid bank account charge. Use the hold for this charge.
-                         */
+                        /** Format: uuid */
                         unlockHoldId?: string;
                     };
                 };
@@ -14232,10 +14229,7 @@ export interface paths {
                         preparationId: string;
                         preparedCoordinatorAddress?: string;
                         recipientAddress: string;
-                        /**
-                         * Format: uuid
-                         * @description Required for an unlock payment, an unlock refund or a paid bank account charge. Use the hold for this charge.
-                         */
+                        /** Format: uuid */
                         unlockHoldId?: string;
                     };
                 };
@@ -17007,7 +17001,66 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            amountUsd?: string;
+                            chainType?: "EVM" | "SOL" | "TRON";
+                            depositAddress: string;
+                            /** Format: uuid */
+                            holdId?: string;
+                            maxDepositLimitUsd?: number;
+                            minDepositLimitUsd?: number;
+                            supportedChains: string[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
                 };
             };
         };
@@ -20144,7 +20197,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Reserve your unlock payment, unlock refund or paid bank account charge on one device. An unused hold expires after a day. */
         post: {
             parameters: {
                 query?: never;
@@ -20165,7 +20217,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The amount to pay in USD. For opening or renewing a bank account this is the full charge price. */
+                /** @description Default Response */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -20181,7 +20233,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Another payment is on its way or the charge cannot be reserved. */
+                /** @description Default Response */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -20225,7 +20277,6 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Release an unused hold only if nothing was sent. */
         delete: {
             parameters: {
                 query?: never;
@@ -20273,7 +20324,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Bind the signed operation before sending it. The hold lasts until the transfer is booked or the operation is proven not to have run. */
         post: {
             parameters: {
                 query?: never;

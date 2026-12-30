@@ -10,7 +10,7 @@ import { storedKeysWithPrefix } from '@/utils/safe-storage'
  * (verification/tla/ChargeSendFlow.tla, the Fixed variant).
  *
  * Local storage, per user and intent, so it survives the app being killed and
- * sign-out. It holds ids and hashes; no key names a bank account, Pix key or
+ * sign-out. Unlocks also keep the signed operation to resume a lost bind. No key names a bank account, Pix key or
  * anything derived from one ({@link mantecaWithdrawIntent}).
  */
 export interface PendingChargeSend {
@@ -264,6 +264,7 @@ export function writePendingChargeSend(key: string, send: PendingChargeSend | nu
     if (raw && !persisted) memory.set(key, raw)
     else memory.delete(key)
     listeners.forEach((listener) => listener())
+    return persisted
 }
 
 /** Also hears other tabs: a send started in one keeps Pay off in the others. */

@@ -10,7 +10,9 @@ import { renderHookWithIntl } from '@/test-utils/intl'
 
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 const mockReadUserOpOutcome = jest.fn()
+const mockResumeUnlock = jest.fn()
 jest.mock('@/utils/userop-outcome', () => ({
+    resumeUnlockOperation: (...args: unknown[]) => mockResumeUnlock(...args),
     readUserOpOutcome: (...args: unknown[]) => mockReadUserOpOutcome(...args),
 }))
 
@@ -97,6 +99,57 @@ it('a lost answer after the broadcast is read back from the chain and booked: no
     expect(setters.setTxHash).toHaveBeenLastCalledWith('0xfound')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     unmount()
+})
+
+it('a storage failure stops an unlock before binding and leaves no operation to replay', () => {
+    const { result, unmount } = render()
+    act(() => {
+        result.current.claim()
+        result.current.begin('refund', undefined, 0)
+        const storage = jest.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+            throw new Error('full')
+        })
+        try {
+            expect(() =>
+                result.current.onBroadcast({
+                    via: 'wallet',
+                    userOp: { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET } as never } },
+                })
+            ).toThrow('Cannot save')
+            expect(JSON.parse(window.localStorage.getItem(MARKER_KEY)!).userOps).toEqual([])
+        } finally {
+            storage.mockRestore()
+            result.current.clear()
+        }
+    })
+    unmount()
+})
+
+it('a lost bind reply resumes the stored signature once after reload, then books its receipt', async () => {
+    const op = { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET, signature: '0x1234' } } }
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({
+            chargeId: 'refund',
+            paidUsdAtSend: 0,
+            startedAt: Date.now(),
+            userOps: [op],
+            backendBroadcast: false,
+        })
+    )
+    mockResumeUnlock.mockResolvedValue(undefined)
+    mockReadUserOpOutcome
+        .mockResolvedValueOnce('not-found')
+        .mockResolvedValueOnce('not-found')
+        .mockResolvedValue({ executed: '0xfound' })
+    const screen = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(7000)
+    })
+    expect(mockResumeUnlock).toHaveBeenCalledTimes(1)
+    expect(mockResumeUnlock).toHaveBeenCalledWith('refund', op, WALLET)
+    expect(recordPayment).toHaveBeenCalledWith(expect.objectContaining({ chargeId: 'refund' }), '0xfound')
+    screen.unmount()
 })
 
 it('an ambiguous unlock send without a saved operation survives a reload and the wait window', async () => {

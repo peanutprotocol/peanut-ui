@@ -19,11 +19,13 @@ const mockHold = jest.fn()
 const mockRelease = jest.fn()
 const mockRetryBalance = jest.fn()
 const mockOutcome = jest.fn()
+const mockResumeUnlock = jest.fn()
 jest.mock('@/services/unlock-payment', () => ({
     holdUnlockPayment: (...args: unknown[]) => mockHold(...args),
     releaseUnlockPayment: (...args: unknown[]) => mockRelease(...args),
 }))
 jest.mock('@/utils/userop-outcome', () => ({
+    resumeUnlockOperation: (...args: unknown[]) => mockResumeUnlock(...args),
     readUserOpOutcome: (...args: unknown[]) => mockOutcome(...args),
 }))
 const mockSendMoney = jest.fn()
@@ -432,6 +434,30 @@ describe('the payment the user confirmed', () => {
         expect(mockSendMoney).not.toHaveBeenCalled()
         await tap()
         await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
+    })
+
+    it('retries the same signed account payment when the bind reply is lost', async () => {
+        const sender = '0x2222222222222222222222222222222222222222'
+        const signed = { sender, signature: '0x1234' }
+        mockOutcome.mockResolvedValue('not-found')
+        mockResumeUnlock.mockResolvedValue(undefined)
+        mockSendMoney.mockImplementationOnce(async (_to, _amount, options) => {
+            const unlock = { holdId: options.unlockHoldId, signed }
+            options.onBroadcast({ via: 'wallet', userOp: { userOpHash: '0xop', nonce: '1', unlock } })
+            throw Object.assign(new Error('timeout'), { spendMayHaveBroadcast: true })
+        })
+        show()
+        await tap()
+        await waitFor(() =>
+            expect(mockResumeUnlock).toHaveBeenCalledWith(
+                CHARGE,
+                { userOpHash: '0xop', nonce: '1', unlock: { holdId: mockHold.mock.calls[0][1], signed } },
+                sender
+            )
+        )
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(mockRelease).not.toHaveBeenCalled()
+        expect(payButton()).toBeNull()
     })
 
     it('books only the mined hash when the wallet has no receipt', async () => {

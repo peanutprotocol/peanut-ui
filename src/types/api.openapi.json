@@ -27162,7 +27162,6 @@
 										"type": "string"
 									},
 									"unlockHoldId": {
-										"description": "Required for an unlock payment, an unlock refund or a paid bank account charge. Use the hold for this charge.",
 										"format": "uuid",
 										"type": "string"
 									}
@@ -28043,7 +28042,6 @@
 										"type": "string"
 									},
 									"unlockHoldId": {
-										"description": "Required for an unlock payment, an unlock refund or a paid bank account charge. Use the hold for this charge.",
 										"format": "uuid",
 										"type": "string"
 									}
@@ -33381,6 +33379,147 @@
 				},
 				"responses": {
 					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"amountUsd": {
+											"type": "string"
+										},
+										"chainType": {
+											"anyOf": [
+												{
+													"enum": [
+														"EVM"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"SOL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"TRON"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"depositAddress": {
+											"type": "string"
+										},
+										"holdId": {
+											"format": "uuid",
+											"type": "string"
+										},
+										"maxDepositLimitUsd": {
+											"type": "number"
+										},
+										"minDepositLimitUsd": {
+											"type": "number"
+										},
+										"supportedChains": {
+											"items": {
+												"type": "string"
+											},
+											"type": "array"
+										}
+									},
+									"required": [
+										"depositAddress",
+										"supportedChains"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}
@@ -42342,7 +42481,6 @@
 		},
 		"/users/kyc-gate/unlock-payment/hold": {
 			"post": {
-				"description": "Reserve your unlock payment, unlock refund or paid bank account charge on one device. An unused hold expires after a day.",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -42394,7 +42532,7 @@
 								}
 							}
 						},
-						"description": "The amount to pay in USD. For opening or renewing a bank account this is the full charge price."
+						"description": "Default Response"
 					},
 					"409": {
 						"content": {
@@ -42420,7 +42558,7 @@
 								}
 							}
 						},
-						"description": "Another payment is on its way or the charge cannot be reserved."
+						"description": "Default Response"
 					},
 					"503": {
 						"content": {
@@ -42453,7 +42591,6 @@
 		},
 		"/users/kyc-gate/unlock-payment/hold/{holdId}": {
 			"delete": {
-				"description": "Release an unused hold only if nothing was sent.",
 				"parameters": [
 					{
 						"in": "path",
@@ -42500,7 +42637,6 @@
 		},
 		"/users/kyc-gate/unlock-payment/hold/{holdId}/operation": {
 			"post": {
-				"description": "Bind the signed operation before sending it. The hold lasts until the transfer is booked or the operation is proven not to have run.",
 				"parameters": [
 					{
 						"in": "path",

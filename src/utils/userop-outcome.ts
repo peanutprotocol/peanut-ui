@@ -1,9 +1,9 @@
 import { http, type Address, type Hash } from 'viem'
-import { createBundlerClient } from 'viem/account-abstraction'
+import { createBundlerClient, formatUserOperation, getUserOperationHash } from 'viem/account-abstraction'
 import { PUBLIC_CLIENTS_BY_CHAIN } from '@/app/actions/clients'
 import { PEANUT_WALLET_CHAIN, USER_OP_ENTRY_POINT, ZERODEV_RPC_TIMEOUT_MS } from '@/constants/zerodev.consts'
 import type { BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
-import { userOperationNonceSpent } from '@/utils/userop-submission'
+import { sendSignedUserOperation, userOperationNonceSpent } from '@/utils/userop-submission'
 
 /**
  * Where a signed user op stands on chain.
@@ -51,4 +51,20 @@ export async function readUserOpOutcome(op: BroadcastUserOp, sender: Address): P
     } catch {
         return 'unknown'
     }
+}
+
+/** Reuse the same nonce and signature only after the API confirms the original binding. */
+export async function resumeUnlockOperation(chargeId: string, op: BroadcastUserOp, sender: Address) {
+    if (!op.unlock || op.unlock.signed.sender.toLowerCase() !== sender.toLowerCase()) return
+    const { signed, holdId } = op.unlock
+    const hash = getUserOperationHash({
+        userOperation: formatUserOperation(signed),
+        entryPointAddress: USER_OP_ENTRY_POINT.address,
+        entryPointVersion: USER_OP_ENTRY_POINT.version,
+        chainId: PEANUT_WALLET_CHAIN.id,
+    })
+    if (hash !== op.userOpHash) return
+    const { bindUnlockOperation } = await import('@/services/unlock-payment')
+    await bindUnlockOperation(chargeId, holdId, hash)
+    await sendSignedUserOperation(bundlerClient(), signed, USER_OP_ENTRY_POINT.address)
 }

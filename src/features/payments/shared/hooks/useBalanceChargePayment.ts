@@ -93,7 +93,6 @@ export function useBalanceChargePayment({
     apiStatus,
     apiPaidUsd = 0,
     externalInFlight = false,
-    externalId,
     pollMs = SETTLE_POLL_MS,
     accountTarget,
     errors,
@@ -113,7 +112,6 @@ export function useBalanceChargePayment({
     apiPaidUsd?: number
     /** money is on its way from outside the balance */
     externalInFlight?: boolean
-    externalId?: string | null
     /** how often the charge and `onPaid` are read while a payment settles */
     pollMs?: number
     /** The account id for a renewal, or the corridor for an opening, to find an unbooked send on return. */
@@ -263,7 +261,7 @@ export function useBalanceChargePayment({
     }, [userId, deviceKey, storageKey, isPaying, isSendPending, hold?.source])
 
     // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
-    const ownAddress = !!externalId && freshCharge?.externalHold
+    const ownAddress = !exact && !!userId && freshCharge?.externalHold === true
     const apiProcessing =
         apiStatus === 'PROCESSING' &&
         (progress.status !== 'COMPLETED' || (progress.isShortSettled && progress.settledUsd <= apiPaidUsd))
@@ -414,6 +412,7 @@ export function useBalanceChargePayment({
 
     return {
         hasFreshCharge,
+        userId,
         supportsHold,
         ownAddress,
         unresolved: mayHavePaid && (isTerminalUnpayable || (!!marker && isPastWaitWindow(marker, Date.now()))),

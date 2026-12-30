@@ -126,6 +126,8 @@ jest.mock('@/services/rhino', () => ({
 jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
     __esModule: true,
     default: (props: {
+        amount?: number
+        chainType?: string
         headerTitle: string
         payeeTitle?: string
         amountWarning?: string
@@ -147,6 +149,8 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
     }) => (
         <div
             data-testid="rhino-deposit-mock"
+            data-amount={props.amount}
+            data-chain={props.chainType}
             data-has-address={String(Boolean(props.depositAddressData))}
             data-read-now={String(Boolean(props.readStatusNow))}
             data-amount-warning={props.amountWarning ?? ''}
@@ -375,7 +379,7 @@ describe('KycGateCheckout', () => {
         jest.clearAllMocks()
         window.sessionStorage.clear()
         window.localStorage.clear()
-        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc' })
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc', amountUsd: '10' })
         mockGetCharge.mockResolvedValue({
             uuid: 'chg-1',
             status: 'PENDING',
@@ -1033,7 +1037,7 @@ describe('KycGateCheckout, one device at a time', () => {
         jest.clearAllMocks()
         window.sessionStorage.clear()
         window.localStorage.clear()
-        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc' })
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc', amountUsd: '10' })
         mockGetCharge.mockResolvedValue({
             uuid: CHARGE,
             status: 'PENDING',
@@ -1043,6 +1047,46 @@ describe('KycGateCheckout, one device at a time', () => {
         })
         mockSendMoney.mockResolvedValue({ receipt: { transactionHash: `0x${'1'.repeat(64)}` } })
         mockRecordPayment.mockResolvedValue({ uuid: 'pay-1' })
+    })
+
+    test('an address quotes the reserved remainder even when the charge still says $10', async () => {
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc', amountUsd: '4' })
+        wrap(checkout())
+        fireEvent.click(await screen.findByText('Show deposit address'))
+        await screen.findByText('Pay $4 to Peanut')
+        const view = screen.getByTestId('rhino-deposit-mock')
+        expect(view).toHaveAttribute('data-amount', '4')
+        expect(view).toHaveAttribute('data-amount-warning', 'Exactly $4 must arrive after fees.')
+        expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('6/10')
+        expect(screen.queryByText('Pay $10 to Peanut')).not.toBeInTheDocument()
+    })
+
+    test('an address without a reserved amount never invites the stale payment', async () => {
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc' })
+        const onPaid = jest.fn()
+        wrap(checkout({}, onPaid))
+        fireEvent.click(await screen.findByText('Show deposit address'))
+        await waitFor(() => expect(onPaid).toHaveBeenCalled())
+        const view = screen.getByTestId('rhino-deposit-mock')
+        expect(view).toHaveAttribute('data-has-address', 'false')
+        expect(view).toHaveAttribute('data-amount-warning', '')
+        expect(view).not.toHaveAttribute('data-amount')
+        expect(screen.queryByText('Pay $10 to Peanut')).not.toBeInTheDocument()
+    })
+
+    test('a fresh device resumes the held network without a local id or a second balance offer', async () => {
+        mockGetCharge.mockResolvedValue({ status: 'PROCESSING', tokenAmount: '10', externalHold: true })
+        mockCreateFulfilmentAddress.mockResolvedValue({
+            depositAddress: 'SolAddress',
+            amountUsd: '4',
+            holdId: 'existing',
+            chainType: 'SOL',
+        })
+        wrap(checkout({ paymentStatus: 'PROCESSING' }))
+        await screen.findByText('Pay $4 to Peanut')
+        expect(mockCreateFulfilmentAddress).toHaveBeenCalledWith('EVM', CHARGE, expect.anything(), undefined)
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-chain', 'SOL')
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })
 
     test('an old API only offers external payment', async () => {
@@ -1434,7 +1478,7 @@ describe('KycGateCheckout — PostHog analytics', () => {
             tokenAmount: '10',
             requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
         })
-        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xrhino1' })
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xrhino1', amountUsd: '10' })
         mockSendMoney.mockResolvedValue({ receipt: { transactionHash: `0x${'ab'.repeat(32)}` } })
         mockRecordPayment.mockResolvedValue({})
     })
@@ -1459,7 +1503,7 @@ describe('KycGateCheckout — PostHog analytics', () => {
         fireEvent.click(await screen.findByText('Show deposit address'))
         await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_QR_SHOWN))
 
-        mockCreateFulfilmentAddress.mockResolvedValueOnce({ depositAddress: 'So1anaAddr1' })
+        mockCreateFulfilmentAddress.mockResolvedValueOnce({ depositAddress: 'So1anaAddr1', amountUsd: '10' })
         fireEvent.click(screen.getByText('Simulate select SOL'))
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_NETWORK_SELECTED, { network: 'SOL' })
 
@@ -1514,7 +1558,7 @@ describe('the choice', () => {
         jest.clearAllMocks()
         mockOpenUnlockPayment.mockResolvedValue({ chargeId: 'chg-choice' })
         mockGetCharge.mockResolvedValue({ status: 'PENDING', tokenAmount: '10', payments: [] })
-        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc', supportedChains: [] })
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc', amountUsd: '10', supportedChains: [] })
     })
 
     test('shows both prices and what comes back, and opens nothing by itself', () => {
