@@ -1615,7 +1615,7 @@
                 "payBody": "One-time fee. Ask for a refund if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
-                "depositBody": "It stays yours. Spend or send it any time.",
+                "depositBody": "It stays yours.",
                 "reviewTitle": "Payment under review",
                 "reviewBody": "Contact support",
                 "arrived": "{amount} arrived.",

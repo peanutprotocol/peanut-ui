@@ -1615,7 +1615,7 @@
                 "payBody": "Comisión única. Pide un reembolso si no podemos darte lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
-                "depositBody": "Sigue siendo tuyo. Gástalo o envíalo cuando quieras.",
+                "depositBody": "Sigue siendo tuyo.",
                 "reviewTitle": "Pago en revisión",
                 "reviewBody": "Contactar soporte",
                 "arrived": "Ya llegaron {amount}.",

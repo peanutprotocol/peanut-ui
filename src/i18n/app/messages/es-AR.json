@@ -912,7 +912,6 @@
             },
             "choice": {
                 "title": "Elegí cómo empezar",
-                "depositBody": "Sigue siendo tuyo. Gastalo o envialo cuando quieras.",
                 "sub": "Con cripto. Luego verificás tu identidad (3 min).",
                 "payBody": "Comisión única. Pedí un reembolso si no podemos darte lo que pediste al registrarte.",
                 "depositTitle": "Agregá {amount} para empezar"

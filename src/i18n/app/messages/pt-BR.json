@@ -1615,7 +1615,7 @@
                 "payBody": "Taxa única. Peça reembolso se não pudermos oferecer o que você pediu no cadastro.",
                 "deposit": "Adicionar {amount}",
                 "depositMore": "Adicionar mais {amount}",
-                "depositBody": "Continua sendo seu. Gaste ou envie quando quiser.",
+                "depositBody": "Continua sendo seu.",
                 "reviewTitle": "Pagamento em análise",
                 "reviewBody": "Falar com o suporte",
                 "arrived": "{amount} já chegaram.",
