@@ -44,6 +44,30 @@ describe('DrawerContent accessibility', () => {
         expect(dialog).not.toHaveTextContent('First')
     })
 
+    it('rejects activation in the frame after closing and restores it on reopen', () => {
+        const onAction = jest.fn()
+        const sheet = (open: boolean) => (
+            <Drawer open={open}>
+                <DrawerContent accessibleTitle="Actions">
+                    <button onClick={onAction}>Deposit</button>
+                </DrawerContent>
+            </Drawer>
+        )
+        const view = render(sheet(true))
+        const action = screen.getByText('Deposit')
+        action.focus()
+        view.rerender(sheet(false))
+        expect(action).toBeInTheDocument()
+        expect(fireEvent.keyDown(action, { key: 'Enter' })).toBe(false)
+        expect(fireEvent.keyDown(action, { key: ' ' })).toBe(false)
+        fireEvent.click(action)
+        expect(onAction).not.toHaveBeenCalled()
+
+        view.rerender(sheet(true))
+        fireEvent.click(screen.getByText('Deposit'))
+        expect(onAction).toHaveBeenCalledTimes(1)
+    })
+
     it('renders a visually hidden DialogTitle from accessibleTitle', () => {
         render(
             <Drawer open>

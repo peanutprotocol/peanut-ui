@@ -4,7 +4,7 @@ import { HomeMotion } from '../AppShell/motion'
 import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 import { useBackHandler } from '@/hooks/useBackHandler'
-import { useOverlayVisibility } from '@/utils/overlay-visibility'
+import { closingOverlayProps, useOverlayVisibility } from '@/utils/overlay-visibility'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '../Icons/Icon'
 
@@ -103,7 +103,7 @@ const Modal = ({
                 >
                     <DialogPanel
                         data-app-modal={inApp ? '' : undefined}
-                        inert={!visible}
+                        {...(!visible && closingOverlayProps)}
                         className={twMerge(
                             // transform-gpu + will-change promote the panel to its own
                             // compositor layer up front, so the scale/opacity enter tween

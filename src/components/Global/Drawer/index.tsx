@@ -5,7 +5,7 @@ import { twMerge } from '@/utils/tw'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { useBackHandler } from '@/hooks/useBackHandler'
 import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
-import { useOverlayVisibility } from '@/utils/overlay-visibility'
+import { closingOverlayProps, useOverlayVisibility } from '@/utils/overlay-visibility'
 
 const DrawerVisibilityContext = React.createContext<{ owner: symbol; open: boolean } | null>(null)
 
@@ -154,8 +154,7 @@ const DrawerContent = React.forwardRef<React.ElementRef<typeof DrawerPrimitive.C
                 )}
                 aria-describedby={undefined}
                 {...props}
-                // Radix holds focus through the exit. Escape then Enter must not activate a dismissed action.
-                inert={React.useContext(DrawerVisibilityContext)?.open === false || props.inert}
+                {...(React.useContext(DrawerVisibilityContext)?.open === false && closingOverlayProps)}
                 // no onTouchMove stopPropagation here: it silenced vaul's own
                 // document-level touchmove handlers (scroll containment + drag
                 // coordination), which broke dragging the sheet from its body.
