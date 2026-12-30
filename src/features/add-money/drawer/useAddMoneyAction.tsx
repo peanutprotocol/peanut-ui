@@ -142,7 +142,13 @@ export function useAddMoneyAction({
         setBankSent(next)
         writeStoredValue(sentKey, JSON.stringify({ step, ...next }), 'sessionStorage')
     }
+    const hasTarget = targetUsd > 0
     useEffect(() => {
+        if (!hasTarget) {
+            // no amount yet (a refresh still loading it): nothing to show, and nothing says the transfer is over
+            setBankSent(undefined)
+            return
+        }
         let stored: { step?: string; usd?: number | null } | null = null
         try {
             stored = JSON.parse(readStoredValue(sentKey, 'sessionStorage') ?? 'null')
@@ -155,7 +161,7 @@ export function useAddMoneyAction({
         }
         setBankSent(undefined)
         if (stored) removeStoredValue(sentKey, 'sessionStorage')
-    }, [sentKey, step, funded])
+    }, [sentKey, step, funded, hasTarget])
 
     const drawer =
         n > 0 ? (
