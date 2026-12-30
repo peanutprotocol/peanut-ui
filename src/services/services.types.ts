@@ -280,6 +280,9 @@ export interface PaymentCreationResponse {
 }
 
 export interface TRequestChargeResponse {
+    companyCharge?: 'unlock' | 'unlock_refund'
+    unlockHoldSupported?: boolean
+    externalHold?: boolean
     uuid: string
     createdAt: string
     link: string
@@ -590,6 +593,9 @@ export interface HistoryEntryPerkReward {
 
 export type RhinoChainType = 'EVM' | 'SOL' | 'TRON'
 export interface CreateDepositAddressResponse {
+    amountUsd?: string
+    holdId?: string
+    chainType?: RhinoChainType
     depositAddress: string
     minDepositLimitUsd: number
     maxDepositLimitUsd: number

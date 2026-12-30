@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "Conta em {currency} pronta · Copie os dados",
             "addMoneyOpenAccounts": "Contas prontas · Copie os dados",
-            "verifyIdentityUnlockFirst": "Pague ou adicione dinheiro primeiro"
+            "verifyIdentityUnlockFirst": "Pague ou adicione dinheiro primeiro",
+            "verifyIdentityPaymentConfirming": "Pagamento a caminho"
         },
         "fundingSetup": {
             "updateTitle": "Atualização dos pagamentos com cartão",
@@ -1578,12 +1579,13 @@
                 "cta": "Pagar ao Peanut"
             },
             "unlocked": {
-                "title": "Conta desbloqueada",
+                "title": "Dinheiro recebido",
                 "depositBody": "Os {amount} estão no seu saldo e continuam sendo seus.",
                 "paymentBody": "Pagamento de {amount} ao Peanut concluído.",
                 "next": "Próximo passo: verificação única de identidade."
             },
             "checkout": {
+                "showAddress": "Mostrar endereço de depósito",
                 "title": "Pagar {amount} ao Peanut",
                 "payee": "Peanut",
                 "fromBalance": "Pagar {amount} com o saldo",
@@ -1599,13 +1601,13 @@
             "notNow": "Agora não",
             "choice": {
                 "title": "Escolha como começar",
-                "sub": "Depois, verifique sua identidade (3 min).",
+                "sub": "Com cripto. Depois, verifique sua identidade (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar mais {amount}",
-                "payBody": "Uma única vez. Devolvemos se não pudermos oferecer o que você pediu no cadastro.",
+                "payBody": "Taxa única. Peça reembolso se não pudermos oferecer o que você pediu no cadastro.",
                 "deposit": "Adicionar {amount}",
                 "depositMore": "Adicionar mais {amount}",
-                "depositBody": "Continua sendo seu. Gaste ou envie quando quiser.",
+                "depositBody": "Continua sendo seu.",
                 "reviewTitle": "Pagamento em análise",
                 "reviewBody": "Falar com o suporte",
                 "arrived": "{amount} já chegaram.",
@@ -3533,6 +3535,7 @@
         "retryVerification": "Tentar verificação novamente",
         "rejectLabelsFallbackDescription": "Precisamos de mais algumas informações para confirmar seu documento. Envie os dados solicitados para continuar.",
         "terminalDescription": "Precisamos analisar sua conta antes de uma nova verificação. Seus fundos continuam na sua conta.",
+        "unlockRefund": "Você pagou {amount} ao Peanut. Peça o reembolso ao suporte.",
         "failedTitleTerminal": "Sua conta precisa de uma revisão",
         "failedTitleRetry": "Vamos tentar de novo",
         "failedDescriptionRetry": "Não conseguimos confirmar seu documento. Você pode tentar mais uma vez.",

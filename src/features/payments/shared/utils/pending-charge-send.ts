@@ -1,5 +1,6 @@
 import type { Hash } from 'viem'
 import type { BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
+import type { TRequestChargeResponse } from '@/services/services.types'
 import { storedKeysWithPrefix } from '@/utils/safe-storage'
 
 /**
@@ -9,7 +10,7 @@ import { storedKeysWithPrefix } from '@/utils/safe-storage'
  * (verification/tla/ChargeSendFlow.tla, the Fixed variant).
  *
  * Local storage, per user and intent, so it survives the app being killed and
- * sign-out. It holds ids and hashes; no key names a bank account, Pix key or
+ * sign-out. Unlocks also keep the signed operation to resume a lost bind. No key names a bank account, Pix key or
  * anything derived from one ({@link mantecaWithdrawIntent}).
  */
 export interface PendingChargeSend {
@@ -20,6 +21,8 @@ export interface PendingChargeSend {
     chargeId: string
     /** The ledger intent of that order, for a flow that reads the order's state there. */
     intentId?: string
+    /** Present for unlock payments and refunds, including a zero baseline. These holds never expire by age. */
+    paidUsdAtSend?: number
     /** The tab that wrote it ({@link thisTab}); absent on markers written before tabs were told apart. */
     owner?: string
     /** When the send began (ms). */
@@ -57,6 +60,19 @@ export function chargeOrderState(status: string | null | undefined): SendOrderSt
     if (status === 'PENDING') return 'unbooked'
     if (status === 'FAILED' || status === 'CANCELLED') return 'closed'
     return 'settling'
+}
+
+// A different payment can complete the charge while this transfer still needs booking.
+export function unlockOrderState(
+    charge: TRequestChargeResponse,
+    txHash: string | undefined,
+    recordedHash?: string
+): SendOrderState {
+    if (!txHash) return 'unbooked'
+    const matched = charge.payments?.find((pay) => pay.payerTransactionHash?.toLowerCase() === txHash.toLowerCase())
+    if (matched?.status === 'SUCCESSFUL') return 'completed'
+    if (matched?.status === 'PENDING' || recordedHash === txHash) return 'settling'
+    return 'unbooked'
 }
 
 const PREFIX = 'peanut:pendingChargeSend:'
@@ -235,6 +251,7 @@ export function writePendingChargeSend(key: string, send: PendingChargeSend | nu
     if (raw && !persisted) memory.set(key, raw)
     else memory.delete(key)
     listeners.forEach((listener) => listener())
+    return persisted
 }
 
 /** Also hears other tabs: a send started in one keeps Pay off in the others. */
