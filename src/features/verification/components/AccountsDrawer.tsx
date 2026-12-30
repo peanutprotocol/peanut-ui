@@ -153,7 +153,7 @@ export function AccountsDrawer({
                     row.corridor,
                     t('accountName', { currency: row.currency }),
                     day
-                        ? tRoot('depositAccounts.list.closesOn', { day })
+                        ? tRoot(`depositAccounts.${row.endKey ?? 'list.closesOn'}`, { day })
                         : row.price &&
                               tRoot('depositAccounts.list.priceFor', {
                                   price: formatBankAmount(row.price.priceUsd, 'USD'),

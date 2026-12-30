@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { useUsdPayoutSpeeds } from '@/features/withdraw/useUsdPayoutSpeeds'
+import type { UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
+
+/** `feeParts` is absent after a refusal, which answers with the total alone. */
+export type UsdClaimFee = UsdPayoutFeeQuote & Pick<UsdPayoutSpeedOption, 'feeParts'>
 
 /**
  * The fee on a link claimed to a US bank account (TASK-26216). A signed-in
@@ -32,12 +36,16 @@ export function useUsdClaimFee({
     })
     const [refused, setRefused] = useState<{ accountId: string; fee: UsdPayoutFeeQuote } | null>(null)
     const option = options.find(({ speed }) => speed === 'ach')
-    const priced: UsdPayoutFeeQuote | null =
+    const priced: UsdClaimFee | null =
         option?.bankReceivesUsd !== undefined && option.feeUsd !== null
-            ? { feeUsd: option.feeUsd, bankReceivesUsd: option.bankReceivesUsd }
+            ? { feeUsd: option.feeUsd, bankReceivesUsd: option.bankReceivesUsd, feeParts: option.feeParts }
             : null
     // the backend's answer to the last attempt is newer than the table
-    const fee = enabled ? (refused?.accountId === accountId ? (refused?.fee ?? priced) : priced) : null
+    const fee: UsdClaimFee | null = enabled
+        ? refused?.accountId === accountId
+            ? (refused?.fee ?? priced)
+            : priced
+        : null
 
     return {
         fee,

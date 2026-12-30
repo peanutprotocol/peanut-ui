@@ -4,7 +4,6 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
-import { sentences } from '@/features/deposit-accounts/sentences'
 import type { ExtraAccountOffer } from '@/features/deposit-accounts/types'
 import { formatBankAmount } from '@/utils/currency'
 import type { AccountHolders } from '../accountsDrawerModel'
@@ -53,17 +52,19 @@ export function AccountLimitDrawer({
                                 )}
                             </p>
                         )}
-                        <p>
-                            {offer
-                                ? sentences(
-                                      tAccounts('claim.freeAccounts', { limit }),
-                                      tAccounts('claim.moreCost', {
-                                          price: formatBankAmount(offer.priceUsd, 'USD'),
-                                          months: offer.months,
-                                      })
-                                  )
-                                : t(canSwitch ? 'limitBodySwitch' : 'limitBody', { limit })}
-                        </p>
+                        {offer ? (
+                            <p className="flex flex-col">
+                                <span>{tAccounts('claim.freeAccounts', { limit })}</span>
+                                <span>
+                                    {tAccounts('claim.moreCost', {
+                                        price: formatBankAmount(offer.priceUsd, 'USD'),
+                                        months: offer.months,
+                                    })}
+                                </span>
+                            </p>
+                        ) : (
+                            <p>{t(canSwitch ? 'limitBodySwitch' : 'limitBody', { limit })}</p>
+                        )}
                     </div>
                     {canSwitch || offer ? (
                         <div className="flex justify-center">

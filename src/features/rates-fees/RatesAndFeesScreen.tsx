@@ -237,7 +237,6 @@ export function RatesAndFeesScreen() {
                                     )}
                                     <ListItem
                                         title={t('allCurrencies.title')}
-                                        body={t('allCurrencies.subtitle')}
                                         leading={<IconBubble {...CONCEPT_ICONS.otherCountries} size="s" />}
                                         chevron
                                         onClick={() => void setQuery({ view: 'all' })}

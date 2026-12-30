@@ -19,8 +19,8 @@ export function PayFromBalance({
     testId,
 }: {
     label: string
-    /** the spendable balance in dollars; undefined while it loads */
-    spendableUsd: number | undefined
+    /** the spendable balance in dollars, for the line under the button; left out where a row says it */
+    spendableUsd?: number
     error: string | null
     loading: boolean
     disabled: boolean

@@ -1,16 +1,15 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { formatUnits } from 'viem'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { PayFromBalance } from '@/features/payments/shared/components/PayFromBalance'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { formatBankAmount } from '@/utils/currency'
 import type { DepositCorridor } from '../types'
+import { useSpendableUsd } from '../useSpendableUsd'
 
 /** Pays for an account from the balance, or adds the money that is missing first. */
 export function AccountPayButton({
@@ -31,11 +30,8 @@ export function AccountPayButton({
     const tCheckout = useTranslations('setupRedesign.kycGate.checkout')
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
-    const { availableSpendableBalance, isSpendableBalanceReady, isSpendableBalanceSettled } = useWallet()
-    const spendableUsd =
-        isSpendableBalanceReady && availableSpendableBalance !== undefined
-            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
-            : undefined
+    const { isSpendableBalanceSettled } = useWallet()
+    const spendableUsd = useSpendableUsd()
     const short = spendableUsd !== undefined && spendableUsd < amountUsd
     const { bankSent, gapUsd, openAddMoney, drawer } = useAddMoneyAction({
         place: 'bank_account',
@@ -68,7 +64,6 @@ export function AccountPayButton({
             ) : (
                 <PayFromBalance
                     label={tCheckout('fromBalance', { amount: formatBankAmount(amountUsd, 'USD') })}
-                    spendableUsd={spendableUsd}
                     error={error}
                     loading={busy || spendableUsd === undefined}
                     disabled={busy || blocked || short || spendableUsd === undefined}

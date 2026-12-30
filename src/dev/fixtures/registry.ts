@@ -2407,7 +2407,8 @@ const CLAIMABLE_GBP: ClaimableCorridor = {
     method: 'FASTER_PAYMENTS_GB',
     matching: { sender: DEPOSIT_ACCOUNT_GBP.matching.sender },
 }
-const BESIDE_EUR = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_GBP, CLAIMABLE_MXN, CLAIMABLE_COP]
+const BESIDE_EUR = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_GBP, CLAIMABLE_MXN]
+const COP_PAUSED = [withheldCorridor('BANK_TRANSFER_CO', 'CO', 'COP', 'not-offered', 'paused')]
 const EXTRA_CLAIMABLE: ClaimableCorridor[] = BESIDE_EUR.map((offer) => ({
     ...offer,
     ...EXTRA,
@@ -2423,7 +2424,12 @@ const listedPayment = (status: string) => ({
 })
 const MARIA_EUR = {
     ...DEPOSIT_ACCOUNT_EUR,
-    instructions: { ...DEPOSIT_ACCOUNT_EUR.instructions, accountHolderName: 'Maria Silva' },
+    instructions: {
+        ...DEPOSIT_ACCOUNT_EUR.instructions,
+        accountHolderName: 'Maria Silva',
+        // the bank is Belgian
+        iban: 'BE68 5390 0754 7034',
+    },
 }
 /** One held EUR account at a limit of one, with everything else on sale. */
 const PAID_ACCOUNTS = {
@@ -2431,6 +2437,7 @@ const PAID_ACCOUNTS = {
     accountLimit: 1,
     accountsHeld: 1,
     claimable: EXTRA_CLAIMABLE,
+    unavailable: COP_PAUSED,
     extraAccounts: { offer: OFFER, payments: [] },
 }
 const paidAccounts = (
@@ -2465,7 +2472,7 @@ const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
         claimable: [CLAIMABLE_EUR, ...BESIDE_EUR],
     }),
     'bank-accounts-open-free': paidAccounts(
-        'Opening the free account: it is the one, and the small line says what more cost.',
+        'Opening the free account: it is the one, and its row says what others cost.',
         `${HUB}&step=claim&corridor=SEPA_EU`,
         {
             ...PAID_ACCOUNTS,
@@ -2473,12 +2480,6 @@ const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
             accountsHeld: 0,
             claimable: [{ ...CLAIMABLE_EUR, pausesIfIdle: true }],
         },
-        { fullPage: true }
-    ),
-    'bank-accounts-open-free-only': paidAccounts(
-        'The same step while paid accounts are off: one free account, and no price.',
-        `${HUB}&step=claim&corridor=SEPA_EU`,
-        { depositAccounts: [], accountLimit: 1, accountsHeld: 0, claimable: [CLAIMABLE_EUR] },
         { fullPage: true }
     ),
     'bank-accounts-add-another': paidAccounts(
@@ -5751,11 +5752,11 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // TASK-26216: the same review with the fee of 1 January 2027, 0.30% on every rail and
-    // $5 more by same-day ACH, as the API states it for $100. Each price shows before its tap.
+    // TASK-26216: the same review with the fee on, 0.30% on every rail and
+    // $5 more by same-day ACH, as the API states it for $100. The Fee row has the total of the picked speed.
     'withdraw-usd-same-day-fee': {
         route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
-        about: 'USD withdrawal review from 1 January 2027: ACH $0.30, same day $5.30, wire $20.30, and the line that accepts the updated terms.',
+        about: 'USD withdrawal review with the fee on: it is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
         balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
@@ -5783,7 +5784,7 @@ export const FIXTURES: Record<string, Fixture> = {
     // The fee is off in production until the terms change.
     'withdraw-usd-payout-fee': {
         route: '/withdraw',
-        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee, what the bank receives and how much of the free month is left.',
+        about: 'USD withdrawal review with the payout fee on: type 100, and the review shows the fee and what the bank receives, and the info icon at the fee how much of the free month is left.',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
             'GET /bridge/offramp/rail-fees': {
@@ -8920,7 +8921,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'get-paid-claim-closed-unused': {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
-        about: 'The last euro account closed because no money arrived: the step says so and offers a new one.',
+        about: 'The last euro account closed because it was not used: the step says so and offers a new one.',
         responses: {
             ...VA_READY_RESPONSE,
             'GET /users/deposit-accounts': {
@@ -10197,20 +10198,20 @@ Object.assign(FIXTURES, {
     },
     'profile-exchange-rate-fees-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab from 1 January 2027: ACH 0.3%, same-day ACH $5 + 0.3%, wire $20 + 0.3%.',
+        about: 'The Fees tab with the fee on: 0.3% to a US bank, with same day +$5 and wire +$20 on top.',
         responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },
     'profile-exchange-rate-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate'],
         route: '/profile/exchange-rate?cur=USD&dir=withdraw',
-        about: 'Withdrawing dollars from 1 January 2027: 0.3% comes off the estimate, and one line names all three prices.',
+        about: 'Withdrawing dollars with the fee on: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
         responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
     'profile-exchange-rate-fees-usd-payout-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab with the USD payout fee on: 0.5% on ACH and wire, and the note on the free $1,000 a month.',
+        about: 'The Fees tab with the USD payout fee on: 0.5% to a US bank, and the free $1,000 a month behind the info icon.',
         responses: { 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },

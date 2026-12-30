@@ -49,10 +49,10 @@ describe('AccountClosingLine', () => {
     it('names the closing day in UTC, and is gone after the tap, with a toast that says until when', async () => {
         mockKeep.mockResolvedValue('2027-02-27T00:00:00.000Z')
         show()
-        expect(await screen.findByText('Pauses January 28, 2027')).toBeInTheDocument()
+        expect(await screen.findByText('Closes January 28, 2027')).toBeInTheDocument()
         // the read after the tap fails: the answer to the tap is the proof
         read.mockRejectedValue(new Error('503'))
-        fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Keep it 30 more days, free' }))
         expect(await screen.findByText('Kept until February 27, 2027')).toBeInTheDocument()
         expect(screen.queryByTestId('deposit-account-closing')).toBeNull()
         expect(mockKeep).toHaveBeenCalledWith('acct-eur')
@@ -62,12 +62,12 @@ describe('AccountClosingLine', () => {
         const scrollIntoView = jest.fn()
         window.HTMLElement.prototype.scrollIntoView = scrollIntoView
         const { unmount } = show()
-        await screen.findByText('Pauses January 28, 2027')
+        await screen.findByText('Closes January 28, 2027')
         expect(scrollIntoView).not.toHaveBeenCalled()
         unmount()
         window.history.replaceState(null, '', '/add-money?method=bank&step=details&closing=1')
         show()
-        await screen.findByText('Pauses January 28, 2027')
+        await screen.findByText('Closes January 28, 2027')
         expect(scrollIntoView).toHaveBeenCalledTimes(1)
         window.history.replaceState(null, '', '/')
     })
@@ -75,10 +75,16 @@ describe('AccountClosingLine', () => {
     it('stays, and says so, when keeping failed', async () => {
         mockKeep.mockRejectedValue(new Error('500'))
         show()
-        fireEvent.click(await screen.findByRole('button', { name: 'Keep it' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Keep it 30 more days, free' }))
         expect(await screen.findByText('We couldn’t keep the account. Try again.')).toBeInTheDocument()
         await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1))
-        expect(screen.getByRole('button', { name: 'Keep it' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Keep it 30 more days, free' })).toBeEnabled()
+    })
+
+    it('says that an account which was used before is paused, not closed', async () => {
+        resolves({ ...account.closing!, reason: 'idle' })
+        show()
+        expect(await screen.findByText('Pauses January 28, 2027')).toBeInTheDocument()
     })
 
     it.each([

@@ -1,5 +1,5 @@
 import { DEPOSIT_RAIL_POLICY } from '../__fixtures__/railPolicy'
-import { depositRuleLines, senderLimitKey } from '../ruleLines'
+import { depositRuleLines, onlyPayersKey, senderLimitKey } from '../ruleLines'
 import type { DepositMatching, DepositRules } from '../types'
 
 const money = (amount: string, currency: string) => `${currency} ${amount}`
@@ -55,15 +55,15 @@ describe('depositRuleLines', () => {
 
     // the API sends EUR individuals as unavailable until Bridge enables them
     // (api EUR_INDIVIDUAL_VOLUME_AGREED, false on origin/dev 2026-11-23)
-    it('EUR: own account and a business on one line, another person not yet, with a floor', () => {
+    it('EUR: the holder and businesses in one row, with a floor', () => {
         const { sender, rules } = DEPOSIT_RAIL_POLICY.SEPA_EU
         const lines = depositRuleLines(matching({ sender }), rules, money)
-        expect(lines.map((l) => l.key)).toEqual(['ownOrBusinessAny', 'individualNotYet', 'minimum'])
+        expect(lines.map((l) => l.key)).toEqual(['youAndBusinesses', 'minimum'])
     })
 
     it('GBP: the same shape, with the sterling floor', () => {
         const { sender, rules } = DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB
-        expect(keysOf(matching({ sender }), rules)).toEqual(['ownOrBusinessAny', 'individualNotYet', 'minimum'])
+        expect(keysOf(matching({ sender }), rules)).toEqual(['youAndBusinesses', 'minimum'])
     })
 
     it('one line for everybody where every payer may pay any amount', () => {
@@ -120,19 +120,14 @@ describe('depositRuleLines', () => {
         const { sender, rules } = DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB
         expect(keysOf(matching({ nameOnAccount: 'provider', sender }), rules)).toEqual([
             'providerHeld',
-            'ownOrBusinessAny',
-            'individualNotYet',
+            'youAndBusinesses',
             'minimum',
         ])
     })
 
     it('unknown ownership makes no holder claim and preserves the sender terms', () => {
         const { sender, rules } = DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB
-        expect(keysOf(matching({ nameOnAccount: 'unknown', sender }), rules)).toEqual([
-            'ownOrBusinessAny',
-            'individualNotYet',
-            'minimum',
-        ])
+        expect(keysOf(matching({ nameOnAccount: 'unknown', sender }), rules)).toEqual(['youAndBusinesses', 'minimum'])
     })
 })
 
@@ -150,13 +145,33 @@ it('states business support with separate per-payment and monthly limits', () =>
         (amount, currency) => `${currency} ${amount}`
     )
     expect(lines).toEqual([
-        { key: 'ownAccount' },
-        { key: 'businessAllowed' },
-        { key: 'individualNotYet' },
+        { key: 'youAndBusinesses' },
         { key: 'minimum', values: { min: 'COP 100' } },
         { key: 'maximum', values: { max: 'COP 11552000' } },
         { key: 'monthlyLimit', values: { limit: 'USD 500000' } },
     ])
+})
+
+describe('onlyPayersKey', () => {
+    const only = (sender: DepositMatching['sender'], rules?: DepositRules) =>
+        onlyPayersKey(depositRuleLines(matching({ sender }), rules, money))
+
+    it('names who alone may pay in, where other people cannot', () => {
+        for (const corridor of ['SEPA_EU', 'FASTER_PAYMENTS_GB', 'BANK_TRANSFER_CO'] as const) {
+            const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
+            expect(only(sender, rules)).toBe('onlyYouAndBusinesses')
+        }
+        expect(only('own-name-only')).toBe('onlyYou')
+        expect(only('business-only')).toBe('onlyYouAndBusinesses')
+    })
+
+    it('says nothing where other people may pay in, or where nobody confirmed it', () => {
+        for (const corridor of ['ACH_US', 'SPEI_MX'] as const) {
+            const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
+            expect(only(sender, rules)).toBeUndefined()
+        }
+        expect(only('unknown')).toBeUndefined()
+    })
 })
 
 /**

@@ -17,20 +17,22 @@ import {
 } from '../analytics'
 import { paymentFor } from '../accountOrder'
 import type { AccountPrice, ClaimableCorridor, DepositAccountView, DepositRail, ExtraAccountPayment } from '../types'
-import { sentences } from '../sentences'
+import { periodEnd } from '../periodEnd'
 import { useAccountOrder } from '../useAccountOrder'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { useSpendableUsd } from '../useSpendableUsd'
 import { AccountPayButton } from './AccountPayButton'
 import { AccountPayment } from './AccountPayment'
 import { AccountTermsLine } from './AccountTermsLine'
 import { AccountWait } from './AccountWait'
-import { DepositRuleList } from './DepositRuleList'
+import { DepositLimitsAccordionItem } from './DepositLimitsAccordionItem'
+import { TermRows } from './TermRows'
 
-const TITLE = { open: 'pay.openTitle', switch_on: 'pay.switchOnTitle', renew: 'pay.renewTitle' } as const
+const TITLE_BAR = { open: 'pay.titleBarOpen', switch_on: 'paused.titleBar', renew: 'pay.titleBarRenew' } as const
 
 /**
  * Six months of an account for a price: a new account, a paused one that comes back, or more time on one the user
- * holds. What it costs, for how long, what happens then and when the money comes back stand with the one button.
+ * holds. What it costs, until when, what happens then and when the money comes back are rows over the one button.
  */
 export function AccountPaymentScreen({
     rail,
@@ -71,6 +73,8 @@ export function AccountPaymentScreen({
     const locale = useLocale()
     const tCommon = useTranslations('common')
     const tCheckout = useTranslations('setupRedesign.kycGate.checkout')
+    const tDrawers = useTranslations('verification.drawers')
+    const spendableUsd = useSpendableUsd()
     const { currency, corridor } = rail
     const kind: AccountPaymentKind = account ? 'renew' : terms?.paused ? 'switch_on' : 'open'
     const order = useAccountOrder({ corridor, account, payments })
@@ -104,7 +108,11 @@ export function AccountPaymentScreen({
 
     const shell = (children: ReactNode) => (
         <PageStack>
-            <NavHeader title={t('title')} onPrev={onBack} />
+            <NavHeader
+                title={t(TITLE_BAR[kind])}
+                onPrev={onBack}
+                titleClassName="py-2 text-heading-xs md:py-1 md:text-heading-s"
+            />
             {children}
         </PageStack>
     )
@@ -143,45 +151,40 @@ export function AccountPaymentScreen({
     if (!cost) return checking
 
     const rules = terms && kind === 'open' ? ruleLines(terms.matching, terms.rules, userName) : undefined
+    const day = (iso: string) => formatEffectiveDate(iso, locale) ?? ''
+    const paidUntil = account?.paid?.until
+    const short = spendableUsd !== undefined && spendableUsd < cost.priceUsd
+    const moneyBack = t('pay.moneyBack', { price: amount })
+    const rows: (readonly [string, string])[] = [
+        [t('pay.price'), amount],
+        [t('pay.until'), day(periodEnd(paidUntil ? new Date(paidUntil) : new Date(), cost.months))],
+        [t('pay.renewal'), t('pay.renewalValue')],
+        ...(kind === 'open' ? [[t('pay.ifNotOpened'), moneyBack] as const] : []),
+        ...(kind === 'switch_on'
+            ? [[t('pay.ifNotSwitchedOn'), moneyBack] as const, [t('title'), t('paused.detailsMayChange')] as const]
+            : []),
+        ...(paidUntil ? [[t('pay.ifNotPaid'), t('list.pausesOn', { day: day(paidUntil) })] as const] : []),
+        // why the button adds money instead of paying
+        ...(short ? [[t('pay.balance'), formatBankAmount(Math.floor(spendableUsd * 100) / 100, 'USD')] as const] : []),
+    ]
     const offer = (button: ReactNode) =>
         shell(
-            <>
-                <div className="flex flex-col gap-6" data-testid="account-payment">
-                    <TitleBlock
-                        size="s"
-                        title={t(TITLE[kind], { currency })}
-                        description={t(kind === 'renew' ? 'pay.priceMore' : 'pay.price', {
-                            price: amount,
-                            months: cost.months,
-                        })}
-                    />
-                    {/* who may pay in decides if the account is worth its price, so it is one tap away */}
-                    {rules && (
-                        <Accordion type="single" collapsible>
-                            <Accordion.Item value="who-can-pay">
-                                <Accordion.Trigger>{t('claim.whoCanPay')}</Accordion.Trigger>
-                                <Accordion.Content>
-                                    <DepositRuleList lines={rules} />
-                                </Accordion.Content>
-                            </Accordion.Item>
-                        </Accordion>
-                    )}
-                </div>
-                <PageStack.Footer>
+            <div className="flex flex-col gap-6" data-testid="account-payment">
+                <TitleBlock size="s" title={tDrawers('accountName', { currency })} />
+                <TermRows rows={rows} />
+                {/* who may pay in decides if the account is worth its price, so it is one tap away */}
+                {rules && (
+                    <Accordion type="single" collapsible>
+                        <DepositLimitsAccordionItem rail={rail} rules={rules} withArrival />
+                    </Accordion>
+                )}
+                <div className="flex flex-col gap-3">
                     {button}
-                    <p className="text-center text-body-xs text-foreground-secondary">
-                        {kind === 'renew'
-                            ? t('pay.smallRenew', { day: formatEffectiveDate(account?.paid?.until, locale) ?? '' })
-                            : sentences(
-                                  t('pay.small', { price: amount, months: cost.months }),
-                                  kind === 'switch_on' && t('paused.small')
-                              )}
-                    </p>
                     {kind !== 'renew' && (
                         <AccountTermsLine rail={rail} action={kind === 'switch_on' ? 'switchOn' : 'open'} />
                     )}
-                </PageStack.Footer>
-            </>
+                </div>
+            </div>
         )
 
     if (step === 'pay' && payment)

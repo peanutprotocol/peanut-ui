@@ -503,12 +503,11 @@
             "recipientGets": "Recibís"
         },
         "balanceNote": "Tu saldo de Peanut se muestra en USD. Donde se admitan transferencias bancarias en moneda local, podés retirar en esa moneda.",
-        "title": "Cotizaciones y comisiones",
         "converter": {
-            "youSendLocal": "Enviás ({currency})",
-            "youSendUsd": "Enviás desde tu saldo (USD)",
-            "youReceiveUsd": "Recibís en tu saldo",
-            "youReceiveLocal": "Recibís en tu banco ({currency})"
+            "sendFromPeanut": "Enviás desde Peanut",
+            "receiveInBank": "Recibís en el banco",
+            "sendFromBank": "Enviás desde el banco",
+            "receiveInPeanut": "Recibís en Peanut"
         }
     },
     "setup": {
@@ -2570,11 +2569,16 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
             "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
-            "swapConfirmBody": "Tu cuenta en {from} se cierra para siempre. Solo podés cambiar una vez.",
+            "swapConfirmBody": "Tu cuenta en {from} se cierra. Solo podés cambiar una vez.",
             "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
-            "freeAccounts": "{limit, plural, one {Tenés una cuenta gratis.} other {Tenés # cuentas gratis.}}",
-            "pauseNotice": "Te avisamos 30 días antes y podés volver a activarla.",
-            "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>."
+            "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
+            "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>.",
+            "closesIfUnused": "Se cierra si no la usás",
+            "benefitStable": "Compartilos una vez y listo",
+            "freeAccounts": "{limit, plural, one {Podés tener una cuenta gratis} other {Podés tener # cuentas gratis}}",
+            "pausesIfIdle": "Puede pausarse si no la usás en 3 meses",
+            "pausesIfIdleBody": "Te avisamos por mail 30 días antes. Podés volver a activarla.",
+            "pausesIfIdleOrUnusedBody": "Una nueva se cierra antes. Te avisamos por mail 30 días antes."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2617,11 +2621,16 @@
             }
         },
         "rules": {
+            "youAndBusinesses": {
+                "value": "Vos y empresas",
+                "why": "Las transferencias de otras personas pueden devolverse. Contactá a soporte antes de enviar más de US$100.000."
+            },
             "anyoneAny": {
                 "why": "Se aceptan pagos de cualquier persona en esta moneda, por cualquier monto. Contactá a soporte antes de enviar más de US$100.000."
             },
             "ownOrBusinessAny": {
-                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000."
+                "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contactá a soporte antes de enviar más de US$100.000.",
+                "label": "Vos y empresas"
             },
             "ownAccount": {
                 "why": "Podés transferir desde tu propia cuenta bancaria. Contactá a soporte antes de enviar más de US$100.000."
@@ -2642,10 +2651,10 @@
                 "why": "Los pagos de otras personas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avisanos y lo resolvemos."
             },
             "stateRestricted": {
-                "line": "Solo vos podés ingresar plata, desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "ownName": {
-                "line": "Ingresá plata desde una cuenta bancaria a tu nombre"
+                "value": "Solo vos"
             },
             "monthlyLimit": {
                 "why": "Este límite se aplica al total de pagos recibidos en tu cuenta. Contactá a soporte si necesitás un límite mayor."
@@ -2670,11 +2679,14 @@
             "generic": "Volvé a intentarlo en un momento.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "Volvé a intentarlo en unos minutos.",
-            "providerRefused": "Volver a intentarlo no va a servir. Escribinos y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
         },
         "paused": {
             "providerTerms": "Al activarla, aceptás los <terms>{termsName}</terms>."
+        },
+        "pay": {
+            "renewalValue": "Solo si la elegís",
+            "ifNotPaid": "Si no pagás"
         }
     },
     "provider": {
@@ -2749,7 +2761,7 @@
             "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
             "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte.",
             "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales.",
-            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no haya recibido dinero, podés cambiarla a otra moneda una vez, gratis."
+            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no la hayas usado, podés cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

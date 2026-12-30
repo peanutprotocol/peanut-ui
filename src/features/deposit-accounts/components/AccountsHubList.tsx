@@ -43,6 +43,7 @@ import {
 } from '../hubRows'
 import { unfinishedPayment } from '../accountOrder'
 import { opensAtLimit } from '../depositGate'
+import { endKey } from '../endKey'
 import { isPausedCorridor } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
 import { Skeleton } from '@/components/0_Bruddle/Skeleton'
@@ -190,8 +191,8 @@ export function AccountsHubList({
     const openWord = (row: OpenAccountRow, oneTime: boolean): StatusWord | null => {
         // by the provider, or by us until the user switches it on
         if (paused(row.corridor) || termsOf(row.corridor)?.paused) return 'paused'
-        // the price stands in the pill's place
-        if (termsOf(row.corridor)?.extra) return null
+        // the price, or "Free", stands in the pill's place
+        if (offer && row.openable) return null
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.
@@ -248,8 +249,8 @@ export function AccountsHubList({
     // the fold sits under the held rows; a search lists every match instead
     const foldOpen = held.length > 0 && !searching
     const counter =
-        // before the first pick the title says how many are free, and with a price on every row there is no limit to count
-        claimsEnabled && !isError && accountLimit !== undefined && slotsHeld > 0 && !offer ? (
+        // with a price on every row there is no limit to count
+        claimsEnabled && !isError && accountLimit !== undefined && !offer ? (
             <AccountCounter used={slotsHeld} cap={accountLimit} />
         ) : undefined
 
@@ -257,8 +258,7 @@ export function AccountsHubList({
     // With a limit of one it can, once (the free swap), so there is nothing to warn about.
     // Only where a listed row opens: a refused identity, a closed residence or a search can leave no pick to make.
     const limitNotice =
-        claimsEnabled &&
-        !isError &&
+        counter &&
         accountLimit !== undefined &&
         accountLimit > 1 &&
         !atLimit &&
@@ -372,33 +372,35 @@ export function AccountsHubList({
                     },
                     inFold ? (index === shownOpen.length - 1 ? 'bottom' : 'middle') : undefined,
                     body,
-                    extra && offer
-                        ? t('list.priceFor', {
-                              price: formatBankAmount(offer.priceUsd, 'USD'),
-                              months: offer.months,
-                          })
+                    // a row nobody can open, a paused rail among them, has no price
+                    offer && row.openable && !topUp
+                        ? extra
+                            ? t('list.priceFor', {
+                                  price: formatBankAmount(offer.priceUsd, 'USD'),
+                                  months: offer.months,
+                              })
+                            : t('fees.free')
                         : undefined
                 )
             })}
         </ListGroup>
     )
-    const pausesOn = (corridor: DepositCorridor) => {
+    const endLine = (corridor: DepositCorridor) => {
         const { closing, paid } = accounts?.accounts[corridor] ?? {}
         const day = formatEffectiveDate(closing?.closesAt ?? (paid?.renewal && paid.until), locale)
-        return day ? t('list.closesOn', { day }) : undefined
+        return day ? t(endKey(closing ? closing.reason : 'unpaid'), { day }) : undefined
     }
     const heldRows = shownHeld.map((corridor) =>
-        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor), undefined, pausesOn(corridor))
+        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor), undefined, endLine(corridor))
     )
     const showFold = foldOpen && shownOpen.length > 0
     // before the first pick: this is the account, or the accounts, that cost nothing
-    const openTitle =
-        slotsHeld > 0 || held.length > 0
-            ? t('list.addAnother')
-            : claimsEnabled && !isError && accounts?.accountLimit
-              ? t('list.pickFree', { limit: accounts.accountLimit })
-              : t('list.openTitle')
-    const oneTime = !isLoading && !isError && !searching && accounts?.onOneTime && shownOpen.length > 0 && (
+    const openTitle = !offer
+        ? t('list.openTitle')
+        : slotsHeld > 0 || held.length > 0 || !accounts?.accountLimit
+          ? t('list.addAnother')
+          : t('list.pickFree', { limit: accounts.accountLimit })
+    const oneTime = offer && !isLoading && !isError && !searching && accounts?.onOneTime && shownOpen.length > 0 && (
         <p className="text-body-s text-foreground-secondary" data-testid="one-time-line">
             {t.rich('list.oneTimeLine', {
                 link: (chunks) => (

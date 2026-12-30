@@ -9,11 +9,18 @@ import { trackAddressStepApproved, trackAddressStepStarted, trackDetailsViewed, 
 import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
-import { claimErrorKey, claimErrorOffersSupport, claimRailPaused, claimStillWaiting } from '../claimErrors'
+import {
+    claimErrorKey,
+    claimErrorOffersSupport,
+    claimRailPaused,
+    claimRefusedForGood,
+    claimStillWaiting,
+} from '../claimErrors'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
 import { depositGateView, isDepositBlock } from '../depositGate'
+import { isPausedCorridor } from '../pausedCorridor'
 import { isResidenceGated } from '../residenceGate'
 import { corridorHasTopUp } from '@/features/add-money/countryRoutes'
 import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
@@ -229,7 +236,8 @@ export function DepositAccountsFlow({
     // A residence-gated corridor is offered to everybody: the row exists for
     // every user, and the screen behind it is what explains the rule.
     const offered = isLoading || corridors.includes(corridor) || isResidenceGated(corridor)
-    const terms = claimable?.[corridor]
+    // a rail that is paused offers nothing, whatever its terms say
+    const terms = isPausedCorridor(unavailable?.[corridor]) ? undefined : claimable?.[corridor]
     // With claims off, a link to the claim step lands on the list; details of
     // a held account resolve as they always do.
     // A payment that goes on, and more months of a held account, are not a new account: the flag does not stop them.
@@ -565,6 +573,7 @@ export function DepositAccountsFlow({
                         : undefined
                 }
                 isWaiting={claimStillWaiting(failure?.code)}
+                isRefused={!!failure && claimRefusedForGood(claimErrorKey(failure.code, failure.status))}
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
                 freeAccounts={accountLimit}

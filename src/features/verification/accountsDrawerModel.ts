@@ -17,6 +17,7 @@ import {
     routeWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
+import { endKey } from '@/features/deposit-accounts/endKey'
 import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
@@ -56,8 +57,9 @@ export interface AccountRow {
     link?: AccountLink
     /** the set-up replaces the user's one unused account */
     swap?: true
-    /** the held account is paused that day: no money arrived in it, or its paid time ends */
+    /** the held account closes, or is paused, that day */
     closesAt?: string
+    endKey?: ReturnType<typeof endKey>
     /** one more account costs money: the row names the price, and its tap goes on to it */
     price?: AccountPrice
     /** the account is paused, and the link switches it on again */
@@ -275,7 +277,13 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const { closing, paid } = accounts[corridor] ?? {}
         const closesAt = closing?.closesAt ?? (paid?.renewal && paid.until)
         if (word === 'available')
-            return { corridor, currency, word, link: 'details' as const, ...(closesAt && { closesAt }) }
+            return {
+                corridor,
+                currency,
+                word,
+                link: 'details' as const,
+                ...(closesAt && { closesAt, endKey: endKey(closing ? closing.reason : 'unpaid') }),
+            }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))

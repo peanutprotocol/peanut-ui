@@ -269,7 +269,7 @@ describe('an owner who lives outside the account’s country', () => {
 })
 
 it.each([
-    ['same-details', 'EUR account is on again', 'Your bank details are the same.'],
+    ['same-details', 'EUR account reopened', 'Your bank details are the same.'],
     ['new-details', 'EUR account ready', 'Your bank details are new. Send them to anyone who pays you.'],
 ] as const)('says first whether a reopened account kept its bank details: %s', (reopened, heading, line) => {
     show({ ...eur, reopened })

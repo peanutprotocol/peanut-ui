@@ -22,17 +22,14 @@ export function PaidAccountLine({
     const day = formatEffectiveDate(paid.until, useLocale()) ?? ''
     return (
         <div
-            className="flex items-center justify-center gap-2 text-body-xs text-foreground-secondary"
+            className="flex flex-col items-center gap-2 text-body-xs text-foreground-secondary"
             data-testid="deposit-account-paid"
         >
             <span>{t(paid.staysFree ? 'details.paidStaysFree' : 'details.paidUntil', { day })}</span>
             {paid.renewal && onRenew && (
-                <>
-                    <span aria-hidden>·</span>
-                    <LinkButton onClick={onRenew}>
-                        {t('details.renewLine', { price: formatBankAmount(paid.renewal.priceUsd, 'USD') })}
-                    </LinkButton>
-                </>
+                <LinkButton onClick={onRenew}>
+                    {t('details.renewLine', { price: formatBankAmount(paid.renewal.priceUsd, 'USD') })}
+                </LinkButton>
             )}
         </div>
     )

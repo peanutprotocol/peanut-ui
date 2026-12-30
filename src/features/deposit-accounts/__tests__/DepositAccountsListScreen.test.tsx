@@ -377,7 +377,7 @@ describe('the accounts still to open fold once one is held', () => {
         const { container } = list(false, { accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') }, onOpen })
 
         const toggle = screen.getByTestId('open-accounts-toggle')
-        expect(toggle).toHaveTextContent(LIST.addAnother)
+        expect(toggle).toHaveTextContent(LIST.openTitle)
         expect(toggle).toHaveAttribute('aria-expanded', 'false')
         // the held account stays in view; only the ones to open fold
         expect(rowOf(container, 'SEPA_EU')).toBeInTheDocument()
@@ -597,6 +597,8 @@ describe('the accounts still to open fold once one is held', () => {
     })
 })
 
+const OFFER = { priceUsd: 10, months: 6, left: 4 }
+
 describe('an account the user could open', () => {
     // hugo, 2026-09-25: an action the user can take now reads "Set up", in the info tone
     it('says Set up where a tap opens it', () => {
@@ -697,7 +699,7 @@ describe('an account the user could open', () => {
         const { container } = list(false, {
             accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },
             accountLimit: 1,
-            offer: { priceUsd: 10, months: 6, left: 4 },
+            offer: OFFER,
             claimable: { SPEI_MX: { ...offered('SPEI_MX', 'account-limit'), extra: true } },
             onOpen,
         })
@@ -711,23 +713,54 @@ describe('an account the user could open', () => {
     })
 
     it.each([
-        [1, 'Pick your free account'],
-        [2, 'Pick your free accounts'],
-    ])('before the first account the title says that %i cost nothing', (accountLimit, title) => {
-        list(false, { accountLimit, claimable: { SEPA_EU: offered('SEPA_EU') } })
+        [1, 'Pick one free account'],
+        [2, 'Pick 2 free accounts'],
+    ])('before the first account the title says that %i cost nothing, and so does each row', (accountLimit, title) => {
+        const { container } = list(false, {
+            accountLimit,
+            offer: OFFER,
+            claimable: { SEPA_EU: offered('SEPA_EU') },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+        })
         expect(screen.getByText(title)).toBeInTheDocument()
         expect(screen.queryByTestId('account-counter')).not.toBeInTheDocument()
+        expect(inRow(container, 'SEPA_EU').getByText('Free')).toBeInTheDocument()
+        expect(inRow(container, 'SEPA_EU').queryByText('Available')).not.toBeInTheDocument()
+        // a paused rail is not on offer, free or not
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText('Paused')).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText('Free')).not.toBeInTheDocument()
+    })
+
+    it('never puts a price on a paused rail', () => {
+        const { container } = list(false, {
+            accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },
+            accountLimit: 1,
+            offer: OFFER,
+            claimable: { BANK_TRANSFER_CO: { ...offered('BANK_TRANSFER_CO', 'account-limit'), extra: true } },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+        })
+        unfoldOpenAccounts()
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText('Paused')).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText(/\$/)).not.toBeInTheDocument()
+    })
+
+    it('reads as before while paid accounts are off', () => {
+        list(false, { accountLimit: 1, claimable: { SEPA_EU: offered('SEPA_EU') } })
+        expect(screen.getByRole('heading', { name: LIST.openTitle })).toBeInTheDocument()
+        expect(screen.getByTestId('account-counter')).toBeInTheDocument()
+        expect(screen.queryByTestId('one-time-line')).not.toBeInTheDocument()
+        expect(screen.queryByText('Free')).not.toBeInTheDocument()
     })
 
     it('says that one payment needs no account, and leads to the transfer', () => {
         mockPush.mockClear()
-        list(false, { accountLimit: 1, claimable: { SEPA_EU: offered('SEPA_EU') } })
+        list(false, { accountLimit: 1, offer: OFFER, claimable: { SEPA_EU: offered('SEPA_EU') } })
         fireEvent.click(screen.getByRole('button', { name: 'Use a one-time transfer.' }))
         expect(mockPush).toHaveBeenCalledTimes(1)
     })
 
     it('leaves the one-time line out where no listed currency has that transfer', () => {
-        list(false, { accountLimit: 1, claimable: { BANK_TRANSFER_CO: offered('BANK_TRANSFER_CO') } })
+        list(false, { accountLimit: 1, offer: OFFER, claimable: { BANK_TRANSFER_CO: offered('BANK_TRANSFER_CO') } })
         expect(screen.queryByTestId('one-time-line')).not.toBeInTheDocument()
     })
 
@@ -761,7 +794,7 @@ describe('an account the user could open', () => {
         const { container } = list(false, {
             accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') },
             accountLimit: 1,
-            offer: { priceUsd: 10, months: 6, left: 4 },
+            offer: OFFER,
             claimable: { ACH_US: { ...offered('ACH_US', 'account-limit'), extra: true } },
             payments: [{ method: 'ACH_US', currency: 'USD', status, amountUsd: 10, chargeId: 'charge' }],
             onOpen,
@@ -1600,11 +1633,10 @@ describe('the account counter', () => {
         LIST.accountCounter.replace('{used}', String(used)).replace('{cap}', String(cap))
     const holding = { ...NONE, SEPA_EU: heldAccount('SEPA_EU') }
 
-    it('leaves the count to the title before the first choice, and names the account holder', () => {
+    it('shows the actual cap and account holder before the first choice', () => {
         list(false, { accountLimit: 5, claimable: { FASTER_PAYMENTS_GB: offered('FASTER_PAYMENTS_GB') } })
         const open = within(screen.getByTestId('open-virtual-accounts'))
-        expect(open.queryByTestId('account-counter')).toBeNull()
-        expect(open.getByRole('heading', { name: 'Pick your free accounts' })).toBeInTheDocument()
+        expect(open.getByTestId('account-counter')).toHaveTextContent(counter(0, 5))
         expect(open.getByTestId('deposit-account-FASTER_PAYMENTS_GB')).toHaveTextContent(LIST.partnerHeld)
         expect(open.queryByText(LIST.oneTimeTransfer)).toBeNull()
     })

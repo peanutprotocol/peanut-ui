@@ -19,6 +19,20 @@ const mockGetCharge = jest.fn()
 const mockOrder = jest.fn()
 const mockRenew = jest.fn()
 let mockBalance: bigint | undefined = 25_000_000n
+// only the day is fixed: the waits run as they do in the app
+const REAL_TIMERS = [
+    'setTimeout',
+    'clearTimeout',
+    'setInterval',
+    'clearInterval',
+    'setImmediate',
+    'clearImmediate',
+    'queueMicrotask',
+    'nextTick',
+    'performance',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+] as const
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@/context/authContext', () => ({
@@ -113,6 +127,10 @@ function show(over: Partial<Props> = {}) {
     const view = render(ui(props))
     return { props, client, view, ui, update: (next: Partial<Props>) => view.rerender(ui({ ...props, ...next })) }
 }
+const expectRows = (rows: Record<string, string>) => {
+    for (const [label, value] of Object.entries(rows))
+        expect(screen.getByText(label).closest('.ds-data-row')).toHaveTextContent(value)
+}
 const payButton = () => screen.queryByTestId('account-payment-pay')
 const tap = async () => {
     await act(async () => {
@@ -122,6 +140,7 @@ const tap = async () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    jest.useFakeTimers({ now: new Date('2027-01-15T12:00:00.000Z'), doNotFake: [...REAL_TIMERS] })
     CHARGE = `charge-${++testNumber}`
     window.localStorage.clear()
     window.sessionStorage.clear()
@@ -133,16 +152,19 @@ beforeEach(() => {
     mockRecordPayment.mockResolvedValue({})
 })
 
+afterEach(() => jest.useRealTimers())
+
 describe('before the tap', () => {
     it('puts the price, the period, its end and the refund beside the button, and asks for nothing', async () => {
         show()
-        expect(screen.getByText('Add an account in EUR')).toBeInTheDocument()
-        expect(screen.getByText('$10 for 6 months. No automatic renewal.')).toBeInTheDocument()
-        expect(
-            screen.getByText(
-                'It pauses after 6 months unless you renew. You get the $10 back if the account doesn’t open.'
-            )
-        ).toBeInTheDocument()
+        expect(screen.getByText('EUR account')).toBeInTheDocument()
+        expectRows({
+            Price: '$10',
+            Until: 'July 16, 2027',
+            Renewal: 'Only if you tap',
+            'If it doesn’t open': '$10 back',
+        })
+        expect(screen.queryByText('Peanut balance')).toBeNull()
         expect(payButton()).toHaveTextContent('Pay $10 from balance')
         expect(mockOrder).not.toHaveBeenCalled()
         expect(mockSendMoney).not.toHaveBeenCalled()
@@ -155,6 +177,8 @@ describe('before the tap', () => {
         fireEvent.click(screen.getByTestId('account-payment-add-money'))
         expect(screen.getByTestId('account-payment-add-money')).toHaveTextContent('$7')
         expect(mockOpenAddMoney).toHaveBeenCalled()
+        // why it asks for more
+        expectRows({ Price: '$10', 'Peanut balance': '$3' })
     })
 })
 
@@ -276,6 +300,15 @@ describe('after the payment', () => {
     })
 })
 
+describe('a paused account whose paid time ended', () => {
+    it('comes back for the same price, and its bank details can change', () => {
+        const paused = { since: '2027-01-01T00:00:00.000Z', reason: 'unpaid' as const }
+        show({ terms: { ...CLAIMABLE_EUR, extra: true, reopens: true, paused } })
+        expectRows({ Price: '$10', 'If it doesn’t switch on': '$10 back', 'Bank details': 'Can change' })
+        expect(screen.queryByText('If it doesn’t open')).toBeNull()
+    })
+})
+
 describe('the next visit', () => {
     it('offers the account again after a payment that came back', async () => {
         mockOrder.mockResolvedValue({ outcome: 'payment_refunded', payment: answer('refund_owed').payment })
@@ -292,9 +325,8 @@ describe('the next visit', () => {
 describe('more months of a held account', () => {
     it('says when it pauses without a payment, and pays through the renewal', async () => {
         const { props } = show({ account: held, terms: undefined, price: held.paid.renewal })
-        expect(screen.getByText('Keep the EUR account')).toBeInTheDocument()
-        expect(screen.getByText('$10 for 6 more months. No automatic renewal.')).toBeInTheDocument()
-        expect(screen.getByText('Without a payment it pauses on June 30, 2027.')).toBeInTheDocument()
+        expectRows({ Price: '$10', Until: 'December 30, 2027', 'If you don’t pay': 'Pauses June 30, 2027' })
+        expect(screen.queryByText('If it doesn’t open')).toBeNull()
         await tap()
         await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(1))
         expect(mockRenew).toHaveBeenCalledWith('acct-eur')

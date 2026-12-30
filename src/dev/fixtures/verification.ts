@@ -6,7 +6,6 @@
 // Every person here is invented; no identifier is real (peanut-ui is a public repo).
 
 import {
-    CLAIMABLE_COP,
     CLAIMABLE_EUR,
     CLAIMABLE_USD_PREVIEW,
     DEPOSIT_RAIL_POLICY,
@@ -339,11 +338,20 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
                 accountLimit: 1,
                 accountsHeld: 1,
                 extraAccounts: { offer: { priceUsd: 10, months: 6, left: 4 }, payments: [] },
+                unavailable: [
+                    {
+                        railId: 'bridge.bank_transfer_co',
+                        method: 'BANK_TRANSFER_CO',
+                        country: 'CO',
+                        currency: 'COP',
+                        reason: 'not-offered',
+                        cause: 'paused',
+                    },
+                ],
                 claimable: [
                     CLAIMABLE_USD_PREVIEW,
                     { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.faster_payments_gb', currency: 'GBP' },
                     { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.spei_mx', currency: 'MXN' },
-                    CLAIMABLE_COP,
                 ].map((terms) => ({ ...terms, blockedBy: 'account-limit', extra: true })),
             },
         }

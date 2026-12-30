@@ -6,7 +6,13 @@ import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '@/app/actions/offramp'
 import { parseUsdAmount } from './amount-validation'
-import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdPayoutSpeedOption } from './usd-payout-speed'
+import {
+    usdPayoutSpeedOptions,
+    wireOwnFeeUsd,
+    type UsdPayoutSpeed,
+    type UsdPayoutSpeedOption,
+    type UsdRailFees,
+} from './usd-payout-speed'
 
 const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 
@@ -91,16 +97,16 @@ export function useUsdPayoutSpeeds({
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
             // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
-            queryClient.setQueryData<UsdPayoutRailFees & { isFromRefusal?: true }>(queryKey, (table) => ({
+            queryClient.setQueryData<UsdPayoutRailFees & Pick<UsdRailFees, 'wireOwnFeeUsd'>>(queryKey, (table) => ({
                 currency: 'USD',
-                isFromRefusal: true,
+                wireOwnFeeUsd: wireOwnFeeUsd(table, amountUsd),
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
                 rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
             }))
             // the other speeds may cost something else now too
             void queryClient.invalidateQueries({ queryKey })
         },
-        [queryClient, amount]
+        [queryClient, amount, amountUsd]
     )
     const refreshFees = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: [USD_PAYOUT_RAIL_FEES_QUERY] }),

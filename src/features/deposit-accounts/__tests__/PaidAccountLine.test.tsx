@@ -14,7 +14,7 @@ describe('PaidAccountLine', () => {
     it('offers to keep it for its price in the last two weeks', () => {
         const onRenew = jest.fn()
         renderWithIntl(<PaidAccountLine paid={{ until, renewal: { priceUsd: 10, months: 6 } }} onRenew={onRenew} />)
-        expect(screen.getByTestId('deposit-account-paid')).toHaveTextContent('Paid until June 30, 2027·Renew for $10')
+        expect(screen.getByTestId('deposit-account-paid')).toHaveTextContent('Paid until June 30, 2027Renew for $10')
         fireEvent.click(screen.getByRole('button', { name: 'Renew for $10' }))
         expect(onRenew).toHaveBeenCalled()
     })

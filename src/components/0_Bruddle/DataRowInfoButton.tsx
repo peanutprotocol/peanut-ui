@@ -10,7 +10,7 @@ export function DataRowInfoButton({ tooltipId }: { tooltipId: string }) {
             type="button"
             aria-label={t('moreInfo')}
             aria-describedby={tooltipId}
-            className="relative inline-flex items-center justify-center rounded-sm after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
+            className="relative flex items-center justify-center rounded-sm after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
         >
             <Icon name="info" size={16} />
         </button>

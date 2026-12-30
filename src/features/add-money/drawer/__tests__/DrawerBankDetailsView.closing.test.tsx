@@ -44,8 +44,8 @@ const show = (closing?: DepositAccountView['closing']) => {
 
 it('says when the account closes in its last line, after the details and the button, and offers to keep it', () => {
     show({ closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false, reason: 'unused' })
-    const line = screen.getByText('Pauses January 28, 2027')
-    expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument()
+    const line = screen.getByText('Closes January 28, 2027')
+    expect(screen.getByRole('button', { name: 'Keep it 30 more days, free' })).toBeInTheDocument()
     for (const above of [screen.getByTestId('details'), screen.getByTestId('add-money-bank-sent')])
         expect(above.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
