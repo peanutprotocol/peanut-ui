@@ -5592,7 +5592,7 @@
                 "arrivalDetail": "SEPA 转账通常在同一工作日到账，最迟两个工作日。",
                 "arrivalShort": "通常同一工作日到账",
                 "railName": "SEPA",
-                "arrivalRow": "同一工作日"
+                "arrivalRow": "通常当天"
             },
             "FASTER_PAYMENTS_GB": {
                 "arrivalDetail": "Faster Payments 通常几分钟内到账。",
