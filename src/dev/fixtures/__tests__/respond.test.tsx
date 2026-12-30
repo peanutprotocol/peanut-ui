@@ -3,6 +3,7 @@ import { DEMO_USER } from '@/constants/demo-data'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { otherWaysRows } from '@/features/deposit-accounts/hubRows'
 import { useBankRows } from '@/hooks/useBankRows'
+import { clearFixture } from '@/dev/fixtures/active'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { featureReport } from '@/dev/fixtures/featureReport'
 import { fixtureRespond, settleMotion } from '@/dev/fixtures/respond'
@@ -348,6 +349,24 @@ describe('fixtureRespond capability report', () => {
 })
 
 describe('fixtureRespond sequences', () => {
+    afterEach(clearFixture)
+
+    it('quotes the amount the bank transfer will show on the receipt', async () => {
+        activateFixture('add-money-bank-transfer-received')
+        const quote = await fixtureRespond('/bridge/onramp/quote?accountType=iban')
+        const rate = await fixtureRespond('/bridge/exchange-rate?accountType=iban')
+        expect(quote.ok && rate.ok).toBe(true)
+        const { netRate, peanutFee } = await quote.json()
+        const { buy_rate } = await rate.json()
+        const { transferId, depositInstructions } = await (
+            await fixtureRespond('/bridge/onramp/create', { method: 'POST' })
+        ).json()
+        const entry = await (await fixtureRespond(`/history/${transferId}`)).json()
+        expect(peanutFee).toBe('0.0000')
+        expect((Number(depositInstructions.amount) * Number(netRate)).toFixed(2)).toBe(entry.amount)
+        expect((Number(depositInstructions.amount) / Number(buy_rate)).toFixed(2)).toBe(entry.amount)
+    })
+
     it('answers a polled route in turn, then repeats the last answer', async () => {
         activateFixture('add-money-bank-transfer-received')
         const path = '/history/fixture-onramp-eur'

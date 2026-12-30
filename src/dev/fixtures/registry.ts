@@ -5431,7 +5431,26 @@ export const FIXTURES: Record<string, Fixture> = {
     'add-money-bank-transfer-received': {
         route: '/add-money/germany/bank?step=inputAmount&amount=20',
         about: 'Bridge one-time transfer that lands while the bank details are up: the success screen.',
-        responses: { ...VA_READY_RESPONSE, 'POST /bridge/onramp/create': EUR_ONRAMP },
+        responses: {
+            ...VA_READY_RESPONSE,
+            // The fee check and the limit check quote the same €20 → $21.62 in opposite directions.
+            'GET /bridge/onramp/quote': {
+                from: 'eur',
+                to: 'usd',
+                grossRate: '1.08100000',
+                netRate: '1.08100000',
+                peanutFee: '0.0000',
+                updatedAt: '2026-09-01T11:00:00.000Z',
+            },
+            'GET /bridge/exchange-rate': {
+                from: 'USD',
+                to: 'EUR',
+                buy_rate: '0.92506938',
+                sell_rate: '0.92506938',
+                midmarket_rate: '0.92506938',
+            },
+            'POST /bridge/onramp/create': EUR_ONRAMP,
+        },
         sequences: {
             [`GET /history/${EUR_ONRAMP.transferId}`]: [
                 eurTransferEntry('AWAITING_FUNDS'),
