@@ -115,7 +115,14 @@ export function useRepeatPayment(
                 return
             }
             offerRepeatDraft({ to: 'bank', account, method })
-            router.push(withdrawAmountStepUrl({ method: ctx.sendMethod, amount }))
+            // a dollar account is asked what the bank gets, so the fee of the last one is not part of it
+            const bankUsd = transaction.payoutReceivedUsd
+            router.push(
+                withdrawAmountStepUrl({
+                    method: ctx.sendMethod,
+                    amount: bankUsd === undefined ? amount : String(bankUsd),
+                })
+            )
         },
     }
 }

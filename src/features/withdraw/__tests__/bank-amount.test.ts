@@ -41,30 +41,23 @@ describe('normalizeBankAmount', () => {
     })
 })
 
-// TASK-23054 (Hugo): the currency the user typed leads on the review and
-// success screens; the bank amount is "≈", the USD from the balance exact.
+// TASK-26382 (Hugo): the top amount is what the bank gets, whatever the user typed
 describe('payoutAmounts', () => {
     it.each([
-        ['eur', '2000', '≈ €2,000'],
-        ['gbp', '3.75', '≈ £3.75'],
-        ['mxn', '500', '≈ MX$500'],
-        ['cop', '40000', '≈ Col$40,000'],
-    ])('typed in %s: the bank amount leads, the USD follows', (currency, amount, bank) => {
-        expect(payoutAmounts('4.99', { currency, amount, enteredInBankCurrency: true })).toEqual({
-            headline: bank,
-            secondary: '$4.99',
-        })
+        ['eur', '2000', '€2,000'],
+        ['gbp', '3.75', '£3.75'],
+        ['mxn', '500', 'MX$500'],
+        ['cop', '40000', 'Col$40,000'],
+    ])('paid in %s: the bank amount leads, the dollars follow', (currency, amount, bank) => {
+        expect(payoutAmounts('4.99', { currency, amount })).toEqual({ headline: bank, secondary: '$4.99' })
     })
 
-    it('typed in USD: the USD leads, the bank amount follows', () => {
-        expect(payoutAmounts('50', { currency: 'eur', amount: '45', enteredInBankCurrency: false })).toEqual({
-            headline: '$50',
-            secondary: '≈ €45',
-        })
+    it('a dollar payout states what the bank gets alone, for a typed sum and for the whole balance', () => {
+        expect(payoutAmounts('100.30', { currency: 'usd', amount: '100.00' })).toEqual({ headline: '$100' })
+        expect(payoutAmounts('100', { currency: 'usd', amount: '99.70' })).toEqual({ headline: '$99.70' })
     })
 
-    it('a USD payout, or a bank amount not quoted yet, has one amount', () => {
-        expect(payoutAmounts('50', { currency: 'usd', enteredInBankCurrency: false })).toEqual({ headline: '$50' })
-        expect(payoutAmounts('50', { currency: 'eur', enteredInBankCurrency: true })).toEqual({ headline: '$50' })
+    it('with no bank amount the dollars stand alone', () => {
+        expect(payoutAmounts('50', { currency: 'eur' })).toEqual({ headline: '$50' })
     })
 })

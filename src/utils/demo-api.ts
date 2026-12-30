@@ -941,20 +941,6 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
             depositInstructions: { toAddress: DEMO_ADDRESS, blockchainMemo: '' },
         }),
     },
-    {
-        // the default `{}` is not a fee table (PEANUT-UI-V2F)
-        method: 'GET',
-        pattern: '/bridge/offramp/rail-fees',
-        handler: (): UsdPayoutRailFees => ({
-            currency: 'USD',
-            minimumAfterFeeUsd: '1.00',
-            rails: [
-                { rail: 'ach', feeUsd: '0.00' },
-                { rail: 'ach_same_day', feeUsd: '0.00' },
-                { rail: 'wire', feeUsd: '20.00' },
-            ],
-        }),
-    },
     { method: 'POST', pattern: '/bridge/transfers/:transferId/confirm', handler: () => ({ success: true }) },
     { method: 'GET', pattern: '/bridge/customers/:customerId/external-accounts', handler: () => [] },
     { method: 'GET', pattern: '/bridge/customers/:customerId', handler: () => ({}) },
@@ -1403,6 +1389,32 @@ export async function demoRespond(
             updatedAt: CREATED_AT,
             ...(amount ? { destinationAmount: amount, sourceAmount: amount } : {}),
         })
+    }
+
+    // So does the USD fee table (the default `{}` is none, PEANUT-UI-V2F): free ACH, and a wire's $20 on top
+    // of a sum for the bank or out of a total.
+    if (method === 'GET' && pathname === '/bridge/offramp/rail-fees') {
+        const query = new URL(path, 'http://capture.invalid').searchParams
+        const [bankReceives, total] = [query.get('bankReceives'), query.get('amountUsd')]
+        const rail = (name: UsdPayoutRailFees['rails'][number]['rail'], feeUsd: number) => {
+            const bank = bankReceives ? Number(bankReceives) : Math.max(0, Number(total) - feeUsd)
+            return {
+                rail: name,
+                feeUsd: feeUsd.toFixed(2),
+                railFeeUsd: feeUsd.toFixed(2),
+                smallPayoutFeeUsd: '0.00',
+                minimumUsd: (1 + feeUsd).toFixed(2),
+                ...((bankReceives || total) && {
+                    bankReceivesUsd: bank.toFixed(2),
+                    totalUsd: (bank + feeUsd).toFixed(2),
+                }),
+            }
+        }
+        return json({
+            currency: 'USD',
+            minimumAfterFeeUsd: '1.00',
+            rails: [rail('ach', 0), rail('ach_same_day', 0), rail('wire', 20)],
+        } satisfies UsdPayoutRailFees)
     }
 
     if (method === 'GET' && pathname === '/config/residence-restrictions') return json(DEMO_RESIDENCE_RESTRICTIONS)

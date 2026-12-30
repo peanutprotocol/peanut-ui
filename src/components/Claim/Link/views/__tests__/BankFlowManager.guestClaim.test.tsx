@@ -347,7 +347,7 @@ test('claims on-chain to the deposit address and skips the login-only confirm ca
 })
 
 test('a guest learns the fee from the refusal, and only a second confirm sends it: one claim', async () => {
-    const staleFee = { feeUsd: '1.13', bankReceivesUsd: '24.37' }
+    const staleFee = { feeUsd: '1.13', bankReceivesUsd: '24.37', totalUsd: '25.50' }
     mockCreateGuestOfframp
         .mockResolvedValueOnce({ error: 'raw API message', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
         .mockResolvedValueOnce({
@@ -390,7 +390,14 @@ const signIn = () => {
 
 test('a signed-in claimer sees the fee before confirming, and sends it', async () => {
     signIn()
-    mockSpeedOptions = [{ speed: 'ach', feeUsd: '1.13', bankReceivesUsd: '24.37', minimumUsd: '2.13', block: null }]
+    mockSpeedOptions = [
+        {
+            speed: 'ach',
+            quote: { feeUsd: '1.13', bankReceivesUsd: '24.37', totalUsd: '25.50' },
+            minimumUsd: '2.13',
+            block: null,
+        },
+    ]
     ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'stop here' })
     render(<BankFlowManager {...props} />)
     await submitForm()
@@ -418,7 +425,13 @@ test.each([
 ])('terms accepted after a tap at $%s, with $%s now: claims without a new tap is %s', async (shown, now, claims) => {
     signIn()
     const at = (feeUsd: string) => [
-        { speed: 'ach', feeUsd, bankReceivesUsd: '25.20', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+        {
+            speed: 'ach',
+            quote: { feeUsd, bankReceivesUsd: '25.20', totalUsd: '25.50' },
+            minimumUsd: '1.00',
+            hasPayoutFee: true,
+            block: null,
+        },
     ]
     mockSpeedOptions = at(shown)
     ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'stop here' })
@@ -481,7 +494,12 @@ test('a second tap while the claim is being confirmed claims nothing more', asyn
 test('a link that does not cover the fee is refused before anything is created', async () => {
     signIn()
     mockSpeedOptions = [
-        { speed: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49', minimumUsd: '2.01', block: 'belowMinimum' },
+        {
+            speed: 'ach',
+            quote: { feeUsd: '1.01', bankReceivesUsd: '0.49', totalUsd: '1.50' },
+            minimumUsd: '2.01',
+            block: 'belowMinimum',
+        },
     ]
     render(<BankFlowManager {...props} />)
     await reachConfirmAndClaim()

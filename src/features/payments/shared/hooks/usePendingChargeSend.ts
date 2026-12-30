@@ -5,8 +5,10 @@ import type { Address, Hash } from 'viem'
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/context/authContext'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
-import { spendMayHaveBroadcast, type SpendBroadcast } from '@/hooks/wallet/spendBroadcast'
-import { readUserOpOutcome } from '@/utils/userop-outcome'
+import { isDefinitiveSendRefusal, spendMayHaveBroadcast, type SpendBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { isUserOpRevertedError } from '@/utils/userop-rescue.utils'
+import { readUserOpOutcome, resumeUnlockOperation } from '@/utils/userop-outcome'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import {
     CLAIM_LEASE_MS,
     isAbandonedClaim,
@@ -284,8 +286,11 @@ export function usePendingChargeSend({
     const isRecovering = recoveringEpoch !== null && recoveringEpoch === keyEpoch.current
 
     const begin = useCallback(
-        (chargeId: string, intentId?: string) => {
-            if (!key) return
+        (chargeId: string, intentId?: string, paidUsdAtSend?: number) => {
+            if (!key) {
+                if (paidUsdAtSend !== undefined) throw new Error('Cannot track the unlock payment')
+                return
+            }
             // If this tab's claim lease expired while creating the order and
             // another tab claimed the intent, never overwrite the other tab's
             // live marker (verification/tla/ChargeSendFlow.tla).
@@ -303,6 +308,7 @@ export function usePendingChargeSend({
             writePendingChargeSend(key, {
                 chargeId,
                 ...(intentId ? { intentId } : {}),
+                paidUsdAtSend,
                 owner: thisTab(),
                 startedAt: Date.now(),
                 userOps: [],
@@ -321,6 +327,14 @@ export function usePendingChargeSend({
             const held = readPendingChargeSend(key)
             if (!held || held.owner !== thisTab() || held.chargeId !== attemptChargeIds.current.get(key)) {
                 throw new Error('This payment is no longer held on this device')
+            }
+            if (broadcast.via === 'wallet' && broadcast.userOp?.unlock) {
+                const saved = writePendingChargeSend(key, { ...held, userOps: [...held.userOps, broadcast.userOp] })
+                if (!saved) {
+                    writePendingChargeSend(key, held)
+                    throw new Error('Cannot save the signed unlock payment')
+                }
+                return
             }
             update((send) => {
                 if (broadcast.via === 'backend') return { ...send, backendBroadcast: true }
@@ -347,7 +361,10 @@ export function usePendingChargeSend({
      */
     const markPostSend = useCallback(() => {
         postSendKeys.current.add(slotKey)
-    }, [slotKey])
+        update((send) =>
+            send.paidUsdAtSend !== undefined && !leftDevice(send) ? { ...send, untrackedBroadcast: true } : send
+        )
+    }, [slotKey, update])
 
     const clear = useCallback(() => {
         const token = attemptTokens.current.get(slotKey)
@@ -377,11 +394,23 @@ export function usePendingChargeSend({
 
     /** The failure came after the send left this device: the money may have moved. */
     const mayHaveSent = useCallback(
-        (error: unknown) =>
-            postSendKeys.current.has(slotKey) ||
-            spendMayHaveBroadcast(error) ||
-            !!(key && readPendingChargeSend(key)?.txHash),
-        [key, slotKey]
+        (error: unknown) => {
+            const send = key ? readPendingChargeSend(key) : null
+            if (postSendKeys.current.has(slotKey) || send?.txHash) return true
+            if (spendMayHaveBroadcast(error)) {
+                // No saved operation is not evidence of a failed send. Keep the uncertainty across reloads.
+                if (send?.paidUsdAtSend !== undefined && !leftDevice(send)) markPostSend()
+                return true
+            }
+            // An untagged error after the broadcast callback is not proof that a device hold is safe to release.
+            return (
+                send?.paidUsdAtSend !== undefined &&
+                leftDevice(send) &&
+                !isUserOpRevertedError(error) &&
+                !isDefinitiveSendRefusal(error)
+            )
+        },
+        [key, slotKey, markPostSend]
     )
 
     // `markerKey` is the intent's key, or one of its kept sends (keptSendKey).
@@ -459,6 +488,7 @@ export function usePendingChargeSend({
             try {
                 const deadline = Date.now() + RECOVERY_WINDOW_MS
                 let recordTried = false
+                let resumed = false
                 for (;;) {
                     let send = readPendingChargeSend(markerKey)
                     if (!send) return finish('in-flight')
@@ -479,6 +509,23 @@ export function usePendingChargeSend({
                             send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
                         )
                         if (isStale()) return 'cancelled'
+                        const op = send.userOps[0]
+                        if (!resumed && walletAddress && op?.unlock && outcomes[0] === 'not-found') {
+                            resumed = true
+                            // A dropped answer may hide either a bind or a broadcast. Retry only this signed op.
+                            const refused = await resumeUnlockOperation(send.chargeId, op, walletAddress).then(
+                                () => false,
+                                (e) => e instanceof UnlockBindRefusedError
+                            )
+                            if (isStale()) return 'cancelled'
+                            if (refused) {
+                                // The API lets go of an operation it kept only once that is mined. So without a
+                                // receipt now, it never kept this one, and nothing sent it.
+                                outcomes[0] = await readUserOpOutcome(op, walletAddress)
+                                if (isStale()) return 'cancelled'
+                                if (outcomes[0] === 'not-found') return finish('not-sent')
+                            }
+                        }
                         next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }
                     if (next.foundTxHash) {
@@ -509,6 +556,8 @@ export function usePendingChargeSend({
                             if (isStale()) return 'cancelled'
                             if (recorded) {
                                 recorded.show?.()
+                                // An accepted unlock hash still needs its own successful payment entry.
+                                if (send.paidUsdAtSend !== undefined) continue
                                 return finish('completed', next.txHash)
                             }
                             continue
@@ -616,7 +665,7 @@ export function usePendingChargeSend({
         void recover()
     }, [canResume, key, walletAddress, newOrderPerSend, recover, recoverFrom, leaseEnded, latchVersion])
 
-    const marker = parsePendingChargeSend(raw)
+    const marker = useMemo(() => parsePendingChargeSend(raw), [raw])
     const isLocal = !!key && (claiming.has(key) || sending.has(key) || recovering.has(key))
     const isPending = marker !== null && (isLocal || !isAbandonedClaim(marker))
 
@@ -630,6 +679,7 @@ export function usePendingChargeSend({
     return useMemo(
         () => ({
             isPending,
+            marker,
             isRecovering,
             claim,
             release,
@@ -643,6 +693,7 @@ export function usePendingChargeSend({
         }),
         [
             isPending,
+            marker,
             isRecovering,
             claim,
             release,

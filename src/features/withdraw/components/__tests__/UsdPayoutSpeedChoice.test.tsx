@@ -4,11 +4,10 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { UsdPayoutSpeedChoice } from '../UsdPayoutSpeedChoice'
 import type { UsdPayoutSpeed, UsdPayoutSpeedOption } from '../../usd-payout-speed'
 
-// after a lost answer the flow keeps the fee it sent for that speed, and the other speeds show the new read
 const OPTIONS: UsdPayoutSpeedOption[] = [
-    { speed: 'ach', feeUsd: '0.25', minimumUsd: '1.00', hasPayoutFee: true, block: null },
-    { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
-    { speed: 'wire', feeUsd: '20.25', minimumUsd: '21.00', hasPayoutFee: true, block: null },
+    { speed: 'ach', railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+    { speed: 'ach_same_day', railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+    { speed: 'wire', railFeeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: true, block: null },
 ]
 
 const Harness = ({
@@ -47,11 +46,13 @@ describe('UsdPayoutSpeedChoice', () => {
 
     it.each([
         ['the fee is off', '0.00', '0.00'],
-        ['both cost the same', '0.30', '0.30'],
-        ['a lost answer left same day the cheaper one', '0.25', '0.00'],
+        ['both cost the same', '1.00', '1.00'],
+        ['same day is the cheaper one', '1.00', '0.00'],
     ])('shows no price at the switch when %s', (_, achFee, sameDayFee) => {
         renderWithIntl(
-            <Harness options={[{ ...OPTIONS[0], feeUsd: achFee }, { ...OPTIONS[1], feeUsd: sameDayFee }, OPTIONS[2]]} />
+            <Harness
+                options={[{ ...OPTIONS[0], railFeeUsd: achFee }, { ...OPTIONS[1], railFeeUsd: sameDayFee }, OPTIONS[2]]}
+            />
         )
         expect(screen.getByRole('switch', { name: 'Same day' })).toBeInTheDocument()
         expect(screen.queryByText(/\$/)).toBeNull()
@@ -59,9 +60,9 @@ describe('UsdPayoutSpeedChoice', () => {
 
     describe('while same day costs more than standard ACH', () => {
         const priced = (block: UsdPayoutSpeedOption['block'] = null): UsdPayoutSpeedOption[] => [
-            { speed: 'ach', feeUsd: '0.30', minimumUsd: '1.00', hasPayoutFee: true, block: null },
-            { speed: 'ach_same_day', feeUsd: '5.30', minimumUsd: '6.02', hasPayoutFee: true, block },
-            { speed: 'wire', feeUsd: '20.30', minimumUsd: '21.06', hasPayoutFee: true, block: null },
+            { speed: 'ach', railFeeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: true, block: null },
+            { speed: 'ach_same_day', railFeeUsd: '5.00', minimumUsd: '6.00', hasPayoutFee: true, block },
+            { speed: 'wire', railFeeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: true, block: null },
         ]
 
         it('shows what it adds, the same before and after the switch', () => {
@@ -79,7 +80,7 @@ describe('UsdPayoutSpeedChoice', () => {
         it('cannot be switched on for an amount that does not cover it, and says what does', () => {
             renderWithIntl(<Harness initial="ach" options={priced('belowMinimum')} />)
             expect(screen.getByRole('switch', { name: 'Same day +$5' })).toBeDisabled()
-            expect(screen.getByText('Needs at least $6.02.')).toBeInTheDocument()
+            expect(screen.getByText('Needs at least $6.')).toBeInTheDocument()
         })
     })
 
@@ -90,12 +91,12 @@ describe('UsdPayoutSpeedChoice', () => {
     })
 
     it('shows nothing, not an empty heading, when standard ACH is the only speed', () => {
-        renderWithIntl(<Harness options={[{ ...OPTIONS[0], feeUsd: null }]} />)
+        renderWithIntl(<Harness options={[OPTIONS[0]]} />)
         expect(screen.queryByRole('heading', { name: 'Send by' })).toBeNull()
     })
 
     it('shows no price for a fee that is unknown', () => {
-        renderWithIntl(<Harness options={[{ ...OPTIONS[0], feeUsd: null }, OPTIONS[1], OPTIONS[2]]} />)
+        renderWithIntl(<Harness options={OPTIONS} />)
         expect(screen.getByRole('switch', { name: 'Same day' })).toBeInTheDocument()
     })
 })

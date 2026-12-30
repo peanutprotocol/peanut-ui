@@ -24,7 +24,7 @@ export interface KycGate {
      * pay-a-request screen is the checkout.
      */
     chargeId?: string
-    /** payment arm: settled USD received on the user's gate charge */
+    /** payment arm: settled USD received on the user's gate charge; after a refused ID check, what can be asked back */
     paidUsd?: number
     /** payment arm: current settlement state of the gate charge */
     paymentStatus?: TransactionIntentStatus
@@ -48,6 +48,10 @@ export interface KycGateChoice {
 /** Whether the payment is one of the options. In review, or not offered, only the deposit opens the ID check. */
 export const offersPayment = (choice: KycGateChoice | undefined): boolean =>
     !!choice?.payment && choice.payment.status !== 'review'
+
+/** Money is on its way: ask for nothing until it is booked. */
+export const isGatePaymentConfirming = (gate: KycGate): boolean =>
+    gate.choice?.payment?.status === 'confirming' || gate.paymentStatus === 'PROCESSING'
 
 export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit'
 

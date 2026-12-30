@@ -7,7 +7,7 @@ import {
     registerNativeTokenReader,
     setupQueryPersistence,
 } from '@/config/queryPersistence'
-import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER, WRAPPED_FACTS } from '@/constants/query.consts'
 import { clearAccountQueries } from '@/utils/account-query-cache'
 import type { HistoryEntry } from '@/utils/history.utils'
 
@@ -61,10 +61,11 @@ afterEach(() => {
 })
 
 describe('isPersistedQueryKey', () => {
-    it('allows only the profile, the Home history page and the saved friend offer card', () => {
+    it('allows only the profile, the Home history page, the friend offer card and the Wrapped recap', () => {
         expect(isPersistedQueryKey([USER])).toBe(true)
         expect(isPersistedQueryKey(HOME_HISTORY_KEY)).toBe(true)
         expect(isPersistedQueryKey([SAVED_FRIEND_OFFER, 'u1'])).toBe(true)
+        expect(isPersistedQueryKey([WRAPPED_FACTS, 'u1'])).toBe(true)
     })
 
     it.each([
@@ -76,6 +77,7 @@ describe('isPersistedQueryKey', () => {
         ['kyc', ['sumsub-token']],
         ['the full rewards answer (friend names)', ['rewards', 'u1']],
         ['a saved offer without an account', [SAVED_FRIEND_OFFER, null]],
+        ['a recap without an account', [WRAPPED_FACTS, undefined]],
     ])('rejects %s', (_, key) => {
         expect(isPersistedQueryKey(key)).toBe(false)
     })
@@ -345,6 +347,53 @@ describe('bank details stay off the device', () => {
                 currency: { amount: '27.50', code: 'BRL' },
                 extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: false, pixKey: 'friend@pix.example' } },
             },
+            {
+                // Manteca: a bare key paid as a QR code. The row does not say whose key it is.
+                uuid: 'pix-looked-up',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T06:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                senderAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                recipientAccount: {
+                    identifier: '+5511987654321',
+                    fullName: 'MARIA DA SILVA',
+                    type: 'BANK_CBU',
+                    isUser: false,
+                },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'QR_PAY', provider: 'MANTECA', paymentMethod: 'PIX' },
+            },
+            {
+                uuid: 'pix-looked-up-refund',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T05:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'RECIPIENT',
+                senderAccount: {
+                    identifier: '+5511987654321',
+                    fullName: 'MARIA DA SILVA',
+                    type: 'BANK_CBU',
+                    isUser: false,
+                },
+                recipientAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'REFUND', provider: 'MANTECA', isRefund: true },
+            },
+            {
+                uuid: 'merchant-qr',
+                type: 'TRANSACTION_INTENT',
+                timestamp: new Date('2026-12-01T04:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                senderAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                recipientAccount: { identifier: 'PADARIA REAL', type: 'BANK_CBU', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'QR_PAY', provider: 'MANTECA', paymentMethod: 'PIX' },
+            },
         ],
     }
     const REMOVED = [
@@ -359,6 +408,7 @@ describe('bank details stay off the device', () => {
         '1111222233',
         '101019644',
         '12345678909',
+        '5511987654321',
     ]
     const fill = (client: QueryClient) => {
         client.setQueryData([USER], bankProfile)
@@ -429,8 +479,11 @@ describe('bank details stay off the device', () => {
             'Bank Account',
             'Pix',
             'friend@pix.example',
+            'Maria Da Silva',
+            'Refund',
+            'Padaria Real',
         ])
-        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br'])
+        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br', 'br', 'br', 'br'])
         expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
         // no account number, so no account row on the receipt and no "Withdraw again" from the saved copy
         for (const entry of client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!.entries) {
@@ -576,5 +629,33 @@ describe('native', () => {
         const next = new QueryClient()
         setupQueryPersistence(next)
         expect(next.getQueryData([USER])).toBeUndefined()
+    })
+})
+
+describe('the saved Wrapped recap', () => {
+    const facts = { total: 3, countries: ['AR'] }
+
+    it('comes back stale for its own account only, and stays in memory off its screen', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData([WRAPPED_FACTS, 'u1'], facts)
+            client.setQueryData([WRAPPED_FACTS, 'u2'], facts)
+        })
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u1'])).toEqual(facts)
+        expect(client.getQueryState([WRAPPED_FACTS, 'u1'])?.isInvalidated).toBe(true)
+        expect(client.getQueryCache().find({ queryKey: [WRAPPED_FACTS, 'u1'] })?.gcTime).toBe(Infinity)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u2'])).toBeUndefined()
+    })
+
+    it('is dropped with the rest of the account', () => {
+        const client = saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData([WRAPPED_FACTS, 'u1'], facts)
+        })
+        clearAccountQueries(client)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u1'])).toBeUndefined()
+        expect(stored()).toBeNull()
     })
 })

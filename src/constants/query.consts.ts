@@ -11,6 +11,8 @@ export const AVATAR_ART = 'avatar-art'
 export const PERSON = 'person'
 /** The friend offer card Home last showed, saved on the device (queryPersistence.ts). */
 export const SAVED_FRIEND_OFFER = 'saved-friend-offer'
+/** The member's Wrapped recap, saved on the device (queryPersistence.ts). */
+export const WRAPPED_FACTS = 'wrapped-facts'
 
 // Balance-decreasing operations (for mutation tracking)
 export const BALANCE_DECREASE = 'balance-decrease'

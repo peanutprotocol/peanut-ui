@@ -17,7 +17,7 @@ import { useState } from 'react'
 export function IdentityTaskCard({ kind }: { kind: IdentityCard }) {
     const t = useTranslations('home.verification')
     const tRoot = useTranslations()
-    const { rejection, contactSupport } = useIdentityRefusal()
+    const { rejection, refundLine, contactSupport } = useIdentityRefusal()
     const [isStatusOpen, setIsStatusOpen] = useState(false)
     // keeps the drawer mounted while the retake it started runs
     const [keepStatusMounted, setKeepStatusMounted] = useState(false)
@@ -38,6 +38,7 @@ export function IdentityTaskCard({ kind }: { kind: IdentityCard }) {
                             ? t('selfieRetakeBody')
                             : tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never)}
                     </div>
+                    {!retake && refundLine && <div className="text-body-s text-foreground-secondary">{refundLine}</div>}
                 </div>
                 <Button
                     variant="primary"

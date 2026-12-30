@@ -5,12 +5,15 @@
  * for an order the flow books (a charge, a Bridge transfer) and for one its
  * owner books (a Manteca withdrawal the backend submits).
  */
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { act, waitFor } from '@testing-library/react'
 import { renderHookWithIntl } from '@/test-utils/intl'
 
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 const mockReadUserOpOutcome = jest.fn()
+const mockResumeUnlock = jest.fn()
 jest.mock('@/utils/userop-outcome', () => ({
+    resumeUnlockOperation: (...args: unknown[]) => mockResumeUnlock(...args),
     readUserOpOutcome: (...args: unknown[]) => mockReadUserOpOutcome(...args),
 }))
 
@@ -97,6 +100,108 @@ it('a lost answer after the broadcast is read back from the chain and booked: no
     expect(setters.setTxHash).toHaveBeenLastCalledWith('0xfound')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     unmount()
+})
+
+it('a storage failure stops an unlock before binding and leaves no operation to replay', () => {
+    const { result, unmount } = render()
+    act(() => {
+        result.current.claim()
+        result.current.begin('refund', undefined, 0)
+        const storage = jest.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+            throw new Error('full')
+        })
+        try {
+            expect(() =>
+                result.current.onBroadcast({
+                    via: 'wallet',
+                    userOp: { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET } as never } },
+                })
+            ).toThrow('Cannot save')
+            expect(JSON.parse(window.localStorage.getItem(MARKER_KEY)!).userOps).toEqual([])
+        } finally {
+            storage.mockRestore()
+            result.current.clear()
+        }
+    })
+    unmount()
+})
+
+it('a lost bind reply resumes the stored signature once after reload, then books its receipt', async () => {
+    const op = { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET, signature: '0x1234' } } }
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({
+            chargeId: 'refund',
+            paidUsdAtSend: 0,
+            startedAt: Date.now(),
+            userOps: [op],
+            backendBroadcast: false,
+        })
+    )
+    mockResumeUnlock.mockResolvedValue(undefined)
+    mockReadUserOpOutcome
+        .mockResolvedValueOnce('not-found')
+        .mockResolvedValueOnce('not-found')
+        .mockResolvedValue({ executed: '0xfound' })
+    const screen = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(7000)
+    })
+    expect(mockResumeUnlock).toHaveBeenCalledTimes(1)
+    expect(mockResumeUnlock).toHaveBeenCalledWith('refund', op, WALLET)
+    expect(recordPayment).toHaveBeenCalledWith(expect.objectContaining({ chargeId: 'refund' }), '0xfound')
+    screen.unmount()
+})
+
+it.each([
+    ['not-found', 'not-sent'],
+    [{ executed: '0xfound' as const }, 'completed'],
+] as const)('a bind the API refuses on resume: with the outcome %j the payment ends as %s', async (after, ends) => {
+    const op = { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET, signature: '0x1234' } } }
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({
+            chargeId: 'refund',
+            paidUsdAtSend: 0,
+            startedAt: Date.now(),
+            userOps: [op],
+            backendBroadcast: false,
+        })
+    )
+    mockResumeUnlock.mockRejectedValue(new UnlockBindRefusedError())
+    mockReadUserOpOutcome.mockResolvedValueOnce('not-found').mockResolvedValue(after)
+    const screen = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(7000)
+    })
+    if (ends === 'not-sent') {
+        expect(recordPayment).not.toHaveBeenCalled()
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        expect(screen.result.current.isPending).toBe(false)
+    } else expect(recordPayment).toHaveBeenCalledWith(expect.objectContaining({ chargeId: 'refund' }), '0xfound')
+    screen.unmount()
+})
+
+it('an ambiguous unlock send without a saved operation survives a reload and the wait window', async () => {
+    const first = render()
+    await act(async () => {
+        const send = first.result.current
+        expect(send.claim()).toBe(true)
+        send.begin('unlock', undefined, 0)
+        expect(send.mayHaveSent(markSpendMayHaveBroadcast(new Error('timeout')))).toBe(true)
+        const recovery = send.recover()
+        await jest.advanceTimersByTimeAsync(65_000)
+        expect(await recovery).toBe('in-flight')
+    })
+    first.unmount()
+    jest.advanceTimersByTime(24 * 60 * 60 * 1000)
+    const second = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(65_000)
+    })
+    expect(second.result.current.isPending).toBe(true)
+    expect(second.result.current.claim()).toBe(false)
+    expect(setters.setError).not.toHaveBeenCalled()
 })
 
 it('an order its owner books ends as sent while the owner settles it, and keeps the payment off', async () => {

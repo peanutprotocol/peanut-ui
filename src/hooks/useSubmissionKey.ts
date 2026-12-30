@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
 
-const newKey = (): string => {
+export const newSubmissionKey = (): string => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
 }
@@ -17,7 +17,7 @@ export function useSubmissionKey() {
     const last = useRef<{ key: string; body: string } | null>(null)
     return useCallback((body: unknown): string => {
         const serialized = JSON.stringify(body)
-        if (last.current?.body !== serialized) last.current = { key: newKey(), body: serialized }
+        if (last.current?.body !== serialized) last.current = { key: newSubmissionKey(), body: serialized }
         return last.current.key
     }, [])
 }

@@ -4,14 +4,12 @@ import { useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
-import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '@/app/actions/offramp'
-import { parseUsdAmount } from './amount-validation'
+import { getExternalAccountPaymentRails, getUsdPayoutRailFees, type UsdPayoutSum } from '@/app/actions/offramp'
 import {
     usdPayoutSpeedOptions,
-    wireOwnFeeUsd,
+    type UsdPayoutFeeParts,
     type UsdPayoutSpeed,
     type UsdPayoutSpeedOption,
-    type UsdRailFees,
 } from './usd-payout-speed'
 
 const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
@@ -19,17 +17,16 @@ const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 export interface UsdMonthlyAllowance {
     freeMonthlyUsd: string
     freeRemainingUsd: string
-    /** The fee above it, in percent. */
-    percent: number
+    /** The fee above it. */
+    fee: UsdPayoutFeeParts
 }
 
 /**
  * The speeds a USD withdrawal to this account can take, with their fees
  * (TASK-23054). Reads the backend's fee table and the provider's answer on
- * which rails the account takes. Both reads are optional: a failed one leaves
- * standard ACH alone (no fee table) or lets the provider decide at transfer
- * time (no rail answer). ACH then goes out with no quoted fee, and the backend
- * refuses it when one applies.
+ * which rails the account takes. A failed fee read leaves standard ACH alone
+ * with no quote, and nothing may be confirmed until `refreshFees` reads one. A
+ * failed rail read lets the provider decide at transfer time.
  *
  * `isReady` holds the withdrawal until the speeds on screen are final.
  */
@@ -37,12 +34,13 @@ export function useUsdPayoutSpeeds({
     enabled,
     customerId,
     externalAccountId,
-    amountUsd,
+    sum,
 }: {
     enabled: boolean
     customerId: string | null | undefined
     externalAccountId: string | null | undefined
-    amountUsd: number
+    /** What the bank must get, or the total: the exact strings create sends. Null while there is none. */
+    sum: UsdPayoutSum | null
 }): {
     options: UsdPayoutSpeedOption[]
     isReady: boolean
@@ -54,12 +52,11 @@ export function useUsdPayoutSpeeds({
     refreshFees: () => void
 } {
     const queryClient = useQueryClient()
-    // the exact string create sends, so the fee is for the same amount to the cent
-    const amount = parseUsdAmount(String(amountUsd))
+    const sumKey = sum ? new URLSearchParams({ ...sum }).toString() : null
     const fees = useQuery({
-        queryKey: [USD_PAYOUT_RAIL_FEES_QUERY, amount],
+        queryKey: [USD_PAYOUT_RAIL_FEES_QUERY, sumKey],
         queryFn: async () => {
-            const { data, error } = await getUsdPayoutRailFees(amount ?? undefined)
+            const { data, error } = await getUsdPayoutRailFees(sum ?? undefined)
             if (!data) throw new Error(error ?? 'No payout fees')
             return data
         },
@@ -87,26 +84,38 @@ export function useUsdPayoutSpeeds({
             enabled
                 ? usdPayoutSpeedOptions({
                       fees: fees.data,
-                      amountUsd,
                       supportedRails: accountRails.data?.supported,
                   })
                 : [],
-        [enabled, fees.data, amountUsd, accountRails.data]
+        [enabled, fees.data, accountRails.data]
     )
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
-            const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
-            // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
-            queryClient.setQueryData<UsdPayoutRailFees & Pick<UsdRailFees, 'wireOwnFeeUsd'>>(queryKey, (table) => ({
+            const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, sumKey]
+            // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read,
+            // and nothing about what same day adds, which the refusal does not state
+            queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
                 currency: 'USD',
-                wireOwnFeeUsd: wireOwnFeeUsd(table, amountUsd),
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
-                rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
+                rails: [
+                    ...(table?.rails.filter(({ rail }) => rail !== speed) ?? []).map((other) =>
+                        other.rail === 'ach_same_day' ? { ...other, railFeeUsd: '0.00' } : other
+                    ),
+                    {
+                        railFeeUsd: '0.00',
+                        smallPayoutFeeUsd: '0.00',
+                        minimumUsd: '1.00',
+                        ...table?.rails.find(({ rail }) => rail === speed),
+                        ...(speed === 'ach_same_day' && { railFeeUsd: '0.00' }),
+                        rail: speed,
+                        ...fresh,
+                    },
+                ],
             }))
             // the other speeds may cost something else now too
             void queryClient.invalidateQueries({ queryKey })
         },
-        [queryClient, amount, amountUsd]
+        [queryClient, sumKey]
     )
     const refreshFees = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: [USD_PAYOUT_RAIL_FEES_QUERY] }),
@@ -118,7 +127,7 @@ export function useUsdPayoutSpeeds({
             ? {
                   freeMonthlyUsd: schedule.freeMonthlyUsd,
                   freeRemainingUsd: schedule.freeRemainingUsd,
-                  percent: schedule.bps / 100,
+                  fee: { percent: schedule.bps / 100, fixedUsd: Number(schedule.flatUsd) },
               }
             : null
     return {

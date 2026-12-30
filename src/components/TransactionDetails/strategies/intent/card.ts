@@ -10,14 +10,15 @@ export const qrPay: TransactionStrategy = (entry: HistoryEntry): TransactionStra
     // owner and keep the key beside the name. A shared receipt gets the key masked.
     // Only a bare key is looked up (Send → Bank, or a key pasted in the scanner),
     // so this is money sent to a person and reads "Send". A scanned QR or a
-    // copia e cola carries no owner and stays "Pay".
+    // copia e cola carries no owner and stays "Pay". The row saved on the device
+    // has the owner without the key (queryPersistence).
     const ownerName = entry.recipientAccount?.fullName
-    if (raw && ownerName) {
+    if (ownerName) {
         return {
             direction: 'send',
             transactionCardType: 'send',
             nameForDetails: normalizeMerchantName(ownerName),
-            nameDetail: formatBrTaxId(raw),
+            nameDetail: raw ? formatBrTaxId(raw) : undefined,
             isPeerActuallyUser: false,
             isLinkTx: false,
         }
