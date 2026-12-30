@@ -40,6 +40,39 @@ test.describe('back navigation', () => {
         await suppressBalanceWarning(page)
     })
 
+    test('a menu slide keeps vertical scrolling and lets Back interrupt it', async ({ page }) => {
+        await blockExternal(page, 'get-paid')
+        await page.addInitScript(seenOnceModals)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await page.goto('/home?__fixture=get-paid', { waitUntil: 'domcontentloaded' })
+        const menu = page.locator('a[href="/settings"]').first()
+        await menu.waitFor({ timeout: 60_000 })
+
+        // Hold the entering page at its initial offset so the test never races a 200 ms slide.
+        const scroller = page.locator('#scrollable-content')
+        const column = scroller.locator(':scope > div').first()
+        await column.evaluate((node) => {
+            const animate = node.animate.bind(node)
+            node.animate = (frames, options) => {
+                node.animate = animate
+                const slide = animate(frames, options)
+                slide.pause()
+                return slide
+            }
+        })
+        await menu.click()
+        await page.waitForURL((url) => url.pathname === '/settings')
+        await expect.poll(() => column.evaluate((node) => node.getAnimations()[0]?.playState)).toBe('paused')
+        await expect(scroller).toHaveCSS('overflow-y', 'auto')
+        await expect(scroller).toHaveCSS('overflow-x', 'hidden')
+
+        await navBack(page)
+        await expect(menu).toBeVisible()
+        await expect.poll(() => column.evaluate((node) => node.getAnimations().length)).toBe(0)
+        await expect(column).toHaveCSS('transform', 'none')
+        expect(pathOf(page)).toBe('/home')
+    })
+
     test('settings → verification → Accounts drawer → back leaves to settings, then Home', async ({ page }) => {
         await page.goto('/home?__fixture=get-paid', { waitUntil: 'domcontentloaded' })
         await page.locator('a[href="/settings"]').first().click({ timeout: 60_000 })
