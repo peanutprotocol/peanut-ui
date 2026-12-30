@@ -31,9 +31,6 @@ export type HistoryResponse = {
 
 // Hook options
 type UseTransactionHistoryOptions = {
-    cacheScope?: string
-    /** ISO date-time: only entries created since then. Give the query its own `cacheScope`. */
-    from?: string
     mode?: 'infinite' | 'latest'
     limit?: number
     enabled?: boolean
@@ -235,6 +232,75 @@ export async function collectLatestEntries(
     return { entries: [...byUuid.values()].slice(0, limit), cursor, hasMore: hasMore || byUuid.size > limit }
 }
 
+type HistoryPageRequest = {
+    limit: number
+    cursor?: string
+    /** ISO date-time: only entries created since then. */
+    from?: string
+    /** Only the entries shared with this person. */
+    targetUsername?: string
+    /**
+     * React Query's: it aborts the request when the query is cancelled or superseded, so a restarted
+     * fetch does not keep the old connection open. The API still runs the aborted query to the end.
+     */
+    signal?: AbortSignal
+}
+
+/** Reads one page of the signed-in user's history. */
+export async function fetchHistoryPage({
+    cursor,
+    limit,
+    from,
+    targetUsername,
+    signal,
+}: HistoryPageRequest): Promise<HistoryResponse> {
+    // demo mode: transactions made this session (utils/demo-transactions.ts)
+    // prepended to the static seed. Run through completeHistoryEntry (same as
+    // real entries below) so amounts/links format correctly.
+    if (isDemoMode()) {
+        const all = [...getDemoTransactions(), ...DEMO_HISTORY_ENTRIES]
+        const entries = await Promise.all(all.slice(0, limit).map(completeHistoryEntry))
+        return { entries, hasMore: false }
+    }
+
+    const queryParams = new URLSearchParams()
+    if (cursor) queryParams.append('cursor', cursor)
+    if (limit) queryParams.append('limit', limit.toString())
+    if (from) queryParams.append('from', from)
+    if (targetUsername) queryParams.append('targetUsername', targetUsername)
+
+    // no-store: home Activity must never render a cached copy of history
+    // (server also sends Cache-Control: no-store; this covers the WebView path)
+    const response = await serverFetch(`/users/history?${queryParams.toString()}`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal,
+    })
+
+    if (!response.ok) {
+        throw new Error(`Failed to fetch history: ${response.statusText}`)
+    }
+
+    const decoded = await decodeApiResponse(response, historyPageDecoder, {
+        route: '/users/history',
+        method: 'GET',
+        fallbackMessage: 'The history has the wrong shape.',
+    })
+    if (!decoded.ok) {
+        // the screens show their history error state for a thrown read
+        Sentry.captureMessage('History page has the wrong shape', {
+            level: 'warning',
+            extra: { route: '/users/history', method: 'GET' },
+        })
+        throw new Error('The history has the wrong shape.')
+    }
+
+    return {
+        ...decoded.data,
+        entries: await Promise.all(decoded.data.entries.map(completeHistoryEntry)),
+    }
+}
+
 export function useTransactionHistory(options: {
     mode: 'latest'
     limit?: number
@@ -245,8 +311,6 @@ export function useTransactionHistory(options: {
 
 export function useTransactionHistory(options: {
     mode?: 'infinite'
-    cacheScope?: string
-    from?: string
     limit?: number
     enabled?: boolean
 }): InfiniteHistoryResult
@@ -258,8 +322,6 @@ export function useTransactionHistory(options: {
  */
 export function useTransactionHistory({
     mode = 'infinite',
-    cacheScope,
-    from,
     limit,
     enabled = true,
     username,
@@ -271,65 +333,7 @@ export function useTransactionHistory({
     // a page's worth of distinct rows and bottom out on the page ceiling.
     const infiniteLimit = resolveLimit(limit, DEFAULT_INFINITE_PAGE_SIZE)
     const latestLimit = resolveLimit(limit, DEFAULT_LATEST_UNIQUE_ROWS)
-    // `signal` is React Query's: it aborts the request when the query is
-    // cancelled or superseded, so a restarted fetch does not keep the old
-    // connection open. The API still runs the aborted query to the end.
-    const fetchHistory = async ({
-        cursor,
-        limit,
-        signal,
-    }: {
-        cursor?: string
-        limit: number
-        signal?: AbortSignal
-    }): Promise<HistoryResponse> => {
-        // demo mode: transactions made this session (utils/demo-transactions.ts)
-        // prepended to the static seed. Run through completeHistoryEntry (same as
-        // real entries below) so amounts/links format correctly.
-        if (isDemoMode()) {
-            const all = [...getDemoTransactions(), ...DEMO_HISTORY_ENTRIES]
-            const entries = await Promise.all(all.slice(0, limit).map(completeHistoryEntry))
-            return { entries, hasMore: false }
-        }
-
-        const queryParams = new URLSearchParams()
-        if (cursor) queryParams.append('cursor', cursor)
-        if (limit) queryParams.append('limit', limit.toString())
-        if (from) queryParams.append('from', from)
-        // append targetUsername to the query params if filterMutualTxs is true and username is provided
-        if (filterMutualTxs && username) queryParams.append('targetUsername', username)
-
-        // no-store: home Activity must never render a cached copy of history
-        // (server also sends Cache-Control: no-store; this covers the WebView path)
-        const response = await serverFetch(`/users/history?${queryParams.toString()}`, {
-            method: 'GET',
-            cache: 'no-store',
-            signal,
-        })
-
-        if (!response.ok) {
-            throw new Error(`Failed to fetch history: ${response.statusText}`)
-        }
-
-        const decoded = await decodeApiResponse(response, historyPageDecoder, {
-            route: '/users/history',
-            method: 'GET',
-            fallbackMessage: 'The history has the wrong shape.',
-        })
-        if (!decoded.ok) {
-            // the screens show their history error state for a thrown read
-            Sentry.captureMessage('History page has the wrong shape', {
-                level: 'warning',
-                extra: { route: '/users/history', method: 'GET' },
-            })
-            throw new Error('The history has the wrong shape.')
-        }
-
-        return {
-            ...decoded.data,
-            entries: await Promise.all(decoded.data.entries.map(completeHistoryEntry)),
-        }
-    }
+    const targetUsername = filterMutualTxs && username ? username : undefined
 
     // Both hooks run unconditionally on every render (Rules of Hooks). The disabled one
     // sits idle thanks to its `enabled` flag — no network, no work — so this has no
@@ -342,14 +346,10 @@ export function useTransactionHistory({
     // Cached in TQ memory (30s stale) and saved on the device by queryPersistence;
     // the HTTP response is no-store end to end.
     const latestQuery = useQuery({
-        queryKey: [
-            TRANSACTIONS,
-            'latest',
-            { limit: latestLimit, targetUsername: filterMutualTxs ? username : undefined },
-        ],
+        queryKey: [TRANSACTIONS, 'latest', { limit: latestLimit, targetUsername }],
         queryFn: ({ signal }) =>
             collectLatestEntries(
-                (cursor) => fetchHistory({ cursor, limit: latestPageSize(latestLimit), signal }),
+                (cursor) => fetchHistoryPage({ cursor, limit: latestPageSize(latestLimit), targetUsername, signal }),
                 latestLimit
             ),
         enabled: mode === 'latest' && enabled,
@@ -361,9 +361,9 @@ export function useTransactionHistory({
 
     // Infinite scrolling (main history page).
     const infiniteQuery = useInfiniteQuery({
-        // A year recap can read many pages. Keep them out of the scrolling feed and scope them to its viewer.
-        queryKey: [TRANSACTIONS, 'infinite', { limit: infiniteLimit, cacheScope }],
-        queryFn: ({ pageParam, signal }) => fetchHistory({ cursor: pageParam, limit: infiniteLimit, signal }),
+        queryKey: [TRANSACTIONS, 'infinite', { limit: infiniteLimit }],
+        queryFn: ({ pageParam, signal }) =>
+            fetchHistoryPage({ cursor: pageParam, limit: infiniteLimit, targetUsername, signal }),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage, _allPages, lastPageParam) => {
             if (!lastPage.hasMore) return undefined
@@ -380,9 +380,8 @@ export function useTransactionHistory({
             return lastPage.cursor
         },
         enabled: mode === 'infinite' && enabled,
-        // A scoped recap freezes a single run. Start fresh on re-entry and release the extra pages on exit.
-        staleTime: cacheScope ? 0 : 30 * 1000,
-        gcTime: cacheScope ? 0 : 5 * 60 * 1000,
+        staleTime: 30 * 1000,
+        gcTime: 5 * 60 * 1000,
     })
 
     return mode === 'latest' ? latestQuery : infiniteQuery

@@ -7,7 +7,7 @@ import {
     registerNativeTokenReader,
     setupQueryPersistence,
 } from '@/config/queryPersistence'
-import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER, WRAPPED_FACTS } from '@/constants/query.consts'
 import { clearAccountQueries } from '@/utils/account-query-cache'
 import type { HistoryEntry } from '@/utils/history.utils'
 
@@ -61,10 +61,11 @@ afterEach(() => {
 })
 
 describe('isPersistedQueryKey', () => {
-    it('allows only the profile, the Home history page and the saved friend offer card', () => {
+    it('allows only the profile, the Home history page, the friend offer card and the Wrapped recap', () => {
         expect(isPersistedQueryKey([USER])).toBe(true)
         expect(isPersistedQueryKey(HOME_HISTORY_KEY)).toBe(true)
         expect(isPersistedQueryKey([SAVED_FRIEND_OFFER, 'u1'])).toBe(true)
+        expect(isPersistedQueryKey([WRAPPED_FACTS, 'u1'])).toBe(true)
     })
 
     it.each([
@@ -76,6 +77,7 @@ describe('isPersistedQueryKey', () => {
         ['kyc', ['sumsub-token']],
         ['the full rewards answer (friend names)', ['rewards', 'u1']],
         ['a saved offer without an account', [SAVED_FRIEND_OFFER, null]],
+        ['a recap without an account', [WRAPPED_FACTS, undefined]],
     ])('rejects %s', (_, key) => {
         expect(isPersistedQueryKey(key)).toBe(false)
     })
@@ -576,5 +578,33 @@ describe('native', () => {
         const next = new QueryClient()
         setupQueryPersistence(next)
         expect(next.getQueryData([USER])).toBeUndefined()
+    })
+})
+
+describe('the saved Wrapped recap', () => {
+    const facts = { total: 3, countries: ['AR'] }
+
+    it('comes back stale for its own account only, and stays in memory off its screen', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData([WRAPPED_FACTS, 'u1'], facts)
+            client.setQueryData([WRAPPED_FACTS, 'u2'], facts)
+        })
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u1'])).toEqual(facts)
+        expect(client.getQueryState([WRAPPED_FACTS, 'u1'])?.isInvalidated).toBe(true)
+        expect(client.getQueryCache().find({ queryKey: [WRAPPED_FACTS, 'u1'] })?.gcTime).toBe(Infinity)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u2'])).toBeUndefined()
+    })
+
+    it('is dropped with the rest of the account', () => {
+        const client = saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData([WRAPPED_FACTS, 'u1'], facts)
+        })
+        clearAccountQueries(client)
+        expect(client.getQueryData([WRAPPED_FACTS, 'u1'])).toBeUndefined()
+        expect(stored()).toBeNull()
     })
 })

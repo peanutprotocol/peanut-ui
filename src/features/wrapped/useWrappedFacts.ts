@@ -1,61 +1,39 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { eligibleForWrapped } from './season'
+import { useCallback, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/context/authContext'
-import { useTransactionHistory } from '@/hooks/useTransactionHistory'
-import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts'
-
-// Stop at 3,000 rows. Never show partial counts.
-export const MAX_WRAPPED_PAGES = 60
-// The API filters on creation, the facts count by settlement: half a year keeps whatever settled late.
-const HISTORY_FROM = '2025-07-01T00:00:00.000Z'
+import type { WrappedFacts } from './facts'
+import { eligibleForWrapped } from './season'
+import { TOO_LONG, wrappedFactsQuery } from './wrappedFactsQuery'
 
 export function useWrappedFacts() {
-    const { user, isFetchingUser, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, fetchUser } = useAuth()
     const id = user?.user.userId
     const ineligible = !!user && !eligibleForWrapped(user.user.createdAt)
-    const [snapshot, setSnapshot] = useState<{ id: string; facts: WrappedFacts } | null>(null)
-    const facts = !ineligible && snapshot && snapshot.id === id ? snapshot.facts : null
-    const history = useTransactionHistory({
-        mode: 'infinite',
-        enabled: !!user && !ineligible && !facts,
-        cacheScope: `wrapped-2026-${user?.user.userId}`,
-        from: HISTORY_FROM,
+    // The gift shows at once from the saved recap, and a fresh one replaces it until the member unwraps.
+    // From then on the story keeps its facts.
+    const [unwrapped, setUnwrapped] = useState<{ id: string; facts: WrappedFacts } | null>(null)
+    const playing = unwrapped && unwrapped.id === id ? unwrapped.facts : null
+    const { data, isError, refetch } = useQuery({
+        ...wrappedFactsQuery(user),
+        // the recap counts badges and friends, so it waits for the live profile, not the one saved on the device
+        enabled: isUserConfirmed && !!user && !ineligible && !playing,
     })
-    const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
-    const pages = history.isFetchedAfterMount ? data?.pages : undefined
-    const loaded = pages?.length ?? 0
-    // The cursor dates creation, not settlement. A stalled page still hasMore.
-    const covered = pages?.at(-1)?.hasMore === false
-    const tooLong = !covered && loaded >= MAX_WRAPPED_PAGES
-    const truncated = tooLong || (!covered && loaded > 0 && !hasNextPage)
-
-    useEffect(() => {
-        if (facts || !user || ineligible || !pages || truncated || isFetching || isError) return
-        if (!covered) {
-            void fetchNextPage()
-            return
-        }
-        // Freeze playback after the first complete refresh.
-        setSnapshot({
-            id: user.user.userId,
-            facts: computeWrappedFacts(
-                pages.flatMap((page) => page.entries),
-                user
-            ),
-        })
-    }, [facts, user, ineligible, pages, covered, truncated, isFetching, isError, fetchNextPage])
+    const tooLong = !ineligible && !playing && data === TOO_LONG
+    const latest = data && data !== TOO_LONG ? data : null
+    const facts = ineligible ? null : (playing ?? latest)
+    const unwrap = useCallback(() => {
+        if (id && facts) setUnwrapped({ id, facts })
+    }, [id, facts])
 
     const noUser = !user && !isFetchingUser
-    const error = !ineligible && !facts && (noUser || truncated || isError)
+    const error = !ineligible && !facts && (noUser || tooLong || isError)
     const retry = () => {
         if (ineligible) return
         if (noUser) void fetchUser()
-        else if (pages && !covered && !truncated) void fetchNextPage()
         else void refetch()
     }
 
-    // Refetching cannot shorten the history, so a retry would fail the same way.
-    return { facts, ineligible, loading: !ineligible && !facts && !error, error, tooLong: error && tooLong, retry }
+    return { facts, unwrap, ineligible, loading: !ineligible && !facts && !error, error, tooLong, retry }
 }
