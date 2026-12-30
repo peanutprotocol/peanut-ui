@@ -8,6 +8,7 @@ import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 import { isDefinitiveSendRefusal, spendMayHaveBroadcast, type SpendBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { isUserOpRevertedError } from '@/utils/userop-rescue.utils'
 import { readUserOpOutcome, resumeUnlockOperation } from '@/utils/userop-outcome'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import {
     CLAIM_LEASE_MS,
     isAbandonedClaim,
@@ -512,8 +513,18 @@ export function usePendingChargeSend({
                         if (!resumed && walletAddress && op?.unlock && outcomes[0] === 'not-found') {
                             resumed = true
                             // A dropped answer may hide either a bind or a broadcast. Retry only this signed op.
-                            await resumeUnlockOperation(send.chargeId, op, walletAddress).catch(() => undefined)
+                            const refused = await resumeUnlockOperation(send.chargeId, op, walletAddress).then(
+                                () => false,
+                                (e) => e instanceof UnlockBindRefusedError
+                            )
                             if (isStale()) return 'cancelled'
+                            if (refused) {
+                                // The API lets go of an operation it kept only once that is mined. So without a
+                                // receipt now, it never kept this one, and nothing sent it.
+                                outcomes[0] = await readUserOpOutcome(op, walletAddress)
+                                if (isStale()) return 'cancelled'
+                                if (outcomes[0] === 'not-found') return finish('not-sent')
+                            }
                         }
                         next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }

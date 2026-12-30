@@ -6,6 +6,7 @@ import {
     type UserOperation,
 } from 'viem/account-abstraction'
 import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-error'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { userOpFailureKind } from '@/utils/userop-submission'
 import { isStaleKeyError } from '@/utils/walletCredential.utils'
 
@@ -105,13 +106,13 @@ const REFUSED_BEFORE_SEND_CONFLICTS = new Set<string>([
 
 /**
  * True when whoever was asked to send answered "no" to the send itself, so
- * nothing was accepted: the bundler rejected the op (signature, validity
+ * nothing was accepted: the API did not keep the unlock operation, the bundler rejected the op (signature, validity
  * window or another validation error it named), or the backend refused the
  * card-balance broadcast before sending it. A timeout, a dropped connection,
  * a 5xx or "already known" is not a refusal: the op may still execute.
  */
 export function isDefinitiveSendRefusal(error: unknown): boolean {
-    if (isStaleKeyError(error)) return true
+    if (isStaleKeyError(error) || error instanceof UnlockBindRefusedError) return true
     const code = wireErrorCode(error)
     if (code !== undefined && REFUSED_BEFORE_SEND_CONFLICTS.has(code)) return true
     const status = apiErrorStatus(error)

@@ -1,3 +1,4 @@
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { bindUnlockOperation, holdUnlockPayment, releaseUnlockPayment } from '../unlock-payment'
 
 const mockFetch = jest.fn()
@@ -46,7 +47,7 @@ test('an unsupported hold route never blocks the next checkout on cleanup', asyn
 
 test('a refused operation binding stops the broadcast', async () => {
     mockFetch.mockResolvedValue(answer(409, {}))
-    await expect(bindUnlockOperation('charge', 'hold', 'op')).rejects.toThrow()
+    await expect(bindUnlockOperation('charge', 'hold', 'op')).rejects.toBeInstanceOf(UnlockBindRefusedError)
     expect(mockFetch).toHaveBeenCalledWith(
         '/users/kyc-gate/unlock-payment/hold/hold/operation',
         expect.objectContaining({ method: 'POST', body: JSON.stringify({ chargeId: 'charge', userOpHash: 'op' }) })

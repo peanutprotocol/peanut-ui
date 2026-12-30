@@ -11,6 +11,7 @@
  *     with the response lost); the backend's probe-verified TTL sweep owns
  *     cleanup.
  */
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -1258,6 +1259,19 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
             expect(error).toMatchObject({ message: 'lost bind reply' })
             expect(mockBind).toHaveBeenCalledWith('refund', 'hold', OP.userOpHash)
             expect(spendMayHaveBroadcast(error)).toBe(true)
+            expect(transport).not.toHaveBeenCalled()
+        })
+
+        it('an unlock operation the API refuses to keep was never sent, so the payment is not in doubt', async () => {
+            const transport = jest.fn()
+            mockBind.mockRejectedValueOnce(new UnlockBindRefusedError())
+            mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
+                await opts.onBroadcastAttempt(OP, () => ({ sender: ACCOUNT, signature: '0x1234', nonce: '0x7' }))
+                transport()
+            })
+            const error = await run({ chargeId: 'refund', unlockHoldId: 'hold', onBroadcast: jest.fn() })
+            expect(error).toBeInstanceOf(UnlockBindRefusedError)
+            expect(spendMayHaveBroadcast(error)).toBe(false)
             expect(transport).not.toHaveBeenCalled()
         })
 
