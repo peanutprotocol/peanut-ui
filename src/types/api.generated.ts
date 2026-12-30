@@ -1396,6 +1396,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         amount?: string;
+                        bankReceives?: string;
                         destination: {
                             achReference?: string;
                             coBankTransferReference?: string;
@@ -1416,6 +1417,8 @@ export interface paths {
                         };
                         onBehalfOf: string;
                         provider?: string;
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies. */
+                        quotedFeeUsd?: string;
                         sendLinkPubKey?: string;
                         sendLinkSignature?: string;
                         source: {
@@ -1423,8 +1426,6 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
-                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1489,6 +1490,7 @@ export interface paths {
                             code?: string;
                             error: string;
                             feeUsd?: string;
+                            totalUsd?: string;
                         };
                     };
                 };
@@ -1546,6 +1548,8 @@ export interface paths {
                             wireMessage?: string;
                         };
                         provider?: string;
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies. */
+                        quotedFeeUsd?: string;
                         sendLinkPubKey: string;
                         signature: string;
                         source: {
@@ -1553,8 +1557,6 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
-                        quotedFeeUsd?: string;
                     };
                 };
             };
@@ -1633,11 +1635,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            bankReceivesUsd?: string;
                             code?: string;
                             error: string;
-                            userMessage?: string;
-                            bankReceivesUsd?: string;
                             feeUsd?: string;
+                            totalUsd?: string;
+                            userMessage?: string;
                         };
                     };
                 };
@@ -1681,6 +1684,7 @@ export interface paths {
                         "application/json": {
                             destinationAmount?: string;
                             destinationCurrency: string;
+                            feeUsd?: string;
                             rate: string;
                             sourceAmount?: string;
                             updatedAt: string;
@@ -1709,6 +1713,7 @@ export interface paths {
             parameters: {
                 query?: {
                     amountUsd?: string;
+                    bankReceives?: string;
                 };
                 header: {
                     Authorization: string;
@@ -1731,7 +1736,11 @@ export interface paths {
                             rails: {
                                 bankReceivesUsd?: string;
                                 feeUsd: string;
+                                minimumUsd: string;
                                 rail: "ach" | "ach_same_day" | "wire";
+                                railFeeUsd: string;
+                                smallPayoutFeeUsd: string;
+                                totalUsd?: string;
                             }[];
                             schedule?: {
                                 active: boolean;
@@ -1740,6 +1749,7 @@ export interface paths {
                                 flatUsd: string;
                                 freeMonthlyUsd: string;
                                 freeRemainingUsd: string;
+                                sameDayUsd: string;
                             };
                         };
                     };
@@ -6229,6 +6239,10 @@ export interface paths {
                                 residency?: string;
                                 withdrawFreeMonthlyUsd?: string;
                                 withdrawPctFee?: string;
+                                withdrawSmallPayout?: {
+                                    belowUsd: string;
+                                    feeUsd: string;
+                                };
                             }[];
                             card: {
                                 issuanceUsd: string;
@@ -25444,7 +25458,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "BANK_PAYOUT_AMOUNT_REFUSED" | "BANK_PAYOUT_ACCOUNT_REFUSED" | "BANK_PAYOUT_REFUSED" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_ACCOUNT_NOT_RENEWABLE" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "FEE_QUOTE_STALE" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS";
+        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SIGNATURE_REJECTED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "MANTECA_WITHDRAW_REFUSED_CURRENCY" | "MANTECA_WITHDRAW_REFUSED_TAX_ID" | "MANTECA_WITHDRAW_REFUSED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "BANK_PAYOUT_AMOUNT_REFUSED" | "BANK_PAYOUT_ACCOUNT_REFUSED" | "BANK_PAYOUT_REFUSED" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_ACCOUNT_NOT_RENEWABLE" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "FEE_QUOTE_STALE" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS" | "RATE_QUOTE_STALE";
         /** @enum {string} */
         BridgeKycStatus: "not_started" | "under_review" | "incomplete" | "approved" | "rejected";
         /** @enum {string} */

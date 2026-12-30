@@ -100,14 +100,18 @@ describe('openApiDecoder (generated from src/types/api.openapi.json)', () => {
             decoder.decode({
                 currency: 'USD',
                 minimumAfterFeeUsd: '1.00',
-                rails: [{ rail: 'ach', feeUsd: '0.00' }],
+                rails: [
+                    { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+                ],
             })
         ).toEqual({
             ok: true,
             data: {
                 currency: 'USD',
                 minimumAfterFeeUsd: '1.00',
-                rails: [{ rail: 'ach', feeUsd: '0.00' }],
+                rails: [
+                    { rail: 'ach', feeUsd: '0.00', railFeeUsd: '0.00', smallPayoutFeeUsd: '0.00', minimumUsd: '1.00' },
+                ],
             },
         })
     })

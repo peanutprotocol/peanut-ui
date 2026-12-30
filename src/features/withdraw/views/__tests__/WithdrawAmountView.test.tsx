@@ -7,7 +7,7 @@ import { WithdrawAmountView } from '../WithdrawAmountView'
 // the amount checks run on.
 function setup(bankRate?: number) {
     const onAmountChange = jest.fn()
-    const onDestinationAmountChange = jest.fn()
+    const onAmountEntered = jest.fn()
     const onBalanceFilled = jest.fn()
     const onDenominationChange = jest.fn()
     renderWithIntl(
@@ -29,9 +29,9 @@ function setup(bankRate?: number) {
                     ? {
                           currency: 'EUR',
                           rate: bankRate,
-                          initialAmount: '',
+                          entered: { amount: '', denomination: 'EUR' },
                           initialDenomination: 'EUR',
-                          onAmountChange: onDestinationAmountChange,
+                          onAmountEntered,
                           onDenominationChange,
                       }
                     : undefined
@@ -39,7 +39,7 @@ function setup(bankRate?: number) {
         />
     )
     const field = screen.getByRole('textbox') as HTMLInputElement
-    return { field, onAmountChange, onDestinationAmountChange, onBalanceFilled, onDenominationChange }
+    return { field, onAmountChange, onAmountEntered, onBalanceFilled, onDenominationChange }
 }
 
 describe('WithdrawAmountView — bank amount typed in its currency (TASK-23054)', () => {
@@ -57,19 +57,19 @@ describe('WithdrawAmountView — bank amount typed in its currency (TASK-23054)'
     })
 
     it('stores the typed bank amount and reports the USD it converts to', () => {
-        const { field, onAmountChange, onDestinationAmountChange } = setup(0.9)
+        const { field, onAmountChange, onAmountEntered } = setup(0.9)
         fireEvent.change(field, { target: { value: '900' } })
-        expect(onDestinationAmountChange).toHaveBeenLastCalledWith('900')
+        expect(onAmountEntered).toHaveBeenLastCalledWith('900', 'EUR')
         // 900 EUR at 0.9 EUR per USD = 1000 USD
         expect(Number(onAmountChange.mock.lastCall?.[0])).toBeCloseTo(1000, 2)
     })
 
-    it('fills the balance in the bank currency from the USD balance floored to cents', () => {
+    it('fills the USD balance floored to cents as a total, shown in the bank currency', () => {
         // 100.009 USD floors to 100.00, at 0.9 EUR per USD → 90 EUR, never above the balance
-        const { field, onBalanceFilled } = setup(0.9)
+        const { field, onAmountEntered } = setup(0.9)
         fireEvent.click(screen.getByRole('button', { name: /use full balance/i }))
         expect(field.value).toBe('90')
-        expect(onBalanceFilled).toHaveBeenCalledWith('90')
+        expect(onAmountEntered).toHaveBeenLastCalledWith('100', 'USD')
     })
 })
 

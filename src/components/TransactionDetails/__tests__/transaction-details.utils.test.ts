@@ -88,7 +88,7 @@ describe('maskAccountIdentifier — display path', () => {
     })
 
     test('IBAN rail still masks to last-4 groups (no regression)', () => {
-        expect(maskAccountIdentifier('DE89370400440532013000', 'IBAN')).toBe('**** **** **** 3000')
+        expect(maskAccountIdentifier('DE89370400440532013000', 'IBAN')).toBe('**** 3000')
     })
 })
 
@@ -280,7 +280,9 @@ describe('receiptAccountIdentifier', () => {
         // a random key prints whole: a receipt used to cut it at 32 characters; list rows keep their cut
         ['123e4567-e89b-12d3-a456-426614174000', 'BANK_PIX', '123e4567-e89b-12d3-a456-426614174000'],
         ['maria@silva.com.br', 'BANK_PIX', 'maria@silva.com.br'],
-        ['DE89370400440532013000', 'IBAN', '**** **** **** 3000'],
+        ['DE89370400440532013000', 'IBAN', '**** 3000'],
+        ['12345678901234', 'BANK_GB', '**** 1234'],
+        ['987654321098', 'BANK_CO', '**** 1098'],
     ])('prints %s (%s) as %s', (identifier, type, shown) => {
         expect(receiptAccountIdentifier(identifier, type)).toBe(shown)
     })

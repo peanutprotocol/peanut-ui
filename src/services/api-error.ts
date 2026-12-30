@@ -112,6 +112,7 @@ export const API_ERROR_CODES = {
     /** The USD payout fee is not the one the review showed. Sent with 409 before
      *  anything is created, with the fee and the bank amount as they are now. */
     FEE_QUOTE_STALE: WireCode.FEE_QUOTE_STALE,
+    RATE_QUOTE_STALE: WireCode.RATE_QUOTE_STALE,
     /** POST /charges on a request that is no longer OPEN. Sent with 409. */
     REQUEST_CLOSED: WireCode.REQUEST_CLOSED,
     /** The provider is down, paused or not set up on this deployment (503). Retry later. */

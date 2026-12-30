@@ -79,6 +79,12 @@ describe('useRepeatPayment on payouts (TASK-25462)', () => {
         })
     })
 
+    test('a dollar payout with a fee repeats what the bank got, not the total', () => {
+        mockAccounts = [account('us', '938636999398030', 'united-states')]
+        tap(payout('938636999398030', { amount: 100.3, payoutReceivedUsd: 100 }))
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&amount=100')
+    })
+
     test('an Argentine payout opens the Manteca flow on the saved account with the USD amount', () => {
         mockAccounts = [account('manteca', '0000003100010000000001', 'argentina')]
 

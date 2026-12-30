@@ -391,7 +391,10 @@ export interface TCreateOfframpRequest {
     developer_fee?: string
     onBehalfOf?: string
     userId?: string
+    /** What leaves the balance, the fee included. */
     amount?: string
+    /** What the bank must get, to the cent, in its own currency. Without it the fee comes out of `amount`. */
+    bankReceives?: string
     /** USD payouts: the total fee the review showed. The API refuses (409) when it is no longer that. */
     quotedFeeUsd?: string
     source: {
