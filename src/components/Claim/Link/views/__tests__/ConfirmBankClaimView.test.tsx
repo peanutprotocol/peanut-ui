@@ -144,7 +144,7 @@ describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () =>
     })
 
     it('says nothing about terms for a free claim', () => {
-        renderConfirm(account, { fee: { feeUsd: '0.00', bankReceivesUsd: '100.00' } })
-        expect(screen.queryByText(/updated terms/)).toBeNull()
+        renderConfirm(account, { fee: { feeUsd: '0.00', bankReceivesUsd: '100.00', totalUsd: '100.00' } })
+        expect(screen.queryByRole('link', { name: 'Terms of Service' })).toBeNull()
     })
 })

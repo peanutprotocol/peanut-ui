@@ -317,7 +317,7 @@ export function ReceiptDetailsCard({
                 {rowVisibilityConfig.fee && <DataRow label={t('rows.fee')} value={feeDisplay} />}
 
                 {rowVisibilityConfig.bankReceives && (
-                    <DataRow label={t('rows.total')} value={formatBankAmount(transaction.amount, 'USD')} />
+                    <DataRow label={t('rows.total')} value={formatBankAmount(Number(transaction.amount), 'USD')} />
                 )}
 
                 {rowVisibilityConfig.peanutFee && (
