@@ -237,6 +237,8 @@ type HistoryPageRequest = {
     cursor?: string
     /** ISO date-time: only entries created since then. */
     from?: string
+    /** ISO date-time: only entries created up to and including then. */
+    to?: string
     /** Only the entries shared with this person. */
     targetUsername?: string
     /**
@@ -251,6 +253,7 @@ export async function fetchHistoryPage({
     cursor,
     limit,
     from,
+    to,
     targetUsername,
     signal,
 }: HistoryPageRequest): Promise<HistoryResponse> {
@@ -267,6 +270,7 @@ export async function fetchHistoryPage({
     if (cursor) queryParams.append('cursor', cursor)
     if (limit) queryParams.append('limit', limit.toString())
     if (from) queryParams.append('from', from)
+    if (to) queryParams.append('to', to)
     if (targetUsername) queryParams.append('targetUsername', targetUsername)
 
     // no-store: home Activity must never render a cached copy of history
