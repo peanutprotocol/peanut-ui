@@ -170,10 +170,121 @@ const HomeHistory = ({
         [isViewingOwnHistory, wsHistoryEntries]
     )
 
-    // Keep the fetched headroom for settlement checks. A verification row can displace a payment
-    // from the five displayed rows without changing the payment.
-    const [recentEntries, setRecentEntries] =
-        useState<Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry>>()
+    // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
+    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
+    const memory = useContext(HomeMotion)
+
+    const hasNewerRead = useCallback(
+        (uuid: string, readAt?: number) =>
+            readAt !== dataUpdatedAt && historyData?.entries.some((item) => item.uuid === uuid),
+        [dataUpdatedAt, historyData?.entries]
+    )
+
+    // Only socket rows need asynchronous formatting. Cached Activity can be
+    // shown on the first render after Back, with no intermediate empty list.
+    const [updates, setUpdates] = useState<
+        Array<{
+            source: HistoryEntry
+            entry: HistoryEntry
+            readAt?: number
+        }>
+    >([])
+    useEffect(() => {
+        if (!liveEntries.length) return
+        let cancelled = false
+        const processUpdates = async () => {
+            const formatted: typeof updates = []
+            // The socket prepends messages. Keep its most recent one per
+            // transaction even when all updates carry the same payment time.
+            for (const wsEntry of dedupeHistoryEntriesByUuid(liveEntries)) {
+                if (cancelled) return
+                // A superseded entry can still need a network quote. Never
+                // let that request delay another payment.
+                const readAt = readAtPush.current.get(wsEntry)
+                if (hasNewerRead(wsEntry.uuid, readAt)) continue
+
+                let completedEntry
+                try {
+                    completedEntry = await completeHistoryEntry(wsEntry)
+                } catch (error) {
+                    console.error('[HomeHistory] Failed to process WebSocket entry:', error)
+                    Sentry.captureException(error, {
+                        tags: { feature: 'websocket-home-history' },
+                        extra: { entryType: wsEntry.type, entryUuid: wsEntry.uuid },
+                    })
+
+                    // Fallback: Use raw entry with proper amount formatting
+                    let fallbackAmount = wsEntry.amount.toString()
+
+                    if (wsEntry.extraData?.kind === 'CRYPTO_DEPOSIT' && wsEntry.extraData?.blockNumber) {
+                        try {
+                            fallbackAmount = formatUnits(BigInt(wsEntry.amount), PEANUT_WALLET_TOKEN_DECIMALS)
+                        } catch (formatError) {
+                            console.error('[HomeHistory fallback] Failed to format deposit amount:', formatError)
+                            fallbackAmount = '0.00' // Safer than showing wei
+                        }
+                    }
+
+                    completedEntry = {
+                        ...wsEntry,
+                        timestamp: new Date(wsEntry.timestamp),
+                        extraData: {
+                            ...wsEntry.extraData,
+                            usdAmount: fallbackAmount,
+                        },
+                    }
+                }
+
+                formatted.push({ source: wsEntry, entry: completedEntry, readAt })
+            }
+            if (!cancelled && formatted.length) setUpdates(formatted)
+        }
+        void processUpdates()
+        return () => {
+            cancelled = true
+        }
+    }, [liveEntries, hasNewerRead])
+
+    const recentEntries = useMemo(() => {
+        if (isLoading || !historyData?.entries) return
+        // Start with the fetched entries
+        const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry> = [
+            ...historyData.entries,
+        ]
+
+        // inject badge entries using user's badges (newest first) and earnedAt chronology
+        // filter out beta tester badge — it creates confusing first impressions for new users
+        if (isViewingOwnHistory) {
+            const badges = displayableBadges(user?.user?.badges ?? []).filter((b) => b.code !== 'BETA_TESTER')
+            badges.forEach((b) => {
+                if (!b.earnedAt) return
+                entries.push({
+                    isBadge: true,
+                    uuid: b.id ?? b.code,
+                    timestamp: new Date(b.earnedAt).toISOString(),
+                    code: b.code,
+                    name: b.name,
+                    description: b.description ?? undefined,
+                    shareLine: b.shareLine,
+                    iconUrl: b.iconUrl ?? undefined,
+                })
+            })
+        }
+
+        for (const { source, entry, readAt } of updates) {
+            if (!liveEntries.includes(source)) continue
+            if (hasNewerRead(entry.uuid, readAt)) continue
+            upsertEntryByUuid(entries, entry)
+        }
+        // add the single identity-verification row (provider-agnostic)
+        if (isViewingOwnHistory && user) {
+            const kycEntry = buildKycHistoryEntry(user)
+            if (kycEntry) entries.push(kycEntry)
+        }
+
+        // A verification row can displace an existing payment without changing it.
+        return mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_FETCH_LIMIT })
+    }, [historyData, hasNewerRead, updates, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
     const combinedEntries = useMemo(() => recentEntries?.slice(0, RECENT_ACTIVITY_LIMIT) ?? [], [recentEntries])
 
     // get all the user ids from the combined entries to check for interactions
@@ -196,109 +307,6 @@ const HomeHistory = ({
 
     // fetch the interaction status for the user ids
     const { interactions } = useUserInteractions(userIds)
-    // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
-    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
-    const memory = useContext(HomeMotion)
-
-    useEffect(() => {
-        if (!isLoading && historyData?.entries) {
-            let cancelled = false
-
-            // Process entries asynchronously to handle completeHistoryEntry
-            const processEntries = async () => {
-                // Start with the fetched entries
-                const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry> = [
-                    ...historyData.entries,
-                ]
-
-                // inject badge entries using user's badges (newest first) and earnedAt chronology
-                // filter out beta tester badge — it creates confusing first impressions for new users
-                if (isViewingOwnHistory) {
-                    const badges = displayableBadges(user?.user?.badges ?? []).filter((b) => b.code !== 'BETA_TESTER')
-                    badges.forEach((b) => {
-                        if (!b.earnedAt) return
-                        entries.push({
-                            isBadge: true,
-                            uuid: b.id ?? b.code,
-                            timestamp: new Date(b.earnedAt).toISOString(),
-                            code: b.code,
-                            name: b.name,
-                            description: b.description ?? undefined,
-                            shareLine: b.shareLine,
-                            iconUrl: b.iconUrl ?? undefined,
-                        })
-                    })
-                }
-
-                // The socket prepends messages. Keep its most recent one per
-                // transaction even when all updates carry the same payment time.
-                for (const wsEntry of dedupeHistoryEntriesByUuid(liveEntries)) {
-                    if (
-                        readAtPush.current.get(wsEntry) !== dataUpdatedAt &&
-                        historyData.entries.some((entry) => entry.uuid === wsEntry.uuid)
-                    )
-                        continue
-                    // Check cancellation before processing each entry
-                    if (cancelled) return
-
-                    let completedEntry
-                    try {
-                        completedEntry = await completeHistoryEntry(wsEntry)
-                    } catch (error) {
-                        console.error('[HomeHistory] Failed to process WebSocket entry:', error)
-                        Sentry.captureException(error, {
-                            tags: { feature: 'websocket-home-history' },
-                            extra: { entryType: wsEntry.type, entryUuid: wsEntry.uuid },
-                        })
-
-                        // Fallback: Use raw entry with proper amount formatting
-                        let fallbackAmount = wsEntry.amount.toString()
-
-                        if (wsEntry.extraData?.kind === 'CRYPTO_DEPOSIT' && wsEntry.extraData?.blockNumber) {
-                            try {
-                                fallbackAmount = formatUnits(BigInt(wsEntry.amount), PEANUT_WALLET_TOKEN_DECIMALS)
-                            } catch (formatError) {
-                                console.error('[HomeHistory fallback] Failed to format deposit amount:', formatError)
-                                fallbackAmount = '0.00' // Safer than showing wei
-                            }
-                        }
-
-                        completedEntry = {
-                            ...wsEntry,
-                            timestamp: new Date(wsEntry.timestamp),
-                            extraData: {
-                                ...wsEntry.extraData,
-                                usdAmount: fallbackAmount,
-                            },
-                        }
-                    }
-
-                    upsertEntryByUuid(entries, completedEntry)
-                }
-
-                // add the single identity-verification row (provider-agnostic)
-                if (isViewingOwnHistory && user) {
-                    const kycEntry = buildKycHistoryEntry(user)
-                    if (kycEntry) entries.push(kycEntry)
-                }
-
-                // Check cancellation before setting state
-                if (cancelled) return
-
-                setRecentEntries(
-                    mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_FETCH_LIMIT })
-                )
-            }
-
-            processEntries()
-
-            // Cleanup function to prevent state updates after unmount
-            return () => {
-                cancelled = true
-            }
-        }
-        return undefined
-    }, [historyData, dataUpdatedAt, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
 
     // Memoize per-row drawer projection — `mapTransactionDataForDrawer`
     // dispatches a strategy + builds derived view-model state per call;

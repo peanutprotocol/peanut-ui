@@ -24,6 +24,7 @@ let mockRows: ActivityStatusRow[] = []
 let mockLiveEntries: HistoryEntry[] = []
 let mockOnHistoryEntry: (entry: HistoryEntry) => void
 const mockFetchBalance = jest.fn()
+const mockCompleteEntry = jest.fn(async (entry: HistoryEntry) => entry)
 const mockInteractions = {}
 // no ID check row here: its own placement is production's and is not under test
 const mockAuth = {
@@ -39,7 +40,7 @@ jest.mock('@/features/home/useVerificationActivityRows', () => ({ useVerificatio
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 jest.mock('@/utils/history.utils', () => ({
     ...jest.requireActual('@/utils/history.utils'),
-    completeHistoryEntry: async (entry: HistoryEntry) => entry,
+    completeHistoryEntry: (entry: HistoryEntry) => mockCompleteEntry(entry),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({
     useWebSocket: ({ onHistoryEntry }: { onHistoryEntry: (entry: HistoryEntry) => void }) => {
@@ -149,6 +150,23 @@ function activityFeed(client = new QueryClient()) {
         )
     }
 }
+
+it('shows a cached payment on the first frame back without replaying its arrival', () => {
+    const feed = activityFeed()
+    const cached = payment('cached', '2026-11-30T12:00:00.000Z')
+    const first = render(feed([cached]))
+    first.unmount()
+    const commits: (string | null | undefined)[] = []
+    render(
+        <React.Profiler
+            id="return"
+            onRender={() => commits.push(screen.queryByText('cached')?.getAttribute('data-arriving'))}
+        >
+            {feed([cached])}
+        </React.Profiler>
+    )
+    expect(commits[0]).toBe('false')
+})
 
 it('highlights only a newly settled payment even when a more recent one is first', async () => {
     const newer = payment('newer', '2026-11-30T13:00:00.000Z')
@@ -302,5 +320,31 @@ it.each([
         expect(screen.getAllByTestId('activity')).toHaveLength(1)
     } finally {
         mockLiveEntries = []
+    }
+})
+
+it('never waits for a superseded deposit quote before showing another transfer', async () => {
+    const stale = payment('old deposit', '2026-11-30T12:00:00.000Z')
+    const refund = { ...stale, status: 'REFUNDED' } as HistoryEntry
+    const fresh = payment('new transfer', '2026-11-30T12:01:00.000Z')
+    const feed = activityFeed()
+    const page = render(feed([], { read: 1 }))
+    try {
+        mockOnHistoryEntry(stale)
+        mockLiveEntries = [stale]
+        page.rerender(feed([], { read: 1 }))
+        expect(await screen.findByText('old deposit')).toHaveAttribute('data-status', 'completed')
+        mockCompleteEntry.mockImplementation((entry) =>
+            entry === stale ? new Promise<HistoryEntry>(() => {}) : Promise.resolve(entry)
+        )
+        page.rerender(feed([refund], { read: 2 }))
+        mockOnHistoryEntry(fresh)
+        mockLiveEntries = [fresh, stale]
+        page.rerender(feed([refund], { read: 2 }))
+        expect(await screen.findByText('new transfer')).toHaveAttribute('data-arriving', 'true')
+        expect(screen.getByText('old deposit')).toHaveAttribute('data-status', 'refunded')
+    } finally {
+        mockLiveEntries = []
+        mockCompleteEntry.mockImplementation(async (entry) => entry)
     }
 })
