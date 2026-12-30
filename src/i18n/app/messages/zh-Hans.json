@@ -1035,20 +1035,14 @@
             "withdrawQrShort": "提现 / 二维码"
         },
         "converter": {
-            "youSendLocal": "你发送（{currency}）",
-            "youSendUsd": "你从余额发送（USD）",
-            "youReceiveUsd": "你收到款项至余额",
-            "youReceiveLocal": "你收到款项至银行账户（{currency}）",
+            "sendFromPeanut": "从 Peanut 转出",
+            "receiveInBank": "转入银行",
+            "sendFromBank": "从银行转出",
+            "receiveInPeanut": "转入 Peanut",
             "amountAria": "金额",
             "changeCurrencyAria": "更改货币，{currency}",
-            "usdSubline": "ACH：{achFee} · 电汇转出：{wireFee}",
-            "usdSublineSameDay": "ACH：{achFee} · 当天 ACH：{sameDayFee} · 电汇转出：{wireFee}",
-            "usdWireExtra": "电汇转出：另加 {fee}",
-            "updatedAt": "更新于 {time}",
             "providerFee": "服务商手续费",
-            "flatFee": "固定手续费",
-            "wireFee": "电汇手续费",
-            "achFee": "ACH：{fee}"
+            "flatFee": "固定手续费"
         },
         "compare": {
             "title": "比较其他美元汇率",
@@ -1057,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "所有货币",
-            "subtitle": "ARS、EUR、BRL、USD、GBP、MXN 和 COP",
-            "pageTitle": "所有货币",
+            "pageTitle": "货币",
             "currencyCol": "货币（每 1 USD）",
             "buySellCol": "充值 / 提现"
         },
@@ -1095,19 +1088,17 @@
                 "crypto": "加密货币提现"
             },
             "rows": {
-                "usdAchOut": "美元 · ACH（汇出）",
-                "usdSameDayOut": "美元 · 当天 ACH（汇出）",
-                "usdWireOut": "美元 · 电汇（汇出）",
-                "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
+                "usdToBank": "转到美国的银行账户",
+                "brlPixBr": "BRL · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
-                "eurSepaIn": "欧元 · SEPA（汇入）",
-                "eurSepaOut": "欧元 · SEPA（汇出）"
+                "eurSepaIn": "EUR · SEPA（汇入）",
+                "eurSepaOut": "EUR · SEPA（汇出）"
             },
             "notes": {
-                "bankTransfers": "美元电汇（{wireFee}）和巴西居民 Pix（{pixFee}）为服务商手续费。转账涉及换汇时，费用已包含在汇率中。",
+                "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
                 "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
@@ -2848,17 +2839,15 @@
             "routingNumber": "路由号码",
             "fee": "手续费",
             "sendByLabel": "发送方式",
-            "speedAchTab": "ACH（{fee}）",
-            "speedWireTab": "电汇（{fee}）",
-            "speedTabFree": "免费",
+            "speedAchTab": "ACH",
+            "speedWireTab": "电汇",
             "speedSameDayTitle": "当天",
-            "speedSameDayTitleFee": "当天（{fee}）",
             "speedAchBody": "1–3 个工作日",
             "speedSameDayHelper": "当天或下一个工作日到账",
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
-            "speedSameDayBelowMinimum": "当天到账至少需要 {amount}。",
+            "speedSameDayBelowMinimum": "至少需要 {amount}。",
             "acceptUpdatedTerms": "确认即表示你接受我们<terms>更新后的条款</terms>。",
             "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
             "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",

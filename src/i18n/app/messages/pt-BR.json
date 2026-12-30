@@ -1035,20 +1035,14 @@
             "withdrawQrShort": "Sacar / QR"
         },
         "converter": {
-            "youSendLocal": "Você envia ({currency})",
-            "youSendUsd": "Você envia do saldo (USD)",
-            "youReceiveUsd": "Você recebe no saldo",
-            "youReceiveLocal": "Você recebe no banco ({currency})",
+            "sendFromPeanut": "Enviar do Peanut",
+            "receiveInBank": "Receber no banco",
+            "sendFromBank": "Enviar do banco",
+            "receiveInPeanut": "Receber no Peanut",
             "amountAria": "Valor",
             "changeCurrencyAria": "Trocar moeda, {currency}",
-            "usdSubline": "ACH: {achFee} · Wire de saída: {wireFee}",
-            "usdSublineSameDay": "ACH: {achFee} · ACH no mesmo dia: {sameDayFee} · Wire de saída: {wireFee}",
-            "usdWireExtra": "Wire de saída: mais {fee}",
-            "updatedAt": "Atualizado {time}",
             "providerFee": "Taxa do provedor",
-            "flatFee": "Taxa fixa",
-            "wireFee": "Taxa de wire",
-            "achFee": "ACH: {fee}"
+            "flatFee": "Taxa fixa"
         },
         "compare": {
             "title": "Comparar outros dólares",
@@ -1057,8 +1051,7 @@
         },
         "allCurrencies": {
             "title": "Todas as moedas",
-            "subtitle": "BRL, EUR, ARS, USD, GBP, MXN e COP",
-            "pageTitle": "Todas as moedas",
+            "pageTitle": "Moedas",
             "currencyCol": "Moeda (por 1 USD)",
             "buySellCol": "Adicionar / Sacar"
         },
@@ -1095,9 +1088,7 @@
                 "crypto": "Saques cripto"
             },
             "rows": {
-                "usdAchOut": "USD · ACH (saída)",
-                "usdSameDayOut": "USD · ACH no mesmo dia (saída)",
-                "usdWireOut": "USD · Wire (saída)",
+                "usdToBank": "Para um banco dos EUA",
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
                 "cardIssuance": "Emissão, mensalidade e recarga",
                 "cardPayments": "Pagamentos no cartão",
@@ -1107,7 +1098,7 @@
                 "eurSepaOut": "EUR · SEPA (saída)"
             },
             "notes": {
-                "bankTransfers": "Wire em USD ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor. Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
+                "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
                 "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
@@ -2848,17 +2839,15 @@
             "routingNumber": "Número de roteamento (Routing Number)",
             "fee": "Taxa",
             "sendByLabel": "Enviar por",
-            "speedAchTab": "ACH ({fee})",
-            "speedWireTab": "Wire ({fee})",
-            "speedTabFree": "grátis",
+            "speedAchTab": "ACH",
+            "speedWireTab": "Wire",
             "speedSameDayTitle": "Mesmo dia",
-            "speedSameDayTitleFee": "Mesmo dia ({fee})",
             "speedAchBody": "1 a 3 dias úteis",
             "speedSameDayHelper": "No mesmo dia útil ou no seguinte",
             "speedWireBody": "Em poucas horas, em um dia útil",
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
-            "speedSameDayBelowMinimum": "O mínimo para o mesmo dia é {amount}.",
+            "speedSameDayBelowMinimum": "O mínimo é {amount}.",
             "acceptUpdatedTerms": "Ao confirmar, você aceita nossos <terms>termos atualizados</terms>.",
             "feeChanged": "A taxa agora é {fee}. Confira e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",

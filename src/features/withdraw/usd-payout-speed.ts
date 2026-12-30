@@ -15,6 +15,12 @@ export const DEFAULT_USD_PAYOUT_SPEED: UsdPayoutSpeed = 'ach'
 /** Why a speed cannot be picked for this withdrawal. */
 export type UsdPayoutSpeedBlock = 'belowMinimum' | 'accountCannotTake'
 
+export interface UsdPayoutFeeParts {
+    percent: number
+    /** The rest of the fee: what the rail or same day adds. */
+    fixedUsd: number
+}
+
 export interface UsdPayoutSpeedOption {
     speed: UsdPayoutSpeed
     /** Total fee in USD for this amount, two decimals; null when the fee table does not say. */
@@ -25,6 +31,8 @@ export interface UsdPayoutSpeedOption {
     minimumUsd: string
     /** The payout fee is part of `feeUsd`: more than the wire's own fee, which predates it. */
     hasPayoutFee: boolean
+    /** What `feeUsd` is made of; absent while no percentage is part of it. */
+    feeParts?: UsdPayoutFeeParts
     block: UsdPayoutSpeedBlock | null
 }
 
@@ -82,6 +90,16 @@ function minimumCents(
     return amount
 }
 
+function payoutFeeParts(
+    feeUsd: string,
+    amountUsd: number,
+    schedule: UsdPayoutSchedule | undefined
+): UsdPayoutFeeParts | undefined {
+    const percentCents = schedule ? payoutFeeCents(cents(amountUsd), { ...schedule, flatUsd: '0' }) : 0
+    if (!schedule || !(percentCents > 0)) return undefined
+    return { percent: schedule.bps / 100, fixedUsd: Math.max(0, cents(feeUsd) - percentCents) / 100 }
+}
+
 /**
  * The speeds to offer, in order, each with its fee and whether it can be
  * picked. A speed the fee table does not list is not offered, except standard
@@ -133,6 +151,7 @@ export function usdPayoutSpeedOptions({
                 minimumUsd: minimum.toFixed(2),
                 hasPayoutFee,
                 block,
+                feeParts: payoutFeeParts(knownFeeUsd, amountUsd, fees?.schedule),
             },
         ]
     })
