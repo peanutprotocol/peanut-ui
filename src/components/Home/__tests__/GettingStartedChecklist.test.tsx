@@ -346,7 +346,7 @@ describe('GettingStartedChecklist', () => {
             expect(screen.queryByText('first-payment-chooser')).toBeNull()
         })
 
-        it.each(['card', 'peanut', null, undefined] as const)(
+        it.each(['card', 'bank', null, undefined] as const)(
             'card_qr with no money and signup choice %s: the card icon, and the tap opens the card',
             (channel) => {
                 mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
