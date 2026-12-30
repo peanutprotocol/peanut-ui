@@ -1093,6 +1093,7 @@
                 "brlPixBr": "BRL · Pix (residentes en Brasil)",
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
+                "cardOtherCurrency": "Pagos en otra moneda",
                 "cryptoL2Withdrawals": "Otras L2 y redes",
                 "cryptoL2Quoted": "Según cotización",
                 "eurSepaIn": "EUR · SEPA (entrante)",
@@ -1104,6 +1105,7 @@
                 "bankTransfers": "Cuando una transferencia cambia de moneda, el costo ya está en el tipo de cambio.",
                 "usdFreeMonthly": "Retiros en USD: sin comisión del {percent} en los primeros {free} al mes.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
+                "cardCurrencyFee": "{visa} para Visa y {peanut} para Peanut. Visa fija el tipo de cambio.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
             },
             "fullScheduleLink": "Comisiones y términos completos ↗"
@@ -3315,6 +3317,10 @@
             "evidenceRequested": "Evidencia solicitada",
             "flagAlt": "Bandera de {country}",
             "initialHold": "Retención inicial",
+            "currencyFee": "Comisión por cambio de moneda",
+            "feeIncluded": "{percent}, incluida",
+            "paymentFee": "Comisión por pago con tarjeta",
+            "totalWithFee": "Total",
             "adjustment": "Ajuste",
             "settlementAdjustedNotice": "El monto final fue {amount} mayor que la retención inicial. Es común con propinas y totales actualizados. ¿No lo reconoces? Contacta al comercio."
         },

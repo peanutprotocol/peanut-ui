@@ -6247,6 +6247,9 @@ export interface paths {
                             card: {
                                 issuanceUsd: string;
                                 monthlyUsd: string;
+                                currencyFeePct?: string;
+                                currencyFeePeanutPct?: string;
+                                paymentFeeUsd?: string;
                                 peanutPaymentFeePct: string;
                                 /** @enum {string} */
                                 thirdPartyNote: "visa_network";

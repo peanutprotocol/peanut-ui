@@ -1345,6 +1345,27 @@ const CARD_SPEND_PAID_BACK_ENTRY = {
     },
 }
 
+// TASK-26402: a payment of €21 with both card fees on. The 1.3% is inside the $24.50; the $0.10 comes on top.
+const CARD_SPEND_WITH_FEES_ENTRY = {
+    ...CARD_SPEND_ENTRY,
+    uuid: '00000000-0000-4000-8000-000000000313',
+    amount: '24.5',
+    currency: { amount: '21.00', code: 'EUR' },
+    extraData: {
+        ...CARD_SPEND_ENTRY.extraData,
+        kind: 'CARD_SPEND_AUTH',
+        usdAmount: '24.5',
+        merchantCountry: 'PT',
+        cardAuthAmount: '2450',
+        cardSettledAmount: '2450',
+        cardLocalAmount: '2100',
+        cardLocalCurrency: 'EUR',
+        cardCurrencyFeePct: '0.013',
+        cardPaymentFeeUsd: '0.10',
+        receipt: { exchange_rate: '0.857143' },
+    },
+}
+
 // Two earlier taps, so the Activity list behind the receipt holds only card rows.
 const EARLIER_CARD_SPENDS = [
     { merchant: 'Daily Bread', amount: '7.20', timestamp: '2026-10-19T08:40:00.000Z' },
@@ -7018,6 +7039,15 @@ export const FIXTURES: Record<string, Fixture> = {
         },
         completeResponses: [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`],
     },
+    'card-receipt-fees': {
+        route: `/history?tx=${CARD_SPEND_WITH_FEES_ENTRY.uuid}`,
+        about: 'A card payment in euros with both card fees on: the 1.3% inside the amount, the $0.10 on top with a total (TASK-26402).',
+        responses: {
+            'GET /users/history': { entries: [CARD_SPEND_WITH_FEES_ENTRY], hasMore: false },
+            [`GET /history/${CARD_SPEND_WITH_FEES_ENTRY.uuid}`]: CARD_SPEND_WITH_FEES_ENTRY,
+        },
+        completeResponses: [`GET /history/${CARD_SPEND_WITH_FEES_ENTRY.uuid}`],
+    },
     // Activity after an in-person card tap (star LP /peanut-card capture).
     'history-card-spend': {
         route: '/history',
@@ -10017,6 +10047,16 @@ const EUR_FEE_SCHEDULE = {
         row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
     ),
 }
+// TASK-26402: both card fees on, as the API states them
+const CARD_FEE_SCHEDULE = {
+    ...FALLBACK_FEE_SCHEDULE,
+    card: {
+        ...FALLBACK_FEE_SCHEDULE.card,
+        paymentFeeUsd: '0.10',
+        currencyFeePct: '0.013',
+        currencyFeePeanutPct: '0.003',
+    },
+}
 // TASK-26216: 0.5% on dollar withdrawals above the first $1,000 a month, as the API states it once it is on
 const USD_PAYOUT_FEE_SCHEDULE = {
     ...FALLBACK_FEE_SCHEDULE,
@@ -10157,6 +10197,12 @@ Object.assign(FIXTURES, {
         about: 'Withdrawing dollars with the fee on: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
         responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
+    },
+    'profile-exchange-rate-fees-card': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with both card fees on: $0.10 per payment, and 1.3% on payments in another currency.',
+        responses: { 'GET /fx/fees': CARD_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
     },
     'profile-exchange-rate-fees-usd-payout-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],

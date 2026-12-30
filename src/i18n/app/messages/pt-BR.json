@@ -1093,6 +1093,7 @@
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
                 "cardIssuance": "Emissão, mensalidade e recarga",
                 "cardPayments": "Pagamentos no cartão",
+                "cardOtherCurrency": "Pagamentos em outra moeda",
                 "cryptoL2Withdrawals": "Outras L2s e redes",
                 "cryptoL2Quoted": "Na cotação",
                 "eurSepaIn": "EUR · SEPA (entrada)",
@@ -1104,6 +1105,7 @@
                 "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
                 "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
+                "cardCurrencyFee": "{visa} para a Visa e {peanut} para o Peanut. A Visa define a taxa de câmbio.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
             "fullScheduleLink": "Tabela de taxas e termos ↗"
@@ -3315,6 +3317,10 @@
             "evidenceRequested": "Comprovação solicitada",
             "flagAlt": "Bandeira de {country}",
             "initialHold": "Retenção inicial",
+            "currencyFee": "Taxa de conversão de moeda",
+            "feeIncluded": "{percent}, incluída",
+            "paymentFee": "Taxa por pagamento no cartão",
+            "totalWithFee": "Total",
             "adjustment": "Ajuste",
             "settlementAdjustedNotice": "O valor final ficou {amount} maior que a reserva inicial. Isso é comum com gorjetas e totais atualizados. Não reconhece? Fale com o estabelecimento."
         },

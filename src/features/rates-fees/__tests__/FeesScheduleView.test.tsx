@@ -31,8 +31,8 @@ const SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
     ],
 }
 
-const renderFees = (schedule: FxFeeSchedule) =>
-    render(<FeesScheduleView schedule={schedule} />, { wrapper: IntlWrapper })
+const renderFees = (schedule: FxFeeSchedule, source: 'api' | 'loading' | 'unavailable' = 'api') =>
+    render(<FeesScheduleView schedule={schedule} source={source} />, { wrapper: IntlWrapper })
 
 describe('FeesScheduleView', () => {
     it('groups the free local rails on one $0 row while none is paused', () => {
@@ -106,5 +106,53 @@ describe('FeesScheduleView', () => {
         )
         fireEvent.click(screen.getAllByRole('button', { name: 'More info' })[0])
         expect(screen.getByRole('tooltip')).toHaveTextContent('no 0.5% fee on the first $1,000 a month')
+    })
+
+    describe('the card fees (TASK-26402)', () => {
+        const cardRows = () =>
+            Array.from(
+                screen
+                    .getByRole('heading', { name: 'Peanut Card (Visa)' })
+                    .parentElement!.parentElement!.querySelectorAll('.ds-data-row'),
+                (row) => row.textContent
+            )
+        const withCard = (card: Partial<FxFeeSchedule['card']>): FxFeeSchedule => ({
+            ...FALLBACK_FEE_SCHEDULE,
+            card: { ...FALLBACK_FEE_SCHEDULE.card, ...card },
+        })
+        const CURRENCY_FEE = { currencyFeePct: '0.013', currencyFeePeanutPct: '0.003' }
+
+        it('reads as today while they are off', () => {
+            renderFees(FALLBACK_FEE_SCHEDULE)
+            expect(cardRows()).toEqual(['Issuance, monthly fee and adding money$0', 'Card payments0%'])
+        })
+
+        it('states both, and who gets what in the tooltip', () => {
+            renderFees(withCard({ ...CURRENCY_FEE, paymentFeeUsd: '0.10' }))
+            expect(cardRows()).toEqual([
+                'Issuance, monthly fee and adding money$0',
+                'Card payments$0.10',
+                'Payments in another currency+1.3%',
+            ])
+            const header = screen.getByRole('heading', { name: 'Peanut Card (Visa)' }).parentElement!
+            fireEvent.click(within(header).getByRole('button', { name: 'More info' }))
+            expect(screen.getByRole('tooltip')).toHaveTextContent('1% for Visa, 0.3% for Peanut.')
+        })
+
+        it('states the currency fee alone', () => {
+            renderFees(withCard(CURRENCY_FEE))
+            expect(cardRows()).toContain('Card payments$0')
+            expect(cardRows()).toContain('Payments in another currency+1.3%')
+        })
+
+        it('states no price for payments when the schedule could not be read', () => {
+            renderFees(withCard({ ...CURRENCY_FEE, paymentFeeUsd: '0.10' }), 'unavailable')
+            expect(cardRows()).toEqual(['Issuance, monthly fee and adding money$0'])
+        })
+
+        it('states no price for payments before the schedule is read', () => {
+            renderFees(FALLBACK_FEE_SCHEDULE, 'loading')
+            expect(screen.queryByText('0%')).toBeNull()
+        })
     })
 })

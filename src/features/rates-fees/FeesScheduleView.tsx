@@ -16,6 +16,8 @@ const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as 
 
 interface FeesScheduleViewProps {
     schedule: FxFeeSchedule
+    /** Whether `schedule` is the API's present answer. Without it the card section states no price for payments. */
+    source: 'api' | 'loading' | 'unavailable'
 }
 
 const CHAIN_DISPLAY_NAMES: Readonly<Record<string, string>> = {
@@ -55,7 +57,7 @@ function buildQuotedChainsPreview(excludedChains: ReadonlySet<string>): string {
     return names.slice(0, 9).join(', ')
 }
 
-export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
+export function FeesScheduleView({ schedule, source }: FeesScheduleViewProps) {
     const t = useTranslations('exchangeRate.fees')
     const tStatus = useTranslations('verification.status')
     const tWithdraw = useTranslations('withdraw.bank')
@@ -91,6 +93,16 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     ]
         .filter(Boolean)
         .join(' ')
+
+    const { peanutPaymentFeePct, paymentFeeUsd, currencyFeePct, currencyFeePeanutPct } = schedule.card
+    const cardHasFee = !!paymentFeeUsd || !!currencyFeePct
+    const cardInfo =
+        source === 'api' && currencyFeePct && currencyFeePeanutPct
+            ? t('notes.cardCurrencyFee', {
+                  visa: formatFeePercent((Number(currencyFeePct) - Number(currencyFeePeanutPct)) * 100),
+                  peanut: formatFeePercent(Number(currencyFeePeanutPct) * 100),
+              })
+            : t('notes.cardVisa')
 
     const excludedFromQuotedList = new Set([
         'ARBITRUM',
@@ -140,9 +152,23 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 )}
             </FeesSection>
 
-            <FeesSection title={t('sections.card')} info={t('notes.cardVisa')}>
+            <FeesSection title={t('sections.card')} info={cardInfo}>
                 <DataRow label={t('rows.cardIssuance')} value="$0" />
-                <DataRow label={t('rows.cardPayments')} value={`${schedule.card.peanutPaymentFeePct}%`} />
+                {source !== 'unavailable' && (
+                    <DataRow
+                        label={t('rows.cardPayments')}
+                        value={
+                            cardHasFee ? formatMoneyFee(paymentFeeUsd ?? '0', '$', locale) : `${peanutPaymentFeePct}%`
+                        }
+                        loading={source === 'loading'}
+                    />
+                )}
+                {source === 'api' && currencyFeePct && (
+                    <DataRow
+                        label={t('rows.cardOtherCurrency')}
+                        value={`+${formatFeePercent(Number(currencyFeePct) * 100)}`}
+                    />
+                )}
             </FeesSection>
 
             {/* a deposit fee depends on the network, so it has no flat row */}

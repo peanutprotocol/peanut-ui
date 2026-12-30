@@ -1,6 +1,6 @@
 'use client'
 
-import { formatFiniteDisplay } from '@/utils/currency'
+import { formatBankAmount, formatFiniteDisplay } from '@/utils/currency'
 
 import Image from 'next/image'
 import { type ReactNode } from 'react'
@@ -9,6 +9,7 @@ import { type DisputeStatus, type TransactionDetails } from '@/components/Transa
 import { declineReasonCode, type DeclineReasonCode } from '@/utils/cardDeclineReason'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import { extractMerchantIso2, parseCents } from '@/components/TransactionDetails/transaction-details.utils'
+import { formatFeePercent } from '@/utils/fee-percent'
 import { useTranslations } from 'next-intl'
 
 /** Strings from Rain's sandbox arrive whitespace-padded ("  ", " - ") and
@@ -73,6 +74,7 @@ export function hasCardPaymentRowsContent(transaction: TransactionDetails): bool
 
     if (extractMerchantIso2(card.merchantCountry)) return true
     if (card.settlementAdjusted && parseCents(card.authAmount) != null) return true
+    if (card.currencyFeePct || card.paymentFeeUsd) return true
     // declineCategory is BE-controlled (one of 3 enum literals) — no
     // whitespace risk. declineReason is Rain's free-form prose — gate it
     // through nonBlank.
@@ -110,6 +112,9 @@ const ROW_GROUP: Record<string, CardPaymentRowGroup> = {
     location: 'who',
     initialHold: 'money',
     settlementAdjustment: 'money',
+    currencyFee: 'money',
+    paymentFee: 'money',
+    totalWithFee: 'money',
 }
 /** Sub-rows whose value is a sentence: it goes under the label, full width, so it does not wrap to 8 lines in the value column. */
 const STACKED_ROWS = new Set(['declineReason'])
@@ -179,6 +184,31 @@ export function CardPaymentRows({
                     value: `${deltaCents > 0 ? '+' : '-'}$${formatFiniteDisplay(Math.abs(deltaCents) / 100, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
                 })
             }
+        }
+    }
+
+    // The currency fee is inside the amount above; the flat fee comes on top, so it gets a total.
+    if (card.currencyFeePct) {
+        subRows.push({
+            key: 'currencyFee',
+            label: t('cardRows.currencyFee'),
+            value: t('cardRows.feeIncluded', { percent: formatFeePercent(Number(card.currencyFeePct) * 100) }),
+        })
+    }
+    if (card.paymentFeeUsd) {
+        const feeCents = Math.round(Number(card.paymentFeeUsd) * 100)
+        const paidCents = parseCents(card.settledAmount ?? card.authAmount)
+        subRows.push({
+            key: 'paymentFee',
+            label: t('cardRows.paymentFee'),
+            value: formatBankAmount(feeCents / 100, 'USD'),
+        })
+        if (paidCents != null) {
+            subRows.push({
+                key: 'totalWithFee',
+                label: t('cardRows.totalWithFee'),
+                value: formatBankAmount((paidCents + feeCents) / 100, 'USD'),
+            })
         }
     }
 
