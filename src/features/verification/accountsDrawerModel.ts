@@ -156,6 +156,8 @@ export interface AccountsDrawerInput {
     extra?: ReadonlySet<DepositCorridor>
     /** corridors whose account is paused and can be switched on again */
     paused?: ReadonlySet<DepositCorridor>
+    /** corridors whose account waits for the provider to reopen it: it holds its slot already, and a tap asks again */
+    reopening?: ReadonlySet<DepositCorridor>
     offer?: ExtraAccountOffer
     slotsHeld: number
     /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
@@ -301,12 +303,13 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const word = offeredStatusWord(entry)
         if (!word) return null
         const price = input.extra?.has(corridor) ? input.offer : undefined
+        const atLimit = full && !input.reopening?.has(corridor)
         if (claimsEnabled && input.paused?.has(corridor))
             return {
                 corridor,
                 currency,
                 word: 'paused',
-                ...(full && !price ? { link: 'ask-support' } : { link: 'set-up', switchOn: true, price }),
+                ...(atLimit && !price ? { link: 'ask-support' } : { link: 'set-up', switchOn: true, price }),
             }
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
         const unopened = word === 'not_set_up' || word === 'available'
@@ -315,7 +318,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         // unless a swap is offered; its pill is `rowPill`'s
         if (unopened && claimsEnabled && !locked && price && !swaps)
             return { corridor, currency, word, link: 'set-up', price }
-        if (unopened && full && !swaps) return { corridor, currency, word, link: 'ask-support' }
+        if (unopened && atLimit && !swaps) return { corridor, currency, word, link: 'ask-support' }
         if (unopened && !locked) {
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
@@ -326,7 +329,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
                 currency,
                 word,
                 link: claimsEnabled ? 'set-up' : 'hub',
-                ...(full && { swap: true as const }),
+                ...(atLimit && { swap: true as const }),
             }
         }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }

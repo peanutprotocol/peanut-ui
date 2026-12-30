@@ -142,6 +142,21 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(rowPill(full)).toBe('paused')
     })
 
+    it('at the limit, a reopening that waits keeps its own way in: it holds its slot already', () => {
+        const waiting = {
+            ...holding('ACH_US'),
+            slotsHeld: 2,
+            accountLimit: 2,
+            reopening: new Set(['SEPA_EU' as const]),
+        }
+        const rowOf = (currency: string, over = {}) =>
+            model({ ...waiting, ...over }).mine.find((row) => row.currency === currency)!
+        expect(rowOf('EUR')).toMatchObject({ word: 'available', link: 'set-up' })
+        expect(rowOf('EUR').swap).toBeUndefined()
+        expect(rowOf('EUR', { paused: waiting.reopening })).toMatchObject({ word: 'paused', link: 'set-up' })
+        expect(rowOf('GBP').link).toBe('ask-support')
+    })
+
     it('names the day a paid account pauses only while it can be paid again', () => {
         const until = '2027-06-30T00:00:00.000Z'
         const base = holding('SEPA_EU')
