@@ -12,7 +12,7 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
     const original = HTMLElement.prototype.animate
     const media = window.matchMedia
     const cancel = jest.fn()
-    const animate = jest.fn(() => ({ cancel }))
+    const animate = jest.fn(() => ({ cancel, onfinish: null as (() => void) | null }))
     Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true })
     Object.defineProperty(window, 'matchMedia', {
         value: () => ({
@@ -32,8 +32,15 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
         const view = render(app('Home'), { wrapper: withNuqsTestingAdapter() })
         mockPath = '/settings/'
         view.rerender(app('Menu'))
+        const column = view.container.firstElementChild
+        expect(column).toHaveAttribute('data-menu-slide')
+        const entrance = animate.mock.results[0]
+        if (entrance.type !== 'return') throw new Error('Missing menu entrance')
+        entrance.value.onfinish?.()
+        expect(column).not.toHaveAttribute('data-menu-slide')
         mockPath = '/settings/language/'
         view.rerender(app('Language'))
+        expect(column).toHaveAttribute('data-menu-slide')
         mockPath = '/settings/'
         view.rerender(app('Menu'))
         expect(animate).toHaveBeenLastCalledWith(
@@ -47,6 +54,7 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
         mockPath = '/card'
         view.rerender(app('Card'))
         expect(view.container.textContent).toBe('Card')
+        expect(column).not.toHaveAttribute('data-menu-slide')
         expect(cancel).toHaveBeenCalledTimes(4)
         expect(animate).toHaveBeenCalledTimes(4)
     } finally {

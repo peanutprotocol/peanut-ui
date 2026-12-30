@@ -2555,7 +2555,7 @@ html[data-crisp-launcher='hidden'] .crisp-client {
 }
 
 /* A moving menu briefly extends past the viewport. A sideways swipe must not drag the page with it. */
-[data-motion] #scrollable-content {
+[data-motion] #scrollable-content:has(> [data-menu-slide]) {
     overflow-x: hidden;
 }
 

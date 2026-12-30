@@ -42,7 +42,20 @@ export function RouteMotion({ target }: { target: RefObject<HTMLDivElement | nul
                 : { transform: ['translateX(' + x + 'px)', 'none'], opacity: [0.86, 1] }
         const animation = node.animate(frames, options.current)
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-        const cancel = () => animation.cancel()
+        // Only the sideways entrance can widen the scroll area. Restore the
+        // page's normal overflow for large text as soon as the motion stops.
+        const restore = () => node.removeAttribute('data-menu-slide')
+        if (direction !== 'fade') {
+            node.setAttribute('data-menu-slide', '')
+            animation.onfinish = restore
+            animation.oncancel = restore
+        }
+        const cancel = () => {
+            animation.onfinish = null
+            animation.oncancel = null
+            animation.cancel()
+            restore()
+        }
         preference.addEventListener('change', cancel)
         return () => {
             preference.removeEventListener('change', cancel)
