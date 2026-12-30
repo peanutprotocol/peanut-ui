@@ -5697,7 +5697,7 @@
             },
             "ownOrBusinessAny": {
                 "label": "Tú y empresas",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Las transferencias desde tu propia cuenta bancaria y los pagos de una empresa no tienen límite de monto, así que el sueldo y las facturas pasan sin cambios. Contacta a soporte antes de enviar más de US$100.000."
             },
             "ownAccount": {
@@ -5717,7 +5717,7 @@
             },
             "businessAny": {
                 "label": "Una empresa",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Un pago de una empresa no tiene límite. El sueldo y las facturas pasan sin cambios."
             },
             "businessNotYet": {
@@ -5732,7 +5732,7 @@
             },
             "individualAny": {
                 "label": "Otros",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Se aceptan pagos de otras personas en esta moneda, así que puedes dar estos datos a quien te pague."
             },
             "individualCap": {
@@ -5742,7 +5742,7 @@
             },
             "individualCapFamily": {
                 "label": "Familia, mismo apellido",
-                "value": "Cualquier monto",
+                "value": "Sin límite",
                 "why": "Los familiares con tu mismo apellido pueden pagar cualquier monto. El resto tiene el límite por transferencia."
             },
             "individualVolume": {
