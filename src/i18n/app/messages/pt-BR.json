@@ -1594,6 +1594,7 @@
                 "next": "Próximo passo: verificação única de identidade."
             },
             "checkout": {
+                "showAddress": "Mostrar endereço de depósito",
                 "title": "Pagar {amount} ao Peanut",
                 "payee": "Peanut",
                 "fromBalance": "Pagar {amount} com o saldo",

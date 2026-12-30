@@ -907,6 +907,7 @@
                 "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
             },
             "checkout": {
+                "showAddress": "Mostrar dirección de depósito",
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte."
             },

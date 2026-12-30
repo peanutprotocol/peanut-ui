@@ -1594,6 +1594,7 @@
                 "next": "下一步：完成一次身份验证。"
             },
             "checkout": {
+                "showAddress": "显示充值地址",
                 "title": "向 Peanut 支付 {amount}（美元）",
                 "payee": "Peanut",
                 "fromBalance": "用余额支付 {amount}",

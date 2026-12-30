@@ -70,11 +70,12 @@ beforeEach(() => {
     mockRelease.mockReset().mockResolvedValue(undefined)
 })
 let mockGate: KycGate | undefined
+let mockUserId: string | undefined = 'user-1'
 
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         fetchUser: mockFetchUser,
-        user: mockGate ? { user: { userId: 'user-1' }, kycDepositGate: mockGate } : { user: { userId: 'user-1' } },
+        user: mockUserId ? { user: { userId: mockUserId }, kycDepositGate: mockGate } : undefined,
     }),
     useOptionalAuth: () =>
         mockGate
@@ -107,7 +108,7 @@ jest.mock('@/utils/userop-outcome', () => ({ readUserOpOutcome: () => mockUserOp
 
 jest.mock('@/services/charges', () => ({
     chargesApi: {
-        get: (...args: unknown[]) => mockGetCharge(...args),
+        get: async (...args: unknown[]) => ({ unlockHoldSupported: true, ...(await mockGetCharge(...args)) }),
     },
 }))
 
@@ -647,9 +648,18 @@ describe('KycGateCheckout', () => {
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
         expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
+        expect(mockCreateFulfilmentAddress).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByText('Show deposit address'))
         await waitFor(() =>
             expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-has-address', 'true')
         )
+        expect(mockCreateFulfilmentAddress).toHaveBeenCalledWith(
+            'EVM',
+            'chg-rhino',
+            expect.any(String),
+            expect.any(String)
+        )
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByText('Simulate Rhino loading'))
         await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
@@ -658,10 +668,10 @@ describe('KycGateCheckout', () => {
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-has-address', 'true')
         expect(mockSendMoney).not.toHaveBeenCalled()
 
-        // When Rhino reports failed, the hold clears and Pay becomes usable again.
+        // A failed transfer does not revoke an address already shown.
         fireEvent.click(screen.getByText('Simulate Rhino failed'))
         await waitFor(() => expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument())
-        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })
 
     test('charge fetch failure renders top-level error with Retry and recovers on refetch', async () => {
@@ -1030,6 +1040,180 @@ describe('KycGateCheckout, one device at a time', () => {
         mockRecordPayment.mockResolvedValue({ uuid: 'pay-1' })
     })
 
+    test('an old API only offers external payment', async () => {
+        mockGetCharge.mockResolvedValue({ status: 'PENDING', tokenAmount: '10', unlockHoldSupported: undefined })
+        wrap(checkout())
+        await waitFor(() => expect(mockCreateFulfilmentAddress).toHaveBeenCalled())
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+        expect(mockHold).not.toHaveBeenCalled()
+    })
+
+    test('a missing hold route drops the local id without a delete loop', async () => {
+        mockHold.mockResolvedValue('unsupported')
+        wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockCreateFulfilmentAddress).toHaveBeenCalled())
+        expect(window.localStorage.getItem(HOLD_KEY)).toBeNull()
+        expect(mockRelease).not.toHaveBeenCalled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    test('a processing top-up still shows the remaining six dollars', async () => {
+        mockGetCharge.mockResolvedValue({ status: 'PROCESSING', tokenAmount: '10', settledAmount: '4' })
+        wrap(checkout())
+        await screen.findByTestId('kyc-gate-confirming')
+        expect(screen.getByText('Pay $6 to Peanut')).toBeInTheDocument()
+    })
+
+    test('a reload keeps the top-up until its own hash books, including after a different payment', async () => {
+        const txHash = `0x${'1'.repeat(64)}`
+        const key = `peanut:pendingChargeSend:user-1:kyc-gate:${CHARGE}`
+        mockGetCharge.mockResolvedValue({ ...(await mockGetCharge()), status: 'COMPLETED', settledAmount: '4' })
+        mockRecordPayment.mockRejectedValue(new Error('timeout'))
+        const first = wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalledTimes(2))
+        first.unmount()
+        window.sessionStorage.clear()
+        mockGetCharge.mockResolvedValue({
+            ...(await mockGetCharge()),
+            settledAmount: '7',
+            payments: [{ payerTransactionHash: '0xother', status: 'SUCCESSFUL' }],
+        })
+        wrap(checkout())
+        await screen.findByText('Pay $3 to Peanut')
+        expect(JSON.parse(window.localStorage.getItem(key)!)).toMatchObject({ paidUsdAtSend: 4, txHash })
+        expect(mockRelease).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+    })
+
+    test('removing the stored hold in another tab leaves no stale id to release', async () => {
+        const first = wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalled())
+        first.unmount()
+        window.localStorage.clear()
+        window.sessionStorage.clear()
+        wrap(checkout())
+        await screen.findByTestId('kyc-gate-pay-balance')
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
+    test('a reload waits for the user before deciding whether the device sent anything', async () => {
+        window.localStorage.setItem(HOLD_KEY, 'pending')
+        window.localStorage.setItem(
+            `peanut:pendingChargeSend:user-1:kyc-gate:${CHARGE}`,
+            JSON.stringify({
+                chargeId: CHARGE,
+                startedAt: Date.now(),
+                userOps: [],
+                backendBroadcast: true,
+                paidUsdAtSend: 0,
+            })
+        )
+        try {
+            mockUserId = undefined
+            wrap(checkout())
+            await screen.findByText('Pay $10 to Peanut')
+            expect(mockRelease).not.toHaveBeenCalled()
+            expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+        } finally {
+            mockUserId = 'user-1'
+        }
+    })
+
+    test('a lost response after broadcast holds through reload until the matching payment books', async () => {
+        const executed = `0x${'4'.repeat(64)}`
+        mockUserOpOutcome.mockResolvedValue({ executed })
+        mockSendMoney.mockImplementationOnce(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'wallet', userOp: { userOpHash: '0xop', nonce: '1' } })
+            throw new Error('connection lost')
+        })
+        const first = wrap(checkout())
+        await tapPay()
+        await waitFor(() =>
+            expect(mockRecordPayment).toHaveBeenCalledWith(expect.objectContaining({ txHash: executed }))
+        )
+        first.unmount()
+        window.sessionStorage.clear()
+        const pending = { payerTransactionHash: executed, status: 'PENDING' }
+        mockGetCharge.mockResolvedValue({ ...(await mockGetCharge()), payments: [pending] })
+        const second = wrap(checkout())
+        await screen.findByTestId('kyc-gate-confirming')
+        expect(mockRelease).not.toHaveBeenCalled()
+        second.unmount()
+        mockGetCharge.mockResolvedValue({
+            ...(await mockGetCharge()),
+            payments: [{ ...pending, status: 'SUCCESSFUL' }],
+        })
+        wrap(checkout())
+        await waitFor(() => expect(mockRelease).toHaveBeenCalledWith(mockHold.mock.calls[0][1]))
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    test('leaving during recovery preserves the balance hold while its hash is unbooked', async () => {
+        const key = `kyc-gate-paid:${CHARGE}`
+        let finishRead!: () => void
+        const reading = new Promise<void>((resolve) => {
+            finishRead = resolve
+        })
+        mockSendMoney.mockImplementationOnce(async () => {
+            mockGetCharge.mockReturnValueOnce(reading)
+            return { userOpHash: '0xop', receipt: null }
+        })
+        const first = wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(window.sessionStorage.getItem(key)).not.toBeNull())
+        first.unmount()
+        finishRead()
+        expect(window.sessionStorage.getItem(key)).not.toBeNull()
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
+    test('losing the pending marker on reload is not proof that the transfer never left', async () => {
+        const first = wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalled())
+        first.unmount()
+        window.sessionStorage.clear()
+        window.localStorage.removeItem(`peanut:pendingChargeSend:user-1:kyc-gate:${CHARGE}`)
+        wrap(checkout())
+        await screen.findByText('Pay $10 to Peanut')
+        expect(mockRelease).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+    })
+
+    test('a stale Pay button cannot release a transfer another tab just sent', async () => {
+        wrap(checkout())
+        const pay = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(pay).not.toBeDisabled())
+        window.localStorage.setItem(HOLD_KEY, 'other-tab')
+        window.localStorage.setItem(
+            `kyc-gate-paid:${CHARGE}`,
+            JSON.stringify({ source: 'balance', paidUsdAtSend: 0, txHash: '0xsent' })
+        )
+        fireEvent.click(pay)
+        expect(mockRelease).not.toHaveBeenCalled()
+        expect(mockHold).not.toHaveBeenCalled()
+    })
+
+    test('a bundler hash goes to recovery, only the mined transaction is posted', async () => {
+        const userOpHash = `0x${'2'.repeat(64)}`
+        const executed = `0x${'3'.repeat(64)}`
+        mockUserOpOutcome.mockResolvedValue({ executed })
+        mockSendMoney.mockImplementation(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'wallet', userOp: { userOpHash, nonce: '1' } })
+            return { userOpHash, receipt: null }
+        })
+        wrap(checkout())
+        await tapPay()
+        await waitFor(() =>
+            expect(mockRecordPayment).toHaveBeenCalledWith(expect.objectContaining({ txHash: executed }))
+        )
+        expect(mockRecordPayment).toHaveBeenCalledTimes(1)
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
+
     test('nothing is signed before the API gave this device the payment', async () => {
         const order: string[] = []
         mockHold.mockImplementation(async () => {
@@ -1045,6 +1229,11 @@ describe('KycGateCheckout, one device at a time', () => {
         await waitFor(() => expect(mockRecordPayment).toHaveBeenCalled())
         expect(order).toEqual(['hold', 'send'])
         expect(mockHold).toHaveBeenCalledWith(CHARGE, expect.any(String))
+        expect(mockSendMoney).toHaveBeenCalledWith(
+            expect.any(String),
+            '10',
+            expect.objectContaining({ unlockHoldId: mockHold.mock.calls[0][1] })
+        )
     })
 
     test('while another device pays, this one sends nothing and reads the account again', async () => {
@@ -1110,6 +1299,7 @@ describe('KycGateCheckout, one device at a time', () => {
             )
         }
         wrap(<Parent />)
+        fireEvent.click(await screen.findByText('Show deposit address'))
         await waitFor(() => expect(reads).toHaveBeenCalled())
         await new Promise((resolve) => setTimeout(resolve, 100))
         expect(reads).toHaveBeenCalledTimes(1)
@@ -1231,6 +1421,7 @@ describe('KycGateCheckout — PostHog analytics', () => {
                 method_available: 'external',
             })
         )
+        fireEvent.click(await screen.findByText('Show deposit address'))
         await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_QR_SHOWN))
 
         mockCreateFulfilmentAddress.mockResolvedValueOnce({ depositAddress: 'So1anaAddr1' })

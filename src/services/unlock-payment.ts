@@ -29,8 +29,11 @@ const HOLD_DECODER = customDecoder(`POST ${HOLD_PATH}`, (body) => {
  * The API lets one device of a person pay from the balance at a time. Asked for right before the payment is signed;
  * answers what is left to pay, or null while another payment is on its way.
  */
-export async function holdUnlockPayment(chargeId: string, holdId: string): Promise<{ amountUsd: string } | null> {
-    const body = JSON.stringify({ chargeId, holdId })
+export async function holdUnlockPayment(
+    chargeId: string,
+    holdId: string
+): Promise<{ amountUsd: string } | 'unsupported' | null> {
+    const body = JSON.stringify({ chargeId, holdId, version: 2 })
     const headers = { 'Content-Type': 'application/json' }
     try {
         return await decodeApiResponseOrThrow(
@@ -43,6 +46,7 @@ export async function holdUnlockPayment(chargeId: string, holdId: string): Promi
             }
         )
     } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return 'unsupported'
         if (error instanceof ApiError && error.status === 409) return null
         throw error
     }
@@ -51,5 +55,14 @@ export async function holdUnlockPayment(chargeId: string, holdId: string): Promi
 /** Gives the hold back: this device is sure that it sent nothing. */
 export async function releaseUnlockPayment(holdId: string): Promise<void> {
     const response = await apiFetch(`${HOLD_PATH}/${holdId}`, { method: 'DELETE' })
-    if (!response.ok) throw new Error('Failed to give the unlock payment back')
+    if (!response.ok && response.status !== 404) throw new Error('Failed to give the unlock payment back')
+}
+
+export async function bindUnlockOperation(chargeId: string, holdId: string, userOpHash: string): Promise<void> {
+    const response = await apiFetch(`${HOLD_PATH}/${holdId}/operation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chargeId, userOpHash }),
+    })
+    if (!response.ok) throw new Error('Could not reserve the operation')
 }

@@ -1596,6 +1596,7 @@
             "checkout": {
                 "title": "Pay {amount} to Peanut",
                 "payee": "Peanut",
+                "showAddress": "Show deposit address",
                 "fromBalance": "Pay {amount} from balance",
                 "balance": "Peanut balance: {balance}",
                 "confirming": "Confirming payment…",

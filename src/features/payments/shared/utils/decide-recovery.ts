@@ -125,13 +125,15 @@ export function decideRecovery({
         if (canRecord && order?.state === 'unbooked' && !recordTried) {
             return { action: 'RecoverRecord', txHash, ...found }
         }
+        // Checkout polls the individual ledger entries. Hand it the marker once recording was attempted.
+        if (send.paidUsdAtSend !== undefined && (recordTried || order?.state === 'settling')) return sent
         // A flow whose every tap opens a new order lets the payer start one;
         // a hold on it would block every later order for good.
         if (pastWaitWindow && newOrderPerSend) return { action: 'ReleaseSent', txHash, ...found }
         return pastWaitWindow || now + RECOVERY_INTERVAL_MS > deadline ? sent : { action: 'Wait', ...found }
     }
     // Nothing proved either way within a day: Pay comes back, with the warning.
-    if (pastWaitWindow) return { action: 'ReleaseWarned' }
+    if (pastWaitWindow && send.paidUsdAtSend === undefined) return { action: 'ReleaseWarned' }
     if (now + RECOVERY_INTERVAL_MS > deadline) return { action: 'RecoverTimeout', outcome: 'in-flight' }
     return { action: 'Wait' }
 }

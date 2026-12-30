@@ -1273,7 +1273,7 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
             const notHeld = new Error('This payment is no longer held on this device')
             const transport = jest.fn()
             mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
-                opts?.onBroadcastAttempt?.(OP)
+                await opts?.onBroadcastAttempt?.(OP)
                 transport()
                 return { userOpHash: OP.userOpHash, receipt: null }
             })

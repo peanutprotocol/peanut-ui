@@ -55,7 +55,8 @@ export const rhinoApi = {
     createRequestFulfilmentAddress: async (
         chainType: RhinoChainType,
         chargeId: string,
-        peanutWalletAddress?: string
+        peanutWalletAddress?: string,
+        holdId?: string
     ): Promise<CreateDepositAddressResponse> => {
         const response = await serverFetch('/rhino/request-fulfilment', {
             method: 'POST',
@@ -63,6 +64,7 @@ export const rhinoApi = {
                 type: chainType,
                 chargeId,
                 senderPeanutWalletAddress: peanutWalletAddress,
+                holdId,
             }),
         })
         if (!response.ok) {

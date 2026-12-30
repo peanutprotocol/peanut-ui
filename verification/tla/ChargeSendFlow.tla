@@ -17,7 +17,8 @@
    leave; the marker stays, so Send stays off and the next visit resumes. op = "dropped" means
    proven never to run: the op reverted, or another saved op of its nonce has a receipt. An op the
    bundler lost but that is still valid stays "inflight": nothing proves it.
-   A hold that no proof ends lasts one wait window (a day, the Age action); the next recovery after
+   Unlock payments and refunds require proof at every age. For other payments a hold that no proof
+   ends lasts one wait window (a day, the Age action); the next recovery after
    it offers Pay again with the existing "could not be confirmed, contact support if money left"
    error (ReleaseWarned). That is the only way Pay comes back without proof, and it never happens
    while the client knows a transfer that is not booked (op = "landed"): that hold keeps the
@@ -85,7 +86,7 @@ VARIABLES view,      \* the screen the user sees
           chainTxs,  \* transfers on chain for this one intent
           pending,   \* client marker the guard reads: a send for this intent may exist
           taps,
-          booked,    \* the backend recorded the payment: the charge is COMPLETED
+          booked,    \* for unlocks, a SUCCESSFUL payment for this transfer; otherwise the order is paid
           memOnly,   \* storage refused this attempt's marker; it lives in page memory only
           aged,      \* the marker is older than the wait window
           warned,    \* Pay came back without proof, with the warning
@@ -116,6 +117,10 @@ Init == /\ view = "input" /\ op = "none" /\ orphans = 0
         /\ degraded = FALSE /\ refused = FALSE /\ claimB = "none" /\ bLease = FALSE
 
 Gap(g) == Fixed /\ g \in Gaps
+
+\* An unlock marker has a settlement baseline. Only its own hash counts as booked.
+\* An unresolved wallet operation stays reserved across the wait window.
+Unlock == FALSE
 
 \* The marker goes: Pay comes back.
 ClearMarker == pending' = FALSE /\ bLease' = FALSE /\ aged' = FALSE /\ memOnly' = FALSE
@@ -211,7 +216,10 @@ SubmitAnswerAsRefusal ==
        /\ UNCHANGED <<chainTxs, taps, booked, Hist>>
 
 \* --- recordPayment outcomes ---
-RecordOk == /\ view = "recording" /\ view' = "status" /\ booked' = TRUE /\ ClearMarker
+RecordOk == /\ view = "recording"
+            /\ IF Unlock
+                  THEN /\ view' = "recovering" /\ UNCHANGED <<booked, pending, bLease, aged, memOnly>>
+                  ELSE /\ view' = "status" /\ booked' = TRUE /\ ClearMarker
             /\ UNCHANGED <<op, orphans, chainTxs, taps, Hist>>
 \* MutationResponseTimeoutError: the only error dev routes to recovery. The
 \* backend may have booked the payment before the answer was lost.
@@ -238,12 +246,12 @@ Recover == /\ view = "recovering"
            /\ ClearMarker /\ Abandon
            /\ UNCHANGED <<chainTxs, taps, booked, Hist>>
 
-\* Fixed: money moved and the charge is unbooked; recovery records the hash
-\* (the backend answers a repeated hash idempotently) and it books. It books as
-\* soon as one saved op executed, also while another op still runs: every
-\* saved op pays the same order, which books once.
+\* Recording a recovered unlock hash can leave the payment pending. Only a
+\* subsequent charge read can prove that this transfer booked.
 RecoverRecord == /\ Fixed /\ view = "recovering" /\ op = "landed" /\ ~booked
-                 /\ booked' = TRUE /\ view' = "status" /\ ClearMarker
+                 /\ IF Unlock THEN /\ booked' \in BOOLEAN
+                                   /\ UNCHANGED <<view, pending, bLease, aged, memOnly>>
+                              ELSE /\ booked' = TRUE /\ view' = "status" /\ ClearMarker
                  /\ UNCHANGED <<op, orphans, chainTxs, taps, Hist>>
 
 \* UnknownByAge: past the wait window, the charge read and the chain reads
@@ -266,7 +274,7 @@ RecoverNonceSpent == /\ Gap("SpentNonce") /\ view = "recovering" /\ op = "landed
 \* resumes. SentDeadline deleted the marker when the money had moved. Past
 \* the wait window the fix does not wait: ReleaseWarned ends it, unless a
 \* known transfer is unbooked: that one stays here, at any age.
-RecoverTimeout == /\ Fixed /\ view = "recovering" /\ (~aged \/ KnownUnbooked \/ Gap("PermanentHold"))
+RecoverTimeout == /\ Fixed /\ view = "recovering" /\ (~aged \/ Unlock \/ KnownUnbooked \/ Gap("PermanentHold"))
                   /\ view' = "confirming"
                   /\ IF Gap("SentDeadline") /\ chainTxs > 0 /\ ~booked
                         THEN ClearMarker ELSE UNCHANGED <<pending, bLease, aged, memOnly>>
@@ -282,7 +290,7 @@ Age == /\ Fixed /\ pending /\ ~aged /\ aged' = TRUE
 \* drops the marker and shows Pay with `errors.externalPaymentNotConfirmed`.
 \* An op still in flight keeps going, untracked. KnownHashByAge released a
 \* known unbooked transfer too.
-ReleaseWarned == /\ Fixed /\ ~Gap("PermanentHold") /\ view = "recovering" /\ aged /\ ~Proof
+ReleaseWarned == /\ Fixed /\ ~Unlock /\ ~Gap("PermanentHold") /\ view = "recovering" /\ aged /\ ~Proof
                  /\ (~KnownUnbooked \/ Gap("KnownHashByAge"))
                  /\ view' = "input" /\ warned' = TRUE /\ ClearMarker /\ Abandon
                  /\ UNCHANGED <<chainTxs, taps, booked, degraded, refused, claimB>>
@@ -368,6 +376,9 @@ NoRetryWhileMoneyMayExist ==
 \* Once the client knows a transfer the order has not booked, Pay stays off:
 \* no warning excuses a second send. Only a marker storage refused loses it.
 NoPayAfterKnownTransfer == (view \in {"input", "error"} /\ KnownUnbooked) => (~CanTap \/ degraded)
+
+\* A recorded or aged unlock still needs proof before recovery can drop its marker.
+UnlockNeedsProof == Unlock /\ ~degraded /\ (op = "inflight" \/ KnownUnbooked) => pending
 
 \* Storage that refuses the marker never stops a payment.
 PayNeverRefusedForStorage == ~refused

@@ -99,6 +99,28 @@ it('a lost answer after the broadcast is read back from the chain and booked: no
     unmount()
 })
 
+it('an ambiguous unlock send without a saved operation survives a reload and the wait window', async () => {
+    const first = render()
+    await act(async () => {
+        const send = first.result.current
+        expect(send.claim()).toBe(true)
+        send.begin('unlock', undefined, 0)
+        expect(send.mayHaveSent(markSpendMayHaveBroadcast(new Error('timeout')))).toBe(true)
+        const recovery = send.recover()
+        await jest.advanceTimersByTimeAsync(65_000)
+        expect(await recovery).toBe('in-flight')
+    })
+    first.unmount()
+    jest.advanceTimersByTime(24 * 60 * 60 * 1000)
+    const second = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(65_000)
+    })
+    expect(second.result.current.isPending).toBe(true)
+    expect(second.result.current.claim()).toBe(false)
+    expect(setters.setError).not.toHaveBeenCalled()
+})
+
 it('an order its owner books ends as sent while the owner settles it, and keeps the payment off', async () => {
     const { result, unmount } = render({ books: false })
     readOrder.mockResolvedValue({ state: 'settling', txHash: '0xcard' })
