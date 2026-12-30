@@ -60,6 +60,21 @@ it('keeps "on its way" through a remount of the same step', () => {
     expect(result.bankSent).toEqual({ usd: 40 })
 })
 
+// a refreshed Pix payment mounts before its amount is known
+it('keeps it through a refresh that loads the amount after the balance', () => {
+    sendTransfer().unmount()
+    const view = render(<Place {...short} targetUsd={0} step="ana:" />)
+    expect(result.bankSent).toBeUndefined()
+    view.rerender(<Place {...short} />)
+    expect(result.bankSent).toEqual({ usd: 40 })
+})
+
+it('shows no transfer on a place without a target', () => {
+    const view = sendTransfer()
+    view.rerender(<Place {...short} targetUsd={0} spendableUsd={undefined} balanceSettled={false} />)
+    expect(result.bankSent).toBeUndefined()
+})
+
 it('keeps a non-dollar transfer unnamed', () => {
     render(<Place {...short} />)
     act(() => result.openAddMoney())

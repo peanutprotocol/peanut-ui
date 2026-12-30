@@ -68,9 +68,19 @@ const mockSearchParams = new Map<string, string>()
 // the add-money drawer has its own suites; these cover the page states
 const mockOpenAddMoney = jest.fn()
 const mockAddMoneyUrlState = jest.fn()
+const mockAddMoneyStep = jest.fn()
 jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
-    useAddMoneyAction: ({ urlState }: { urlState: Record<string, string | undefined> }) => {
+    useAddMoneyAction: ({
+        urlState,
+        targetUsd,
+        step,
+    }: {
+        urlState: Record<string, string | undefined>
+        targetUsd: number
+        step: string
+    }) => {
         mockAddMoneyUrlState(urlState)
+        if (targetUsd > 0) mockAddMoneyStep(step)
         return {
             gapUsd: undefined,
             openAddMoney: mockOpenAddMoney,
@@ -1129,6 +1139,16 @@ describe('GROUP 2: Payment Form States', () => {
         mockUsdScale = 0.05
         fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '0.05' } })
         await waitFor(() => expect(screen.getByText(/must be at least/i)).toBeInTheDocument())
+    })
+
+    // a step that changes once the price is in drops the saved "transfer on its way" note after a refresh
+    test("a code with its own amount names the same Add money step from the price's first render", async () => {
+        mockAddMoneyStep.mockClear()
+        setupMantecaPayment()
+        renderQrPay({ qrCode: 'pix://payment?id=123', type: 'PIX', t: '1' })
+        await screen.findByText('PIX Merchant')
+        await waitFor(() => expect(screen.getByTestId('amount-field')).toHaveValue('92'))
+        expect([...new Set(mockAddMoneyStep.mock.calls.flat())]).toEqual(['qr:1:92'])
     })
 
     // TASK-26213: `amount` is dollars on every other money screen; this field is in reais

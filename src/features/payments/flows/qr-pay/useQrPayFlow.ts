@@ -1705,12 +1705,15 @@ export function useQrPayFlowController(
      * for a tap. The typed local amount rides the way back from a bank page or /verify; a fixed one
      * comes from the code.
      */
+    // a code's own amount reaches the field one render after its price: the step names it from the start, or the
+    // saved transfer note reads as another payment's and is dropped
+    const codeLocalAmount = isPixPay ? pixPayFixedBrl : paymentLock?.code ? paymentLock.paymentAssetAmount : undefined
     const addMoney = useAddMoneyAction({
         place: 'qr_pay',
         targetUsd: usdAmount ? addMoneyTargetUsd(usdAmount) : 0,
         spendableUsd: balance === undefined ? undefined : Number(formatUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS)),
         balanceSettled: isSpendableBalanceSettled,
-        step: `qr:${timestamp ?? ''}:${currencyAmount ?? ''}`,
+        step: `qr:${timestamp ?? ''}:${currencyAmount ?? codeLocalAmount ?? ''}`,
         urlState: { localAmount: amountFixed ? undefined : currencyAmount || undefined },
     })
     addingMoneyRef.current = addMoney.isOpen || !!addMoney.bankSent
