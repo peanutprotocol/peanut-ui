@@ -902,6 +902,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/badge/wrapped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "WRAPPED_2026_DUAL" | "WRAPPED_2026_CRYPTO" | "WRAPPED_2026_REGULAR" | "WRAPPED_2026_RELAY" | "WRAPPED_2026_HOST" | "WRAPPED_2026_PASSPORT" | "WRAPPED_2026_SWITCH" | "WRAPPED_2026_TAP" | "WRAPPED_2026_QR" | "WRAPPED_2026_DEBUT" | "WRAPPED_2026_MUTUAL" | "WRAPPED_2026_ROUTES" | "WRAPPED_2026_MOVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "awarded": true
+                         *     }
+                         */
+                        "application/json": {
+                            awarded: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/badges/art/{file}": {
         parameters: {
             query?: never;

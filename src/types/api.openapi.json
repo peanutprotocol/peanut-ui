@@ -1779,6 +1779,76 @@
 				}
 			}
 		},
+		"/badge/wrapped": {
+			"post": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"code": {
+										"enum": [
+											"WRAPPED_2026_DUAL",
+											"WRAPPED_2026_CRYPTO",
+											"WRAPPED_2026_REGULAR",
+											"WRAPPED_2026_RELAY",
+											"WRAPPED_2026_HOST",
+											"WRAPPED_2026_PASSPORT",
+											"WRAPPED_2026_SWITCH",
+											"WRAPPED_2026_TAP",
+											"WRAPPED_2026_QR",
+											"WRAPPED_2026_DEBUT",
+											"WRAPPED_2026_MUTUAL",
+											"WRAPPED_2026_ROUTES",
+											"WRAPPED_2026_MOVE"
+										],
+										"type": "string"
+									}
+								},
+								"required": [
+									"code"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"awarded": true
+								},
+								"schema": {
+									"properties": {
+										"awarded": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"awarded"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/badges/art/{file}": {
 			"get": {
 				"description": "Redirects to the badge art file in the configured bucket. Unknown names get 404.",
