@@ -478,7 +478,10 @@ describe('HomeActionDrawers', () => {
         expect(last.searchParams.get('returnTo')).toBeNull()
     })
 
-    it('opens the request drawer with both share actions and routes each on click', async () => {
+    it.each([
+        ['link', '/request', 'bank'],
+        ['bank', '/add-money?method=bank', 'link'],
+    ])('routes the first request action (%s) and ignores the other during dismissal', async (first, path, other) => {
         const urlUpdates: UrlUpdateEvent[] = []
         renderWithUrl('?drawer=request', (e) => urlUpdates.push(e))
 
@@ -490,13 +493,14 @@ describe('HomeActionDrawers', () => {
         expect(screen.getByText('shareBankDetailsDescription')).toHaveClass('whitespace-normal')
         expect(screen.getByText('shareBankDetailsDescription')).not.toHaveClass('truncate')
 
-        fireEvent.click(screen.getByTestId('home-drawer-request-share-link'))
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/request'))
-        // the drawer param is cleared before routing, so browser-back lands on a closed home
+        const second = screen.getByTestId(`home-drawer-request-share-${other}`)
+        fireEvent.click(screen.getByTestId(`home-drawer-request-share-${first}`))
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith(path))
+        // The closed sheet can remain mounted during its exit. Back must land on Home.
         expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
-
-        fireEvent.click(screen.getByTestId('home-drawer-request-share-bank'))
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank'))
+        expect(second.closest('[inert]')).not.toBeNull()
+        fireEvent.click(second)
+        expect(mockPush).toHaveBeenCalledTimes(1)
     })
 
     it('drops the bank-details row from the request drawer while get-paid is off', () => {
