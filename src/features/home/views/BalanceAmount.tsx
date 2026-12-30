@@ -4,22 +4,24 @@ import { useContext, useLayoutEffect, useRef } from 'react'
 import { useHomeVisible } from '../useHomeVisible'
 import { canAnimate, currentMotion, HomeMotion, timing } from '@/components/Global/AppShell/motion'
 
-export function BalanceAmount({ value, hidden, stale }: { value: string; hidden: boolean; stale: boolean }) {
+export function BalanceAmount({ value, hidden, settled }: { value: string; hidden: boolean; settled: boolean }) {
     const isVisible = useHomeVisible()
     const memory = useContext(HomeMotion)
     const incoming = useRef<HTMLSpanElement>(null)
     const outgoing = useRef<HTMLSpanElement>(null)
     const moving = useRef(false)
     useLayoutEffect(() => {
-        if (!memory) return
+        if (!memory || hidden || !isVisible) {
+            moving.current = false
+            if (memory && hidden) delete memory.balance
+            return
+        }
+        // A second push can start a refresh mid-animation. Keep the interruption
+        // through that read so the next confirmed amount appears immediately.
+        if (!settled) return
         const previous = memory.balance
         const interrupted = moving.current
         moving.current = false
-        if (hidden) {
-            delete memory.balance
-            return
-        }
-        if (stale || !isVisible) return
         memory.balance = value
         const next = incoming.current
         const old = outgoing.current
@@ -45,7 +47,7 @@ export function BalanceAmount({ value, hidden, stale }: { value: string; hidden:
         preference.addEventListener('change', stop)
         enter.onfinish = stop
         return clear
-    }, [value, hidden, stale, memory, isVisible])
+    }, [value, hidden, settled, memory, isVisible])
 
     return (
         <span className="relative text-heading-xl text-foreground-primary">

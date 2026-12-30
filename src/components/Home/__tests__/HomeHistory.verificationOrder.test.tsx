@@ -13,7 +13,13 @@ import type { ActivityStatusRow } from '@/features/home/homeVerification'
 import { HomeMotion } from '@/components/Global/AppShell/motion'
 import HomeHistory from '../HomeHistory'
 
-let mockHistory: { data: { entries: HistoryEntry[] }; isLoading: false; isError: boolean; error: Error | null }
+let mockHistory: {
+    dataUpdatedAt?: number
+    data: { entries: HistoryEntry[] }
+    isLoading: false
+    isError: boolean
+    error: Error | null
+}
 let mockRows: ActivityStatusRow[] = []
 let mockLiveEntries: HistoryEntry[] = []
 let mockOnHistoryEntry: (entry: HistoryEntry) => void
@@ -59,8 +65,8 @@ jest.mock('@/components/TransactionDetails/transactionTransformer', () => ({
 }))
 jest.mock('@/components/TransactionDetails/TransactionCard', () => ({
     __esModule: true,
-    default: ({ transaction, arriving }: { transaction: { id: string }; arriving?: boolean }) => (
-        <div data-testid="activity" data-arriving={arriving}>
+    default: ({ transaction, arriving }: { transaction: { id: string; status: string }; arriving?: boolean }) => (
+        <div data-testid="activity" data-status={transaction.status} data-arriving={arriving}>
             {transaction.id}
         </div>
     ),
@@ -129,9 +135,10 @@ function activityFeed(client = new QueryClient()) {
             rows = [],
             error = null,
             onHome = true,
-        }: { rows?: ActivityStatusRow[]; error?: Error | null; onHome?: boolean } = {}
+            read,
+        }: { read?: number; rows?: ActivityStatusRow[]; error?: Error | null; onHome?: boolean } = {}
     ) {
-        mockHistory = { data: { entries }, isLoading: false, isError: !!error, error }
+        mockHistory = { dataUpdatedAt: read, data: { entries }, isLoading: false, isError: !!error, error }
         mockRows = rows
         return (
             <QueryClientProvider client={client}>
@@ -270,6 +277,28 @@ it('keeps the latest status when two updates for one payment carry its original 
         mockLiveEntries = [completed, pending]
         view.rerender(feed([pending]))
         await waitFor(() => expect(screen.getByText('new deposit')).toHaveAttribute('data-arriving', 'true'))
+        expect(screen.getAllByTestId('activity')).toHaveLength(1)
+    } finally {
+        mockLiveEntries = []
+    }
+})
+
+it.each([
+    ['PENDING', 'COMPLETED', 'true'],
+    ['COMPLETED', 'REFUNDED', 'false'],
+])('a newer server response replaces a %s push with %s', async (pushed, actual, arrive) => {
+    const original = payment('card', '2026-11-30T12:00:00.000Z')
+    const event = { ...original, status: pushed } as HistoryEntry
+    const feed = activityFeed()
+    const page = render(feed([], { read: 1 }))
+    try {
+        mockOnHistoryEntry(event)
+        mockLiveEntries = [event]
+        page.rerender(feed([], { read: 1 }))
+        await waitFor(() => expect(screen.getByText('card')).toHaveAttribute('data-status', pushed.toLowerCase()))
+        page.rerender(feed([{ ...original, status: actual } as HistoryEntry], { read: 2 }))
+        await waitFor(() => expect(screen.getByText('card')).toHaveAttribute('data-status', actual.toLowerCase()))
+        expect(screen.getByText('card')).toHaveAttribute('data-arriving', arrive)
         expect(screen.getAllByTestId('activity')).toHaveLength(1)
     } finally {
         mockLiveEntries = []

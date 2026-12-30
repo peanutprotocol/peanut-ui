@@ -34,6 +34,7 @@ export function HomePage() {
         isUserLive,
         address,
         username,
+        userId,
         showWrapped,
         isActivated,
         isIdentityVerified,
@@ -42,6 +43,7 @@ export function HomePage() {
         totalBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
+        isBalanceSettled,
         isBalanceUnavailable,
         isBalanceRetrying,
         retryBalance,
@@ -76,6 +78,7 @@ export function HomePage() {
                     balance={totalBalance}
                     isFetching={isFetchingSpendableBalance}
                     isStale={isSpendableBalanceStale}
+                    isSettled={isBalanceSettled}
                     isUnavailable={isBalanceUnavailable}
                     isRetrying={isBalanceRetrying}
                     onRetry={retryBalance ? () => void retryBalance() : undefined}
@@ -84,7 +87,9 @@ export function HomePage() {
                 />
                 <div className="flex flex-col gap-2">
                     <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
+                    {/* A different account must start with an empty socket buffer. */}
                     <HomeHistory
+                        key={userId}
                         onHome
                         activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}

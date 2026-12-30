@@ -14,9 +14,9 @@ import { useAuth } from '@/context/authContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { useTranslations } from 'next-intl'
-import { useHomeVisible } from '@/features/home/useHomeVisible'
+import { useActivityArrival } from '@/features/home/useActivityArrival'
 import { HomeMotion } from '@/components/Global/AppShell/motion'
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { twMerge } from '@/utils/tw'
 import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
@@ -26,7 +26,7 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
-import { completeHistoryEntry } from '@/utils/history.utils'
+import { completeHistoryEntry, dedupeHistoryEntriesByUuid } from '@/utils/history.utils'
 import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid } from './homeHistory.utils'
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -79,6 +79,7 @@ const HomeHistory = ({
     const filterMutualTxs = username !== user?.user.username
     const {
         data: historyData,
+        dataUpdatedAt,
         isLoading,
         isError,
         error,
@@ -118,10 +119,14 @@ const HomeHistory = ({
     // The list itself is unaffected: it still comes from useTransactionHistory
     // above, keyed on `username` with filterMutualTxs, which is what makes a
     // profile show transactions mutual to the viewer.
+    // A socket snapshot is only newer than the read it interrupted. Give the
+    // next successful response precedence for the same ID, including refunds.
+    const readAtPush = useRef(new WeakMap<HistoryEntry, number>())
     const { historyEntries: wsHistoryEntries } = useWebSocket({
         username: user?.user.username ?? undefined,
         onHistoryEntry: useCallback(
             (entry: HistoryEntry) => {
+                readAtPush.current.set(entry, dataUpdatedAt)
                 const kind = entry.extraData?.kind as IntentKind | undefined
                 const status = entry.status?.toUpperCase()
                 const isCompleted = status === 'COMPLETED' || (kind === 'ONRAMP' && status === 'PAYMENT_PROCESSED')
@@ -137,7 +142,7 @@ const HomeHistory = ({
                 // / WITHDRAW / PERK_REWARD / etc — every WS-broadcast event.
                 queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
             },
-            [fetchBalance, queryClient]
+            [dataUpdatedAt, fetchBalance, queryClient]
         ),
         onKycStatusUpdate: useCallback(
             async (newStatus: string) => {
@@ -194,8 +199,6 @@ const HomeHistory = ({
     // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
     const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
     const memory = useContext(HomeMotion)
-    const isVisible = useHomeVisible()
-    const [arrival, setArrival] = useState<string>()
 
     useEffect(() => {
         if (!isLoading && historyData?.entries) {
@@ -227,14 +230,14 @@ const HomeHistory = ({
                     })
                 }
 
-                // The socket prepends updates. When two carry the same payment time,
-                // apply the later message last so an old pending row cannot erase settlement.
-                const sortedWsEntries = [...liveEntries]
-                    .reverse()
-                    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-
-                // Process WebSocket entries through completeHistoryEntry to format amounts correctly
-                for (const wsEntry of sortedWsEntries) {
+                // The socket prepends messages. Keep its most recent one per
+                // transaction even when all updates carry the same payment time.
+                for (const wsEntry of dedupeHistoryEntriesByUuid(liveEntries)) {
+                    if (
+                        readAtPush.current.get(wsEntry) !== dataUpdatedAt &&
+                        historyData.entries.some((entry) => entry.uuid === wsEntry.uuid)
+                    )
+                        continue
                     // Check cancellation before processing each entry
                     if (cancelled) return
 
@@ -295,7 +298,7 @@ const HomeHistory = ({
             }
         }
         return undefined
-    }, [historyData, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
+    }, [historyData, dataUpdatedAt, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
 
     // Memoize per-row drawer projection — `mapTransactionDataForDrawer`
     // dispatches a strategy + builds derived view-model state per call;
@@ -323,47 +326,12 @@ const HomeHistory = ({
         return m
     }, [recentEntries])
 
-    // Use the same mapped status as the receipt. A settled bank deposit can say PAYMENT_PROCESSED.
-    useLayoutEffect(() => {
-        if (!onHome || !isVisible || !memory || !isViewingOwnHistory || isLoading || isError || !recentEntries) {
-            setArrival(undefined)
-            return
-        }
-        const seen = new Set<string>()
-        for (const [id, row] of drawerByUuid) {
-            if (row.transactionDetails.status === 'completed') seen.add(id)
-        }
-        const visible = combinedEntries.map((row) => row.uuid).filter((id) => seen.has(id))
-        // A pending deposit can settle below a newer payment.
-        const previous = memory.activity
-        const first = previous && visible.find((id) => !previous.has(id))
-        // A refresh may drop a settled payment and bring it back. Keep at most two pages of IDs.
-        for (const id of previous ?? []) {
-            if (seen.size >= 2 * RECENT_ACTIVITY_FETCH_LIMIT) break
-            seen.add(id)
-        }
-        memory.activity = seen
-        setArrival((current) => first ?? (current && visible.includes(current) ? current : undefined))
-    }, [
-        onHome,
-        isVisible,
-        memory,
-        isViewingOwnHistory,
-        isLoading,
-        isError,
-        recentEntries,
-        combinedEntries,
+    const { arrival, onAnimationEnd } = useActivityArrival(
+        onHome && isViewingOwnHistory ? memory : null,
+        isLoading || isError ? undefined : recentEntries,
         drawerByUuid,
-    ])
-
-    useLayoutEffect(() => {
-        if (!arrival) return
-        const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-        const clear = () => setArrival(undefined)
-        if (!preference || preference.matches) return clear()
-        preference.addEventListener('change', clear)
-        return () => preference.removeEventListener('change', clear)
-    }, [arrival])
+        RECENT_ACTIVITY_LIMIT
+    )
 
     const activityHeader = !isViewingOwnHistory ? (
         <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
@@ -504,12 +472,7 @@ const HomeHistory = ({
             )}
             {activityHeader}
             {/* container for the transaction cards */}
-            <div
-                className="h-full w-full"
-                onAnimationEnd={(event) => {
-                    if (event.animationName === 'app-arrival') setArrival(undefined)
-                }}
-            >
+            <div className="h-full w-full" onAnimationEnd={onAnimationEnd}>
                 {/* map over the latest entries and render transactioncard */}
                 {combinedEntries.map((item, index) => {
                     const position = getCardPosition(index, combinedEntries.length)

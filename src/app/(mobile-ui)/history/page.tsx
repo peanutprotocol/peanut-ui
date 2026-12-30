@@ -26,10 +26,10 @@ import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import React, { useEffect, useMemo } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
-import { TRANSACTIONS } from '@/constants/query.consts'
+import { applyActivityUpdate, ACTIVITY_PAGE_SIZE } from '@/features/home/applyActivityUpdate'
 import type { HistoryEntry, HistoryResponse } from '@/hooks/useTransactionHistory'
 import { AccountType } from '@/interfaces/interfaces'
 import { completeHistoryEntry, dedupeHistoryEntriesByUuid } from '@/utils/history.utils'
@@ -39,6 +39,7 @@ import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { displayableBadges } from '@/constants/badges.consts'
 import { getUserPreferences } from '@/utils/general.utils'
 import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
+import { useActivityArrival } from '@/features/home/useActivityArrival'
 import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
 import { isVerificationActivityEntry, mergeVerificationRows } from '@/features/home/verificationActivityEntry'
 
@@ -97,7 +98,7 @@ const HistoryPage = () => {
         refetch,
     } = useTransactionHistory({
         mode: 'infinite',
-        limit: 20,
+        limit: ACTIVITY_PAGE_SIZE,
     })
     // the account and card rows Home shows, so a row stays in Activity after newer ones pass it (TASK-25133)
     const verificationRows = useVerificationActivityRows(true)
@@ -119,8 +120,6 @@ const HistoryPage = () => {
     useWebSocket({
         username: user?.user.username ?? undefined,
         onHistoryEntry: async (newEntry) => {
-            console.log('[History] New transaction received via WebSocket:', newEntry)
-
             // Process the entry through completeHistoryEntry to format amounts and add computed fields
             // This ensures WebSocket entries match the format of API-fetched entries
             let completedEntry
@@ -155,37 +154,7 @@ const HistoryPage = () => {
                 }
             }
 
-            // Update TanStack Query cache with processed transaction
-            queryClient.setQueryData<InfiniteData<HistoryResponse>>(
-                [TRANSACTIONS, 'infinite', { limit: 20 }],
-                (oldData) => {
-                    if (!oldData) return oldData
-
-                    // Check if entry exists on ANY page to prevent duplicates
-                    const existsAnywhere = oldData.pages.some((p) =>
-                        p.entries.some((e) => e.uuid === completedEntry.uuid)
-                    )
-
-                    if (existsAnywhere) {
-                        console.log('[History] Duplicate transaction ignored:', completedEntry.uuid)
-                        return oldData
-                    }
-
-                    // Add new entry to the first page
-                    return {
-                        ...oldData,
-                        pages: oldData.pages.map((page, index) => {
-                            if (index === 0) {
-                                return {
-                                    ...page,
-                                    entries: [completedEntry, ...page.entries],
-                                }
-                            }
-                            return page
-                        }),
-                    }
-                }
-            )
+            applyActivityUpdate(queryClient, completedEntry)
 
             // Invalidate balance query to refresh it (scoped to user's wallet address)
             const walletAddress = user?.accounts.find(
@@ -263,6 +232,13 @@ const HistoryPage = () => {
         }
         return m
     }, [combinedAndSortedEntries])
+
+    const memory = useMemo(() => (userId ? {} : null), [userId])
+    const { arrival, onAnimationEnd } = useActivityArrival(
+        memory,
+        isLoading || isError ? undefined : historyData?.pages[0]?.entries,
+        drawerByUuid
+    )
 
     if (isLoading && combinedAndSortedEntries.length === 0) {
         return (
@@ -343,7 +319,7 @@ const HistoryPage = () => {
                     ) : undefined
                 }
             />
-            <div className="h-full w-full">
+            <div className="h-full w-full" onAnimationEnd={onAnimationEnd}>
                 {combinedAndSortedEntries.map((item, index) => {
                     const itemDate = item.timestamp ? new Date(item.timestamp) : null
                     const currentGroupHeaderKey = groupKeyOf(item.timestamp)
@@ -391,6 +367,9 @@ const HistoryPage = () => {
                                     return (
                                         <TransactionCard
                                             type={transactionCardType}
+                                            arriving={
+                                                arrival === item.uuid && transactionDetails.status === 'completed'
+                                            }
                                             name={transactionDetails.userName}
                                             amount={transactionDetails.amount ? Number(transactionDetails.amount) : 0}
                                             status={transactionDetails.status}

@@ -9,9 +9,9 @@ jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: mockUserId && { user: { userId: mockUserId } } }),
 }))
 
-const amount = (memory: HomeMemory, value: string, hidden = false, stale = false) => (
+const amount = (memory: HomeMemory, value: string, hidden = false, settled = true) => (
     <HomeMotion.Provider value={memory}>
-        <BalanceAmount value={value} hidden={hidden} stale={stale} />
+        <BalanceAmount value={value} hidden={hidden} settled={settled} />
     </HomeMotion.Provider>
 )
 
@@ -39,7 +39,7 @@ describe('Home balance', () => {
         const memory = {}
         const first = render(amount(memory, '100'))
         first.rerender(amount(memory, '100'))
-        first.rerender(amount(memory, '90', false, true))
+        first.rerender(amount(memory, '90', false, false))
         expect(animate).not.toHaveBeenCalled()
         first.unmount()
         const home = render(amount(memory, '75'))
@@ -53,10 +53,35 @@ describe('Home balance', () => {
         for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
     })
 
+    it('shows a provisional total without animating from it when both reads settle', () => {
+        const memory: HomeMemory = {}
+        const home = render(amount(memory, '100'))
+        home.rerender(amount(memory, '80', false, false))
+        expect(home.container.textContent).toBe('80')
+        expect(memory.balance).toBe('100')
+        expect(animate).not.toHaveBeenCalled()
+        home.rerender(amount(memory, '75'))
+        expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
+        expect(screen.getByText('75')).toHaveAttribute('aria-live', 'polite')
+        expect(memory.balance).toBe('75')
+        expect(animate).toHaveBeenCalledTimes(2)
+    })
+
+    it('snaps if another update starts a wallet refresh during the first animation', () => {
+        const memory: HomeMemory = {}
+        const home = render(amount(memory, '100'))
+        home.rerender(amount(memory, '90'))
+        home.rerender(amount(memory, '90', false, false))
+        home.rerender(amount(memory, '75'))
+        expect(home.container.textContent).toBe('75')
+        expect(memory.balance).toBe('75')
+        expect(animate).toHaveBeenCalledTimes(2)
+    })
+
     it('keeps Home across a separate payment layout but forgets it on account change and sign-out', () => {
         const session = (value?: string) => (
             <HomeMotionProvider>
-                {value ? <BalanceAmount value={value} hidden={false} stale={false} /> : <div>Payment</div>}
+                {value ? <BalanceAmount value={value} hidden={false} settled /> : <div>Payment</div>}
             </HomeMotionProvider>
         )
         mockUserId = 'first'

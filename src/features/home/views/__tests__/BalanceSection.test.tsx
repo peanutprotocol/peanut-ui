@@ -35,6 +35,7 @@ const renderSection = (
             addMoneyEntry={addMoneyEntry}
             {...pill}
             balance={balance}
+            isSettled
             isFetching={false}
             isHidden={isHidden}
             onToggleVisibility={() => {}}
@@ -154,6 +155,7 @@ describe('BalanceSection unavailable and updating states', () => {
             <BalanceSection
                 isVerified
                 balance={undefined}
+                isSettled
                 isFetching={false}
                 isUnavailable
                 isRetrying={false}
@@ -177,6 +179,7 @@ describe('BalanceSection unavailable and updating states', () => {
         render(
             <BalanceSection
                 balance={undefined}
+                isSettled
                 isFetching={false}
                 isUnavailable
                 isRetrying
@@ -196,6 +199,7 @@ describe('BalanceSection unavailable and updating states', () => {
         render(
             <BalanceSection
                 balance={420_000_000n}
+                isSettled
                 isFetching={false}
                 isStale
                 isUnavailable={false}
@@ -216,6 +220,7 @@ describe('BalanceSection unavailable and updating states', () => {
         render(
             <BalanceSection
                 balance={420_000_000n}
+                isSettled
                 isFetching={false}
                 isStale
                 isUnavailable

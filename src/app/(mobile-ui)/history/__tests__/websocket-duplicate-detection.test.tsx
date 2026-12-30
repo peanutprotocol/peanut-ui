@@ -5,6 +5,8 @@
  * - Duplicate transactions should be ignored to prevent showing same transaction twice
  */
 
+import { applyActivityUpdate } from '@/features/home/applyActivityUpdate'
+import type { HistoryEntry as AppEntry } from '@/hooks/useTransactionHistory'
 import { QueryClient } from '@tanstack/react-query'
 import type { InfiniteData } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
@@ -34,32 +36,24 @@ describe('History Page - WebSocket Duplicate Detection', () => {
         })
     })
 
-    // Simulate the WebSocket handler logic for adding new entries
-    const handleNewHistoryEntry = (newEntry: HistoryEntry, limit: number = 20) => {
-        queryClient.setQueryData<InfiniteData<HistoryResponse>>([TRANSACTIONS, 'infinite', { limit }], (oldData) => {
-            if (!oldData) return oldData
+    const handleNewHistoryEntry = (entry: HistoryEntry) =>
+        applyActivityUpdate(queryClient, entry as unknown as AppEntry)
 
-            // Add new entry to the first page (with duplicate check)
-            return {
-                ...oldData,
-                pages: oldData.pages.map((page, index) => {
-                    if (index === 0) {
-                        // Check if entry already exists to prevent duplicates
-                        const isDuplicate = page.entries.some((entry) => entry.uuid === newEntry.uuid)
-                        if (isDuplicate) {
-                            console.log('[History] Duplicate transaction ignored:', newEntry.uuid)
-                            return page
-                        }
-                        return {
-                            ...page,
-                            entries: [newEntry, ...page.entries],
-                        }
-                    }
-                    return page
-                }),
-            }
-        })
-    }
+    it.each(['COMPLETED', 'PENDING'])(
+        'refreshes a %s row on an older page without duplicating or rewriting it',
+        (status) => {
+            const key = [TRANSACTIONS, 'infinite', { limit: 20 }]
+            const row = { uuid: 'older', status, type: 'SEND', amount: '3', timestamp: '2026-12-01' }
+            const pages = [
+                { entries: [], hasMore: true },
+                { entries: [row], hasMore: false },
+            ]
+            queryClient.setQueryData(key, { pages, pageParams: [undefined, 'page-two'] })
+            handleNewHistoryEntry({ ...row, status: 'COMPLETED', amount: '4' })
+            expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+            expect(queryClient.getQueryData<InfiniteData<HistoryResponse>>(key)?.pages).toEqual(pages)
+        }
+    )
 
     describe('Duplicate Detection', () => {
         it('should add new transaction when UUID is unique', () => {
@@ -139,8 +133,6 @@ describe('History Page - WebSocket Duplicate Detection', () => {
                 amount: '15',
             }
 
-            const consoleLogSpy = jest.spyOn(console, 'log').mockImplementation()
-
             handleNewHistoryEntry(duplicateEntry)
 
             // Verify entry was NOT added
@@ -153,10 +145,7 @@ describe('History Page - WebSocket Duplicate Detection', () => {
             expect(updatedData?.pages[0].entries).toHaveLength(2) // Still only 2 entries
             expect(updatedData?.pages[0].entries[0].uuid).toBe('tx-1') // Original entry unchanged
 
-            // Verify duplicate was logged
-            expect(consoleLogSpy).toHaveBeenCalledWith('[History] Duplicate transaction ignored:', 'tx-1')
-
-            consoleLogSpy.mockRestore()
+            expect(queryClient.getQueryState([TRANSACTIONS, 'infinite', { limit: 20 }])?.isInvalidated).toBe(true)
         })
 
         it('should handle multiple pages correctly', () => {

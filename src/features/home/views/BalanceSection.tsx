@@ -27,6 +27,7 @@ interface BalanceSectionProps {
     isVerified?: boolean
     balance: bigint | undefined
     isFetching: boolean
+    isSettled: boolean
     /** balance is the last-known-good while the live sum is refreshing or failed —
      *  dim it and show an updating status rather than asserting it as current */
     isStale?: boolean
@@ -61,6 +62,7 @@ export function BalanceSection({
     isVerified = false,
     balance,
     isFetching,
+    isSettled,
     isStale,
     isUnavailable = false,
     isRetrying = false,
@@ -111,7 +113,7 @@ export function BalanceSection({
                             <span className="text-heading-s text-foreground-primary">$</span>
                             <BalanceAmount
                                 hidden={isHidden}
-                                stale={showStaleStatus}
+                                settled={isSettled && !showStaleStatus}
                                 value={isHidden ? '' : formatExtendedNumber(printableUsdc(balance!))}
                             />
                         </span>

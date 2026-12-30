@@ -49,6 +49,14 @@ export function SocketQueryRefresh() {
         void queryClient.invalidateQueries({ queryKey: [REQUEST_FULFILLMENT] })
     }, [queryClient])
 
+    // Home and Activity already handle typed pushes while mounted. Mark their other
+    // caches stale so returning within the 30-second cache window reads the new row.
+    const handleHistoryEntry = useCallback(() => {
+        refetchRequestFulfillment()
+        void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS], type: 'inactive', refetchType: 'none' })
+        void queryClient.invalidateQueries({ queryKey: ['balance'], type: 'inactive', refetchType: 'none' })
+    }, [queryClient, refetchRequestFulfillment])
+
     // [TRANSACTIONS] covers the history list and every history entry read (useHistoryEntry). A Pix QR
     // payment's read is not under it, and its screen waits on that read: after a ping an open payment
     // reads its result now, not at its next poll. A final one is not read again: the ping can be for
@@ -138,7 +146,7 @@ export function SocketQueryRefresh() {
         username: user?.user?.username ?? undefined,
         autoConnect: !!userId,
         onRefetchRequested: refetchHistoryAndBalance,
-        onHistoryEntry: refetchRequestFulfillment,
+        onHistoryEntry: handleHistoryEntry,
         onConnect: handleConnect,
         onRailStatusUpdate: scheduleUserRefresh,
         onTosUpdate: scheduleUserRefresh,

@@ -1,5 +1,5 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { InvalidateQueryFilters } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
@@ -104,6 +104,48 @@ describe('SocketQueryRefresh', () => {
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [TRANSACTIONS] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY], predicate: expect.any(Function) })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] })
+    })
+
+    it('marks cached lists and balance stale for a typed deposit on Settings without starting a read', () => {
+        const { App, client } = makeApp()
+        render(<App />)
+        const home = [TRANSACTIONS, 'latest', { limit: 10 }]
+        const activity = [TRANSACTIONS, 'infinite', { limit: 20 }]
+        const balance = ['balance', 'wallet']
+        client.setQueryData(home, { entries: [] })
+        client.setQueryData(activity, { pages: [] })
+        client.setQueryData(balance, 100n)
+
+        emit('history_entry', { ...ping('bank'), extraData: { kind: 'ONRAMP' } })
+
+        for (const key of [home, activity, balance]) {
+            expect(client.getQueryState(key)).toMatchObject({ isInvalidated: true, fetchStatus: 'idle' })
+        }
+        expect(client.getQueryData(balance)).toBe(100n)
+        expect(serverFetchMock).not.toHaveBeenCalled()
+    })
+
+    it('leaves an active feed and wallet to their screen and refreshes Home on return', async () => {
+        const { App, client } = makeApp()
+        const activity = [TRANSACTIONS, 'infinite', { limit: 20 }]
+        const balance = ['balance', 'wallet']
+        const home = [TRANSACTIONS, 'latest', { limit: 10 }]
+        const read = jest.fn(async () => 'new')
+        const active = { queryFn: read, initialData: 'current', staleTime: 30000 }
+        renderHook(
+            () => {
+                useQuery({ queryKey: activity, ...active })
+                useQuery({ queryKey: balance, ...active })
+            },
+            { wrapper: App }
+        )
+        client.setQueryData(home, 'old')
+        emit('history_entry', { ...ping('settled'), extraData: { kind: 'DIRECT_TRANSFER' } })
+        expect(client.getQueryState(home)?.isInvalidated).toBe(true)
+        expect(client.getQueryState(activity)?.isInvalidated).toBe(false)
+        expect(client.getQueryState(balance)?.isInvalidated).toBe(false)
+        expect(read).not.toHaveBeenCalled()
+        expect(await client.fetchQuery({ queryKey: home, queryFn: read, staleTime: 30000 })).toBe('new')
     })
 
     it('refreshes the card overview at once on a card balance event', () => {
@@ -398,7 +440,7 @@ it('refreshes request fulfillment once for a typed payment push or reconnect', (
     const invalidate = jest.spyOn(client, 'invalidateQueries')
     render(<App />)
     emit('history_entry', { ...ping('paid'), extraData: { kind: 'P2P_REQUEST_FULFILL' }, status: 'COMPLETED' })
-    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenCalledTimes(3)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
     invalidate.mockClear()
     emit('connect', undefined)
