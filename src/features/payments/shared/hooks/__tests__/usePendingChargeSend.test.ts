@@ -5,6 +5,7 @@
  * for an order the flow books (a charge, a Bridge transfer) and for one its
  * owner books (a Manteca withdrawal the backend submits).
  */
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { act, waitFor } from '@testing-library/react'
 import { renderHookWithIntl } from '@/test-utils/intl'
 
@@ -149,6 +150,35 @@ it('a lost bind reply resumes the stored signature once after reload, then books
     expect(mockResumeUnlock).toHaveBeenCalledTimes(1)
     expect(mockResumeUnlock).toHaveBeenCalledWith('refund', op, WALLET)
     expect(recordPayment).toHaveBeenCalledWith(expect.objectContaining({ chargeId: 'refund' }), '0xfound')
+    screen.unmount()
+})
+
+it.each([
+    ['not-found', 'not-sent'],
+    [{ executed: '0xfound' as const }, 'completed'],
+] as const)('a bind the API refuses on resume: with the outcome %j the payment ends as %s', async (after, ends) => {
+    const op = { ...OP, unlock: { holdId: 'hold', signed: { sender: WALLET, signature: '0x1234' } } }
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({
+            chargeId: 'refund',
+            paidUsdAtSend: 0,
+            startedAt: Date.now(),
+            userOps: [op],
+            backendBroadcast: false,
+        })
+    )
+    mockResumeUnlock.mockRejectedValue(new UnlockBindRefusedError())
+    mockReadUserOpOutcome.mockResolvedValueOnce('not-found').mockResolvedValue(after)
+    const screen = render()
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(7000)
+    })
+    if (ends === 'not-sent') {
+        expect(recordPayment).not.toHaveBeenCalled()
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        expect(screen.result.current.isPending).toBe(false)
+    } else expect(recordPayment).toHaveBeenCalledWith(expect.objectContaining({ chargeId: 'refund' }), '0xfound')
     screen.unmount()
 })
 

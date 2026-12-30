@@ -184,6 +184,9 @@ SaveUnlock == Unlock /\ view = "sending" /\ op = "none" /\ pending /\ ~memOnly
 Submit == /\ IF Unlock THEN view \in {"sending", "recovering"} /\ op = "saved"
                        ELSE view = "sending" /\ op = "none"
           /\ op' = "inflight" /\ UNCHANGED <<orphans, chainTxs, Env>>
+\* The API answered that it does not keep the saved operation. Only a kept one is sent, so this one never runs.
+BindRefused == /\ Unlock /\ view \in {"sending", "recovering"} /\ op = "saved"
+               /\ op' = "dropped" /\ UNCHANGED <<orphans, chainTxs, Env>>
 Land   == op = "inflight" /\ op' = "landed" /\ chainTxs' = chainTxs + 1 /\ UNCHANGED <<orphans, Env>>
 Drop   == op = "inflight" /\ op' = "dropped" /\ UNCHANGED <<orphans, chainTxs, Env>>
 \* The owner of a closed order gave the money back; the hold reads that refund.
@@ -344,7 +347,7 @@ LeaseExpire == /\ bLease /\ ClearMarker
                /\ UNCHANGED <<view, op, orphans, chainTxs, taps, booked, Hist>>
 
 Next == \/ Tap \/ TapSameTick \/ TapOtherTab \/ TapOtherTabUnseen \/ CreateOk \/ CreateFail \/ StoreFail
-        \/ SaveUnlock \/ Submit \/ Land \/ Drop \/ ReturnTransfer \/ OrphanLand \/ OrphanDrop
+        \/ SaveUnlock \/ BindRefused \/ Submit \/ Land \/ Drop \/ ReturnTransfer \/ OrphanLand \/ OrphanDrop
         \/ SendFailClean \/ SendOk \/ SendFailAfterSubmit \/ SubmitAnswerAsRefusal
         \/ RecordOk \/ RecordTimeout \/ RecordHttpFail
         \/ Recover \/ RecoverRecord \/ RecoverUnreadable \/ RecoverNonceSpent \/ Reload

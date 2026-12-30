@@ -46,6 +46,7 @@ import {
     type BroadcastAttempt,
     type SpendBroadcast,
 } from './spendBroadcast'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { answeredRead, readFromTap, type SpendWarmup } from './spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from './preparedUserOp'
 
@@ -256,6 +257,7 @@ export const useSpendBundle = () => {
             // owns cleanup.
             let livePreparationId: string | undefined
             let broadcastAttempted = false
+            let bindRefused: UnlockBindRefusedError | undefined
             const beforeWalletBroadcast: BroadcastAttempt = async (userOp, signed) => {
                 if (unlockHoldId) {
                     if (!chargeId || !userOp || !onBroadcast) throw new Error('Missing unlock operation')
@@ -266,7 +268,10 @@ export const useSpendBundle = () => {
                     })
                     broadcastAttempted = true
                     const { bindUnlockOperation } = await import('@/services/unlock-payment')
-                    await bindUnlockOperation(chargeId, unlockHoldId, userOp.userOpHash)
+                    await bindUnlockOperation(chargeId, unlockHoldId, userOp.userOpHash).catch((e) => {
+                        if (e instanceof UnlockBindRefusedError) bindRefused = e
+                        throw e
+                    })
                 } else {
                     onBroadcast?.({ via: 'wallet', userOp })
                     broadcastAttempted = true
@@ -618,7 +623,8 @@ export const useSpendBundle = () => {
                             modals?.setIsSecurityVerificationOpen?.(false)
                         }
                         // A different signature cannot replace the operation saved for this reservation.
-                        if (!attempt.ok && unlockHoldId && broadcastAttempted) throw new Error(attempt.reason)
+                        if (!attempt.ok && unlockHoldId && broadcastAttempted)
+                            throw bindRefused ?? new Error(attempt.reason)
                         // A crossed-but-failed session-key attempt is ambiguous
                         // forever — the fallback passkey attempt reuses the SAME
                         // prep (only one can execute on-chain), so the draft must

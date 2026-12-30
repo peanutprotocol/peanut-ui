@@ -1,6 +1,7 @@
 import { ApiError } from '@/services/api-error'
 import { customDecoder, decodeApiResponseOrThrow } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 
 const PATH = '/users/kyc-gate/unlock-payment'
 
@@ -64,5 +65,6 @@ export async function bindUnlockOperation(chargeId: string, holdId: string, user
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chargeId, userOpHash }),
     })
+    if (response.status === 409) throw new UnlockBindRefusedError()
     if (!response.ok) throw new Error('Could not reserve the operation')
 }
