@@ -115,6 +115,20 @@ describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () =>
         expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
     })
 
+    it('says in the tooltip what the fee is made of', () => {
+        const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70', feeParts: { percent: 0.3, fixedUsd: 0 } }
+        renderConfirm(account, { fee })
+        fireEvent.click(screen.getByRole('button', { name: 'More info' }))
+        expect(screen.getByRole('tooltip')).toHaveTextContent('0.3%')
+    })
+
+    it('shows no rate for dollars to dollars, free or not', () => {
+        renderConfirm(account)
+        expect(screen.queryByText('Exchange rate')).toBeNull()
+        expect(screen.getByText('$0')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'More info' })).toBeNull()
+    })
+
     it('a changed fee is read above the button, and confirmed with it, not with Retry', () => {
         const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70' }
         renderConfirm(account, { fee, error: 'The fee is now $0.30.', isFeeChange: true })

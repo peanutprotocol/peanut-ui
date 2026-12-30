@@ -166,7 +166,7 @@ export function useBridgeOfframpFlow() {
         setSelectedBankAccount(urlBankAccount)
     }, [bankAccount, urlBankAccount, setSelectedBankAccount])
     const { address, sendMoney, spendableBalance: balance } = useWallet()
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const queryClient = useQueryClient()
     const router = useRouter()
     // native/capacitor passes the country as ?country= instead of a path segment
@@ -238,7 +238,7 @@ export function useBridgeOfframpFlow() {
     } | null>(null)
     const [isFeeChange, setIsFeeChange] = useState(false)
     // what the review showed at the tap that opened the terms step
-    const tapBeforeTos = useRef<{ speed: UsdPayoutSpeed | null; feeUsd: string | null } | null>(null)
+    const tapBeforeTos = useRef<{ speed: UsdPayoutSpeed | null; feeUsd: string | null; debitUsd: string } | null>(null)
     const heldOption =
         unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
             ? unansweredCreate.option
@@ -541,11 +541,11 @@ export function useBridgeOfframpFlow() {
                 return
             }
             if (remedy === 'accept-tos') {
-                if (!afterTos) {
-                    tapBeforeTos.current = { speed, feeUsd: speedFeeUsd }
-                    setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
-                }
-                guardWithTos()
+                // just accepted, and the account does not show it yet: the same terms again cannot help
+                if (afterTos) return
+                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd, debitUsd: amountToWithdraw }
+                setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+                openTos()
             } else if (remedy === 'provide-email') {
                 // the KYC modal could only offer support here; the email sheet clears it
                 setShowProvideEmail(true)
@@ -571,13 +571,24 @@ export function useBridgeOfframpFlow() {
         if (referenceProblem) return
         // and while the USD speeds are still loading
         if (!isSpeedReady) return
-        // The user confirmed the review from before the terms step: a fee read since then needs a new tap.
+        // The user confirmed the review from before the terms step: a fee read since then, or a debit
+        // that moved with the quote, needs a new tap.
         const tapped = afterTos ? tapBeforeTos.current : null
-        if (tapped && (tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))) {
+        const isFeeUnknownNow = speedFeeUsd === null && !!tapped && tapped.feeUsd !== null
+        const isDebitNew = !!tapped && Number(tapped.debitUsd) !== Number(amountToWithdraw)
+        if (
+            tapped &&
+            (isDebitNew || isFeeUnknownNow || tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))
+        ) {
             setIsFeeChange(true)
+            // the notice is about the speed on the review now, which can be another one than the tapped
+            setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
             setError({
                 showError: true,
-                errorMessage: t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
+                errorMessage:
+                    isDebitNew || speedFeeUsd === null
+                        ? t('reviewUpdatedQuote')
+                        : t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
             })
             return
         }

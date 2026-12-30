@@ -56,12 +56,9 @@ interface ChecklistItem {
     onTap?: () => void
 }
 
-/** card or QR open: the row draws what the user said at signup they would pay with (older accounts never said) */
-const firstPaymentBubble = (
-    route: Exclude<OnboardingState['firstPaymentRoute'], 'none'>,
-    signupPaymentChannel: SignupPaymentChannel | null | undefined
-) =>
-    route === 'card' || (route !== 'qr' && signupPaymentChannel === 'card') ? CONCEPT_ICONS.card : CONCEPT_ICONS.qrPay
+/** card or QR open: the row leads with the QR only for a user who chose it at signup, and with the card otherwise */
+const firstPaymentBubble = (route: Exclude<OnboardingState['firstPaymentRoute'], 'none'>, choseQr: boolean) =>
+    route === 'qr' || (route !== 'card' && choseQr) ? CONCEPT_ICONS.qrPay : CONCEPT_ICONS.card
 
 const FIRST_PAYMENT_NOTE_KEY = {
     card_qr: 'firstPaymentCardNote',
@@ -217,6 +214,8 @@ const GettingStartedChecklist = ({
             else if (verify === 'done' || verify === 'failed') openAddMoney()
             else openIdCheck()
         }
+        // a row that names the card's status is about the card, whatever the signup choice was
+        const choseQr = signupPaymentChannel === 'qr' && !cardWord
         const rows: ChecklistItem[] = [
             {
                 id: 'create-account',
@@ -286,7 +285,7 @@ const GettingStartedChecklist = ({
         if (firstPaymentRoute === 'pending') {
             rows.push({
                 id: 'first-payment',
-                bubble: firstPaymentBubble('pending', signupPaymentChannel),
+                bubble: firstPaymentBubble('pending', choseQr),
                 label: t('firstPayment'),
                 sub: null,
                 done: false,
@@ -296,17 +295,17 @@ const GettingStartedChecklist = ({
             const route = firstPaymentRoute
             rows.push({
                 id: 'first-payment',
-                bubble: firstPaymentBubble(route, signupPaymentChannel),
+                bubble: firstPaymentBubble(route, choseQr),
                 label: t('firstPayment'),
                 sub: cardWord
                     ? t('rowStatus', { name: tRoot('card.entry.navTitle'), status: tRoot(STATUS_WORD_KEYS[cardWord]) })
                     : t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
-                    // The card's own flow funds its $10 in place, so with nothing in, a user the card is
-                    // open to goes to the card (Release 171 review round 2).
-                    if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
-                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    // With nothing in, the tap follows the row's icon. The card's own flow funds its $10 in
+                    // place (Release 171 review round 2); a QR needs money first.
+                    if (route === 'card' || (route === 'card_qr' && noMoney && !choseQr)) router.push('/card')
+                    else if (route === 'card_qr' && !noMoney) setIsChooserOpen(true)
                     else payByQr()
                 }),
             })

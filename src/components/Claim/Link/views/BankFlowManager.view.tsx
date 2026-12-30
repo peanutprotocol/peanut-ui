@@ -144,6 +144,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const formRef = useRef<{ handleSubmit: () => void }>(null)
     const [isProcessingKycSuccess, setIsProcessingKycSuccess] = useState(false)
     const [_offrampData, setOfframpData] = useState<TCreateOfframpResponse | null>(null)
+    // The shared loading state goes idle once the link is claimed, before the claim is confirmed.
+    const [isClaiming, setIsClaiming] = useState(false)
+    const claiming = useRef(false)
 
     const destinationAccount =
         localBankDetails ?? (selectedCountry ? { country: selectedCountry.iso2 ?? selectedCountry.id } : undefined)
@@ -171,7 +174,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
         () => gateFor('withdraw', { railId: bridgeRailId ?? 'bridge.unsupported_bank_rail' }),
         [bridgeRailId, gateFor]
     )
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
     // what the claim showed at the tap that opened the terms step
     const feeBeforeTos = useRef<string | undefined>(undefined)
     const [showKycModal, setShowKycModal] = useState(false)
@@ -283,6 +286,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
      * @description creates an off-ramp transfer for the user, either as a guest or a logged-in user.
      */
     const handleCreateOfframpAndClaim = async (account: BankAccountWithId, { afterTos = false } = {}) => {
+        if (claiming.current) return
+        claiming.current = true
+        setIsClaiming(true)
         try {
             setError(null)
             setIsFeeChange(false)
@@ -307,8 +313,10 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 )
                     router.push(informationRequestHref(gate.informationRequestId))
                 else if (remedy === 'accept-tos') {
-                    if (!afterTos) feeBeforeTos.current = usdClaimFee.fee?.feeUsd
-                    guardWithTos()
+                    // just accepted, and the account does not show it yet: the same terms again cannot help
+                    if (afterTos) return
+                    feeBeforeTos.current = usdClaimFee.fee?.feeUsd
+                    openTos()
                 } else if (remedy === 'provide-email') setShowProvideEmail(true)
                 else setShowKycModal(true)
                 return
@@ -454,6 +462,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             setError(errorString)
             Sentry.captureException(e)
         } finally {
+            claiming.current = false
+            setIsClaiming(false)
             setLoadingState('Idle')
         }
     }
@@ -789,7 +799,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                                       }
                                     : undefined
                             }
-                            isProcessing={isLoading || !usdClaimFee.isReady}
+                            isProcessing={isLoading || isClaiming || !usdClaimFee.isReady}
                             fee={usdClaimFee.fee}
                             error={error}
                             isFeeChange={isFeeChange}

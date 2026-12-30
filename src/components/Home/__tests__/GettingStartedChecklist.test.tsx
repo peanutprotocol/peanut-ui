@@ -7,8 +7,8 @@
  * row has the same border (no highlight on the next step); an ID check in
  * review says so. The first-payment row follows the one route
  * selector: card_qr → chooser, card → /card, qr → scanner, none → no row;
- * with no money, card_qr opens /card (it funds itself) and qr opens Add
- * money, or the ID check before it is done.
+ * with no money, card_qr opens /card (it funds itself) and qr, or card_qr for
+ * a user who chose QR at signup, opens Add money, or the ID check before it is done.
  */
 import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import React from 'react'
@@ -346,6 +346,50 @@ describe('GettingStartedChecklist', () => {
             expect(screen.queryByText('first-payment-chooser')).toBeNull()
         })
 
+        it.each(['card', 'bank', null, undefined] as const)(
+            'card_qr with no money and signup choice %s: the card icon, and the tap opens the card',
+            (channel) => {
+                mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+                render({ firstPaymentRoute: 'card_qr', verify: 'done' }, true, channel)
+                expect(firstPaymentIcon()).toBe('credit-card')
+                fireEvent.click(screen.getByText('First payment'))
+                expect(mockPush).toHaveBeenCalledWith('/card')
+            }
+        )
+
+        it('card_qr with no money, verified, QR chosen at signup: the QR icon, and the tap opens Add money', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'card_qr', verify: 'done' }, true, 'qr')
+            expect(firstPaymentIcon()).toBe('qr-code')
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush.mock.calls).toEqual([['/add-money']])
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+            expect(screen.queryByText('first-payment-chooser')).toBeNull()
+        })
+
+        it('card_qr with no money, not verified, QR chosen at signup: the tap starts the ID check', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'card_qr', verify: 'todo' }, true, 'qr')
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockStartIdentityCheck).toHaveBeenCalledTimes(1)
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it('card_qr with no money, QR chosen at signup, card under review: the row and the tap are the card', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'card_qr', verify: 'done' }, true, 'qr', { cardWord: 'under_review' })
+            expect(firstPaymentIcon()).toBe('credit-card')
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/card')
+        })
+
+        it('card_qr with money in, QR chosen at signup: the tap still opens the chooser', () => {
+            render({ firstPaymentRoute: 'card_qr', verify: 'done' }, true, 'qr')
+            fireEvent.click(screen.getByText('First payment'))
+            expect(screen.getByText('first-payment-chooser')).toBeInTheDocument()
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
         it('a check that needs the user, with no money: the tap opens its status, as the Verify row does', () => {
             mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
             render({ firstPaymentRoute: 'qr', verify: 'action_required' })
@@ -440,12 +484,13 @@ describe('GettingStartedChecklist', () => {
             ['card_qr', 'card', 'credit-card'],
             ['card_qr', 'qr', 'qr-code'],
             // an account made before the signup question
-            ['card_qr', null, 'qr-code'],
-            ['card_qr', undefined, 'qr-code'],
+            ['card_qr', null, 'credit-card'],
+            ['card_qr', undefined, 'credit-card'],
             ['card', null, 'credit-card'],
             ['qr', 'card', 'qr-code'],
             ['pending', 'card', 'credit-card'],
-            ['pending', null, 'qr-code'],
+            ['pending', 'qr', 'qr-code'],
+            ['pending', null, 'credit-card'],
         ] as const)('route %s with signup choice %s draws %s', (firstPaymentRoute, channel, icon) => {
             render({ firstPaymentRoute }, true, channel)
             expect(firstPaymentIcon()).toBe(icon)

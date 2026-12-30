@@ -1036,20 +1036,14 @@
             "withdrawQrShort": "提现 / 二维码"
         },
         "converter": {
-            "youSendLocal": "你发送（{currency}）",
-            "youSendUsd": "你从余额发送（USD）",
-            "youReceiveUsd": "你收到款项至余额",
-            "youReceiveLocal": "你收到款项至银行账户（{currency}）",
+            "sendFromPeanut": "从 Peanut 转出",
+            "receiveInBank": "转入银行",
+            "sendFromBank": "从银行转出",
+            "receiveInPeanut": "转入 Peanut",
             "amountAria": "金额",
             "changeCurrencyAria": "更改货币，{currency}",
-            "usdSubline": "ACH：{achFee} · 电汇转出：{wireFee}",
-            "usdSublineSameDay": "ACH：{achFee} · 当天 ACH：{sameDayFee} · 电汇转出：{wireFee}",
-            "usdWireExtra": "电汇转出：另加 {fee}",
-            "updatedAt": "更新于 {time}",
             "providerFee": "服务商手续费",
-            "flatFee": "固定手续费",
-            "wireFee": "电汇手续费",
-            "achFee": "ACH：{fee}"
+            "flatFee": "固定手续费"
         },
         "compare": {
             "title": "比较其他美元汇率",
@@ -1058,8 +1052,7 @@
         },
         "allCurrencies": {
             "title": "所有货币",
-            "subtitle": "ARS、EUR、BRL、USD、GBP、MXN 和 COP",
-            "pageTitle": "所有货币",
+            "pageTitle": "货币",
             "currencyCol": "货币（每 1 USD）",
             "buySellCol": "充值 / 提现"
         },
@@ -1096,19 +1089,17 @@
                 "crypto": "加密货币提现"
             },
             "rows": {
-                "usdAchOut": "美元 · ACH（汇出）",
-                "usdSameDayOut": "美元 · 当天 ACH（汇出）",
-                "usdWireOut": "美元 · 电汇（汇出）",
-                "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
+                "usdToBank": "转到美国的银行账户",
+                "brlPixBr": "BRL · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
                 "cardPayments": "卡片支付",
                 "cryptoL2Withdrawals": "其他 L2 和网络",
                 "cryptoL2Quoted": "报价中显示",
-                "eurSepaIn": "欧元 · SEPA（汇入）",
-                "eurSepaOut": "欧元 · SEPA（汇出）"
+                "eurSepaIn": "EUR · SEPA（汇入）",
+                "eurSepaOut": "EUR · SEPA（汇出）"
             },
             "notes": {
-                "bankTransfers": "美元电汇（{wireFee}）和巴西居民 Pix（{pixFee}）为服务商手续费。转账涉及换汇时，费用已包含在汇率中。",
+                "bankTransfers": "转账涉及换汇时，费用已包含在汇率中。",
                 "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
@@ -2850,17 +2841,15 @@
             "routingNumber": "路由号码",
             "fee": "手续费",
             "sendByLabel": "发送方式",
-            "speedAchTab": "ACH（{fee}）",
-            "speedWireTab": "电汇（{fee}）",
-            "speedTabFree": "免费",
+            "speedAchTab": "ACH",
+            "speedWireTab": "电汇",
             "speedSameDayTitle": "当天",
-            "speedSameDayTitleFee": "当天（{fee}）",
             "speedAchBody": "1–3 个工作日",
             "speedSameDayHelper": "当天或下一个工作日到账",
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
-            "speedSameDayBelowMinimum": "当天到账至少需要 {amount}。",
+            "speedSameDayBelowMinimum": "至少需要 {amount}。",
             "acceptUpdatedTerms": "确认即表示你接受我们<terms>更新后的条款</terms>。",
             "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
             "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",
@@ -5497,30 +5486,29 @@
             "subheadingOwnAccounts": "用于接收来自你本人名下账户付款的银行账户信息。",
             "statePending": "开户时会确认各州的规定。",
             "benefitStable": "分享一次，每次收款都能用",
-            "benefitBalance": "以美元到账 Peanut 余额",
+            "benefitBalance": "以美元存入 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
             "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
             "errorTitle": "无法开通账户",
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
-            "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
             "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
-            "closedUnused": "你之前的账户因未收到款项，已于{day}关闭。新账户的银行账户信息会不同。",
+            "closedUnused": "因为你一直没有使用，之前的 {currency} 账户已关闭。新账户会有新的银行账户信息。",
             "swapTitle": "切换到 {currency}",
             "swapBody": "免费，仅限一次。",
             "swapCloses": "汇入该账户的款项会退回给付款人。",
-            "closesIfUnused": "没有收到付款就会关闭",
+            "closesIfUnused": "如不使用，账户将会关闭",
             "swapClosed": "你的 {from} 账户已关闭。",
-            "swapNoticeTitle": "你的 {from} 账户将永久关闭",
+            "swapNoticeTitle": "你的 {from} 账户将关闭",
             "swapConfirmTitle": "切换到 {currency}？",
-            "swapConfirmBody": "你的 {from} 账户将永久关闭。仅可切换一次。",
+            "swapConfirmBody": "你的 {from} 账户将关闭。仅可切换一次。",
             "swapKeep": "保留 {from} 账户",
             "swapTopUp": "一次性 {currency} 转账",
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
             "closesIfUnusedBody": "我们会提前 30 天发邮件通知你。",
             "reopenTitle": "重新开通 {currency} 账户",
-            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。",
+            "closedUnusedReopen": "因为你一直没有使用，该账户已于{day}关闭。",
             "notReopenedYet": "账户尚未重新开通",
             "notOpenedYet": "账户尚未开通",
             "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。"
@@ -5546,9 +5534,10 @@
             "residenceCta": "更新居住地",
             "qrPayCta": "扫二维码付款",
             "residenceChangeCta": "更改居住地",
-            "closingKeep": "保留",
+            "closingKeep": "免费再保留 30 天",
             "closingKeepError": "无法保留该账户，请重试。",
-            "closingKept": "已保留至{day}"
+            "closingKept": "已保留至{day}",
+            "arrives": "到账时间"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5594,22 +5583,26 @@
             "SEPA_EU": {
                 "arrivalDetail": "SEPA 转账通常在同一工作日到账，最迟两个工作日。",
                 "arrivalShort": "通常同一工作日到账",
-                "railName": "SEPA"
+                "railName": "SEPA",
+                "arrivalRow": "通常当天"
             },
             "FASTER_PAYMENTS_GB": {
                 "arrivalDetail": "Faster Payments 通常几分钟内到账。",
                 "arrivalShort": "通常几分钟内到账（Faster Payments）",
-                "railName": "Faster Payments"
+                "railName": "Faster Payments",
+                "arrivalRow": "几分钟内"
             },
             "ACH_US": {
                 "arrivalDetail": "ACH 需要一到三个工作日到账。电汇当天到账。",
                 "arrivalShort": "ACH 一到三个工作日，电汇当天到账",
-                "railName": "ACH、FedNow、RTP 或电汇"
+                "railName": "ACH、FedNow、RTP 或电汇",
+                "arrivalRow": "1 至 3 个工作日"
             },
             "SPEI_MX": {
                 "arrivalDetail": "SPEI 转账通常几分钟内到账。",
                 "arrivalShort": "通常几分钟内到账（SPEI）",
-                "railName": "SPEI"
+                "railName": "SPEI",
+                "arrivalRow": "几分钟内"
             },
             "PIX_BR": {
                 "arrivalDetail": "Pix 转账通常几分钟内到账。",
@@ -5617,7 +5610,8 @@
                 "railName": "Pix",
                 "residenceTitle": "居住地要求",
                 "residenceRequired": "只有巴西合法居民才能通过这种方式充值。与国籍无关，取决于你的居住地。",
-                "qrPay": "你仍然可以用余额支付巴西的任何 Pix 收款标识或 Pix 二维码。"
+                "qrPay": "你仍然可以用余额支付巴西的任何 Pix 收款标识或 Pix 二维码。",
+                "arrivalRow": "几分钟内"
             },
             "BANK_TRANSFER_AR": {
                 "arrivalDetail": "阿根廷转账通常几分钟内到账。",
@@ -5625,12 +5619,14 @@
                 "railName": "银行或 Mercado Pago",
                 "residenceTitle": "居住地要求",
                 "residenceRequired": "只有阿根廷合法居民才能通过这种方式充值。与国籍无关，取决于你的居住地。",
-                "qrPay": "你仍然可以用余额支付阿根廷的 Mercado Pago 二维码。"
+                "qrPay": "你仍然可以用余额支付阿根廷的 Mercado Pago 二维码。",
+                "arrivalRow": "几分钟内"
             },
             "BANK_TRANSFER_CO": {
                 "railName": "Bre-B",
                 "arrivalDetail": "Bre-B 转账通常几分钟内到账。",
-                "arrivalShort": "通常几分钟内到账（Bre-B）"
+                "arrivalShort": "通常几分钟内到账（Bre-B）",
+                "arrivalRow": "几分钟内"
             }
         },
         "gate": {
@@ -5687,92 +5683,119 @@
             }
         },
         "rules": {
+            "youAndBusinesses": {
+                "label": "谁可以付款给你",
+                "value": "你本人和企业",
+                "why": "其他人的转账可能会被退回。发送超过 100,000 美元前，请联系客服。"
+            },
             "providerHeld": {
-                "line": "该账户为你代持，并非以你本人名义开立。",
+                "label": "账户在你本人名下",
+                "value": "否",
                 "why": "存入的钱仍会进入你的 Peanut 余额。账户户名并非你本人，因此若工资单需要核对户名，请填写上方显示的账户持有人。"
             },
             "anyoneAny": {
-                "line": "任何人：任意金额",
+                "label": "谁可以付款给你",
+                "value": "任何人",
                 "why": "此币种接受任何人的付款，金额不限。发送超过 100,000 美元前，请联系客服。"
             },
             "ownOrBusinessAny": {
-                "line": "本人账户或企业：任意金额",
+                "label": "你本人和企业",
+                "value": "任意金额",
                 "why": "来自你本人银行账户的转账和企业付款均无金额限制，工资和发票款项可原样入账。发送超过 100,000 美元前，请联系客服。"
             },
             "ownAccount": {
-                "line": "本人账户：支持",
+                "label": "本人账户",
+                "value": "是",
                 "why": "支持来自你本人银行账户的转账。发送超过 100,000 美元前，请联系客服。"
             },
             "ownAccountMax": {
-                "line": "本人账户：最高 {max}",
+                "label": "本人账户",
+                "value": "最高 {max}",
                 "why": "你转给自己的钱属于充值，而非他人付款。此币种接受你本人账户的转账，最高 {max}。若你本人更大金额的转账被退回，请联系客服。"
             },
             "ownAccountNo": {
-                "line": "本人账户：暂不支持",
+                "label": "本人账户",
+                "value": "暂不支持",
                 "why": "此币种暂不接受来自你本人银行账户的转账。如有变化，我们会在此处说明。"
             },
             "businessAny": {
-                "line": "企业：任意金额",
+                "label": "企业",
+                "value": "任意金额",
                 "why": "企业付款无金额限制。工资和发票款项可原样入账。"
             },
             "businessNotYet": {
-                "line": "企业：暂不支持",
+                "label": "企业",
+                "value": "暂不支持",
                 "why": "此币种暂不支持企业付款。如有变化，我们会在此处说明。"
             },
             "businessUnconfirmed": {
-                "line": "企业：未确认",
+                "label": "企业",
+                "value": "未确认",
                 "why": "此币种的企业付款尚未确认。账户信息可用；若付款被退回，请告诉我们，我们会处理。"
             },
             "individualAny": {
-                "line": "他人：任意金额",
+                "label": "其他人",
+                "value": "任意金额",
                 "why": "此币种接受他人付款，你可以将这些账户信息提供给任何付款给你的人。"
             },
             "individualCap": {
-                "line": "他人：每笔低于 {cap}",
+                "label": "其他人",
+                "value": "每笔低于 {cap}",
                 "why": "他人单笔付款上限为 {cap}。企业可支付任意金额。如需单笔接收超过 {cap} 的他人付款，请联系客服。"
             },
             "individualCapFamily": {
-                "line": "同姓家人：任意金额",
+                "label": "同姓家人",
+                "value": "任意金额",
                 "why": "与你同姓的家人可在此币种下支付任意金额；其他人受单笔付款上限约束。"
             },
             "individualVolume": {
-                "line": "他人：总计最高 {limit}",
+                "label": "其他人",
+                "value": "总计最高 {limit}",
                 "why": "其他人可向此账户支付的总金额上限为 {limit}。该总金额对应的周期未公布，因此大额付款前请联系客服。企业可以支付任意金额。"
             },
             "individualNotYet": {
-                "line": "他人：暂不支持",
+                "label": "其他人",
+                "value": "暂不支持",
                 "why": "此账户目前尚不支持接收其他人的付款。"
             },
             "individualUnconfirmed": {
-                "line": "其他人：未确认",
+                "label": "其他人",
+                "value": "未确认",
                 "why": "此币种下其他人付款尚未确认。账户信息可用；如果付款被退回，请告诉我们，我们会处理。"
             },
             "minimum": {
-                "line": "最低金额：{min}",
+                "label": "最低金额",
+                "value": "{min}",
                 "why": "存款金额必须至少为 {min}，包括测试付款。"
             },
             "stateRestricted": {
-                "line": "只能从你本人名下的银行账户充值",
+                "label": "谁可以付款给你",
+                "value": "仅限你本人",
                 "why": "你地址所在州不允许除你本人以外的任何人向此类账户付款。你本人的转账不受影响，账户信息仍然有效。"
             },
             "ownName": {
-                "line": "从你本人名下的银行账户充值",
+                "label": "谁可以付款给你",
+                "value": "仅限你本人",
                 "why": "仅接受来自你本人名下账户的转账。其他人的付款将退回给付款人。"
             },
             "businessAllowed": {
-                "line": "企业：可以",
+                "label": "企业",
+                "value": "是",
                 "why": "注册企业可以向你付款。此处显示的限额仍然适用。"
             },
             "maximum": {
-                "line": "单笔最高付款：{max}",
+                "label": "单笔最高付款",
+                "value": "{max}",
                 "why": "这是单笔银行转账可接受的最高金额。"
             },
             "monthlyLimit": {
-                "line": "每月限额：等值 {limit}",
+                "label": "每月额度",
+                "value": "等值 {limit}",
                 "why": "此限额适用于向你账户的所有付款。如需更高限额，请联系客服。"
             },
             "depositFee": {
-                "line": "Peanut 手续费：每笔入账的 {percent}",
+                "label": "Peanut 手续费",
+                "value": "每笔入账的 {percent}",
                 "why": "Peanut 会从每笔入账的欧元付款中收取 {percent}。其余部分按汇率兑换为美元并计入你的余额。"
             }
         },
@@ -5782,13 +5805,19 @@
             "residenceRestricted": "你所在地区不支持银行账户信息。如果你已搬家，请联系客服。",
             "accountLimit": "账户数量已达上限，暂时无法增开银行账户。",
             "refused": "请几分钟后再试。",
-            "providerRefused": "重试也无法解决。请联系我们，我们会为你查看。",
+            "providerRefused": "我们的团队可以帮你查看。",
             "tooManyAttempts": "尝试次数过多。请等一分钟后再试。"
         },
         "fees": {
-            "noFee": "Peanut 不收取手续费。",
-            "converted": "到账时兑换为美元。",
-            "seeRates": "查看汇率和费用"
+            "converted": "兑换为美元",
+            "seeRates": "查看汇率",
+            "free": "免费"
+        },
+        "payers": {
+            "onlyYou": "仅限你本人付款",
+            "onlyYouAndBusinesses": "仅限你本人和企业付款",
+            "onlyYouAndBusinessesFrom": "仅限你本人和企业付款，最低 {min}",
+            "from": "最低金额：{min}"
         }
     },
     "provider": {
@@ -6114,7 +6143,7 @@
             "sharedStepBody": "一步即可解锁这些账户。",
             "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。",
             "switchCta": "切换",
-            "limitBodySwitch": "{limit, plural, other {你最多可开通 # 个银行账户。}}在账户尚未收到款项时，你可以免费切换一次币种。"
+            "limitBodySwitch": "{limit, plural, other {你最多可开通 # 个银行账户。}}在你使用账户之前，可以免费切换一次币种。"
         },
         "actionSummary": {
             "answerQuestions": "回答问题",

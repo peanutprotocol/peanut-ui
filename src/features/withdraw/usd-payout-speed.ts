@@ -15,6 +15,12 @@ export const DEFAULT_USD_PAYOUT_SPEED: UsdPayoutSpeed = 'ach'
 /** Why a speed cannot be picked for this withdrawal. */
 export type UsdPayoutSpeedBlock = 'belowMinimum' | 'accountCannotTake'
 
+export interface UsdPayoutFeeParts {
+    percent: number
+    /** The rest of the fee: what the rail or same day adds. */
+    fixedUsd: number
+}
+
 export interface UsdPayoutSpeedOption {
     speed: UsdPayoutSpeed
     /** Total fee in USD for this amount, two decimals; null when the fee table does not say. */
@@ -25,6 +31,8 @@ export interface UsdPayoutSpeedOption {
     minimumUsd: string
     /** The payout fee is part of `feeUsd`: more than the wire's own fee, which predates it. */
     hasPayoutFee: boolean
+    /** What `feeUsd` is made of; absent while no percentage is part of it. */
+    feeParts?: UsdPayoutFeeParts
     block: UsdPayoutSpeedBlock | null
 }
 
@@ -32,8 +40,8 @@ export interface UsdRailFees {
     minimumAfterFeeUsd: string
     rails: { rail: string; feeUsd: string; bankReceivesUsd?: string }[]
     schedule?: UsdPayoutSchedule
-    /** One fee here comes from a refused create, which answers with the total alone. */
-    isFromRefusal?: boolean
+    /** Set after a refused create, which answers with a total and no schedule: what the wire itself costs. */
+    wireOwnFeeUsd?: string
 }
 
 /** The payout fee: `flatUsd` plus `bps` on what is above the free part of the month. */
@@ -50,6 +58,15 @@ function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undef
     const chargedCents = schedule?.active ? amountCents - cents(schedule.freeRemainingUsd) : 0
     if (!schedule || !(chargedCents > 0)) return 0
     return cents(schedule.flatUsd) + Math.round((chargedCents * schedule.bps) / 10_000)
+}
+
+/** What the wire itself costs, without the payout fee; undefined when the table has no wire. */
+export function wireOwnFeeUsd(fees: UsdRailFees | null | undefined, amountUsd: number): string | undefined {
+    const wire = fees?.rails.find(({ rail }) => rail === 'wire')
+    if (!fees || !wire) return undefined
+    return (
+        fees.wireOwnFeeUsd ?? ((cents(wire.feeUsd) - payoutFeeCents(cents(amountUsd), fees.schedule)) / 100).toFixed(2)
+    )
 }
 
 /**
@@ -71,6 +88,16 @@ function minimumCents(
     // the bound only stops a broken schedule: a real one settles within a few steps
     while (amount - payoutFeeCents(amount, schedule) < start && amount < start + fromCents + 100_000) amount++
     return amount
+}
+
+function payoutFeeParts(
+    feeUsd: string,
+    amountUsd: number,
+    schedule: UsdPayoutSchedule | undefined
+): UsdPayoutFeeParts | undefined {
+    const percentCents = schedule ? payoutFeeCents(cents(amountUsd), { ...schedule, flatUsd: '0' }) : 0
+    if (!schedule || !(percentCents > 0)) return undefined
+    return { percent: schedule.bps / 100, fixedUsd: Math.max(0, cents(feeUsd) - percentCents) / 100 }
 }
 
 /**
@@ -113,10 +140,9 @@ export function usdPayoutSpeedOptions({
                 : Number(knownFeeUsd) > 0 && !(amountUsd >= minimum)
                   ? 'belowMinimum'
                   : null
-        // a wire has a fee of its own; until the table is read again, a refused quote says that the fee changed
-        const hasPayoutFee =
-            Number(knownFeeUsd) > 0 &&
-            (speed !== 'wire' || !!fees?.isFromRefusal || payoutFeeCents(cents(amountUsd), fees?.schedule) > 0)
+        // a wire has a fee of its own, so only what is above it is the payout fee
+        const ownFeeUsd = speed === 'wire' ? wireOwnFeeUsd(fees, amountUsd) : undefined
+        const hasPayoutFee = cents(knownFeeUsd) > cents(ownFeeUsd ?? 0)
         return [
             {
                 speed,
@@ -125,6 +151,7 @@ export function usdPayoutSpeedOptions({
                 minimumUsd: minimum.toFixed(2),
                 hasPayoutFee,
                 block,
+                feeParts: payoutFeeParts(knownFeeUsd, amountUsd, fees?.schedule),
             },
         ]
     })

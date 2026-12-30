@@ -1,13 +1,14 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { Card } from '@/components/0_Bruddle/Card'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { DataRowGroup } from '@/components/0_Bruddle/DataRowGroup'
 import DocsLink from '@/components/Global/DocsLink'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
+import { FeesSection } from './FeesSection'
 import { formatMoneyFee, getMonthlyFreeUsd, getPctFee, usdPayoutFees } from './rates-fees.utils'
 
 /** The local rails the list groups on one $0 row, in this order. */
@@ -57,17 +58,13 @@ function buildQuotedChainsPreview(excludedChains: ReadonlySet<string>): string {
 export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const t = useTranslations('exchangeRate.fees')
     const tStatus = useTranslations('verification.status')
+    const tWithdraw = useTranslations('withdraw.bank')
     const locale = useLocale()
 
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
-    const {
-        ach: usdAchFee,
-        sameDay: usdSameDayFee,
-        wire: usdWireFee,
-        wireRail: usdWireProviderFee,
-    } = usdPayoutFees(schedule, locale)
+    const usdFees = usdPayoutFees(schedule, locale)
     const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
     const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
@@ -75,12 +72,24 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
         const row = byId.get(id)
         return row ? [row] : []
     })
+    // a paused rail starts no transfer, so the list leaves it out
     const openLocalCurrencies = localRows.filter((row) => !row.paused).map((row) => row.currency)
-    const pausedLocalCurrencies = localRows.filter((row) => row.paused).map((row) => row.currency)
     // Peanut's fee on euros coming in; absent while it is off
     const eurDepositPctFee = byId.get('eur-sepa')?.depositPctFee
     const pixBrRaw = Number(byId.get('brl-pix-br')?.flatFee ?? '0.75')
-    const pixBrFee = `R$ ${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
+    const pixBrFee = `R$\u00a0${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
+
+    const bankTransfersInfo = [
+        usdPctFee !== null &&
+            usdFreeMonthly > 0 &&
+            t('notes.usdFreeMonthly', {
+                free: formatMoneyFee(String(usdFreeMonthly), '$', locale),
+                percent: formatFeePercent(usdPctFee * 100),
+            }),
+        t('notes.bankTransfers'),
+    ]
+        .filter(Boolean)
+        .join(' ')
 
     const excludedFromQuotedList = new Set([
         'ARBITRUM',
@@ -90,79 +99,57 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
 
     return (
         <div className="flex flex-col gap-4">
-            {/* Bank transfers & Pix */}
-            <div className="flex flex-col gap-2">
-                <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.bankTransfers')}</h2>
-                <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow
-                        label={usdPctFee !== null ? t('rows.usdAchOut') : 'USD · ACH'}
-                        value={feeOrPaused('usd-ach-out', usdAchFee)}
-                    />
-                    {usdSameDayFee && (
-                        <DataRow
-                            label={t('rows.usdSameDayOut')}
-                            value={feeOrPaused('usd-ach-same-day-out', usdSameDayFee)}
-                        />
-                    )}
-                    <DataRow label={t('rows.usdWireOut')} value={feeOrPaused('usd-wire-out', usdWireFee)} />
-                    {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
-                        <>
+            <FeesSection title={t('sections.bankTransfers')} info={bankTransfersInfo}>
+                {/* one group: same day and wire come on top of the first price */}
+                <DataRowGroup>
+                    <DataRow label={t('rows.usdToBank')} value={feeOrPaused('usd-ach-out', usdFees.ach)} />
+                    <div className="pl-4">
+                        {usdFees.sameDayExtra && (
                             <DataRow
-                                label={t('rows.eurSepaIn')}
-                                value={formatFeePercent(Number(eurDepositPctFee) * 100)}
+                                label={tWithdraw('speedSameDayTitle')}
+                                value={feeOrPaused('usd-ach-same-day-out', usdFees.sameDayExtra)}
                             />
-                            <DataRow label={t('rows.eurSepaOut')} value={eurSepaFee} />
-                        </>
-                    ) : (
-                        <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
-                    )}
-                    {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
-                    {pausedLocalCurrencies.map((currency) => (
-                        <DataRow key={currency} label={currency} value={tStatus('paused')} />
-                    ))}
-                    <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
-                </Card>
-                <p className="px-0.5 text-body-xs text-foreground-secondary">
-                    {usdPctFee !== null && usdFreeMonthly > 0 && (
-                        <>
-                            {t('notes.usdFreeMonthly', {
-                                free: formatMoneyFee(String(usdFreeMonthly), '$', locale),
-                                percent: formatFeePercent(usdPctFee * 100),
-                            })}{' '}
-                        </>
-                    )}
-                    {t('notes.bankTransfers', { wireFee: usdWireProviderFee, pixFee: pixBrFee })}
-                </p>
-            </div>
+                        )}
+                        {usdFees.wireExtra && (
+                            <DataRow
+                                label={tWithdraw('speedWireTab')}
+                                value={feeOrPaused('usd-wire-out', usdFees.wireExtra)}
+                            />
+                        )}
+                    </div>
+                </DataRowGroup>
+                {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
+                    <>
+                        <DataRow label={t('rows.eurSepaIn')} value={formatFeePercent(Number(eurDepositPctFee) * 100)} />
+                        <DataRow label={t('rows.eurSepaOut')} value={eurSepaFee} />
+                    </>
+                ) : (
+                    <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
+                )}
+                {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
+                <DataRow wrapLabel label={t('rows.brlPixBr')} value={pixBrFee} />
+            </FeesSection>
 
-            {/* Peanut Card (Visa) */}
-            <div className="flex flex-col gap-2">
-                <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.card')}</h2>
-                <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label={t('rows.cardIssuance')} value="$0" />
-                    <DataRow label={t('rows.cardPayments')} value={`${schedule.card.peanutPaymentFeePct}%`} />
-                </Card>
-                <p className="px-0.5 text-body-xs text-foreground-secondary">{t('notes.cardVisa')}</p>
-            </div>
+            <FeesSection title={t('sections.card')} info={t('notes.cardVisa')}>
+                <DataRow label={t('rows.cardIssuance')} value="$0" />
+                <DataRow label={t('rows.cardPayments')} value={`${schedule.card.peanutPaymentFeePct}%`} />
+            </FeesSection>
 
-            {/* Crypto withdrawals: a deposit fee depends on the network, so it has no flat row */}
-            <div className="flex flex-col gap-2">
-                <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.crypto')}</h2>
-                <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label="Arbitrum" value="$0" />
-                    <DataRow label={t('rows.cryptoL2Withdrawals')} value={t('rows.cryptoL2Quoted')} />
-                    {schedule.crypto.networkFeeWithdrawals.map((row) => (
-                        <DataRow
-                            key={row.chain}
-                            label={CHAIN_DISPLAY_NAMES[row.chain.toUpperCase()] ?? row.chain}
-                            value={formatCryptoNetworkFee(row.flatFeeUsd, row.pctFee)}
-                        />
-                    ))}
-                </Card>
-                <p className="px-0.5 text-body-xs text-foreground-secondary">
-                    {t('notes.cryptoNetworks', { networks: quotedChainsPreview })}
-                </p>
-            </div>
+            {/* a deposit fee depends on the network, so it has no flat row */}
+            <FeesSection
+                title={t('sections.crypto')}
+                info={t('notes.cryptoNetworks', { networks: quotedChainsPreview })}
+            >
+                <DataRow label="Arbitrum" value="$0" />
+                <DataRow label={t('rows.cryptoL2Withdrawals')} value={t('rows.cryptoL2Quoted')} />
+                {schedule.crypto.networkFeeWithdrawals.map((row) => (
+                    <DataRow
+                        key={row.chain}
+                        label={CHAIN_DISPLAY_NAMES[row.chain.toUpperCase()] ?? row.chain}
+                        value={formatCryptoNetworkFee(row.flatFeeUsd, row.pctFee)}
+                    />
+                ))}
+            </FeesSection>
 
             <div className="pt-1 text-center">
                 <DocsLink href="/en/help/fees-pricing" className="text-body-xs text-foreground-secondary underline">

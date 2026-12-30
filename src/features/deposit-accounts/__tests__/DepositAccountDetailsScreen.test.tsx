@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import messages from '@/i18n/app/messages/en.json'
 import { NextIntlClientProvider } from 'next-intl'
@@ -44,8 +44,7 @@ const details = (
         </NextIntlClientProvider>
     )
 
-const openTerms = () =>
-    fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.details.termsToggle }))
+const openTerms = () => fireEvent.click(screen.getByRole('button', { name: /^Limits and fees/ }))
 
 /**
  * The provider never answered inside the wait the app gives it. The backend
@@ -195,9 +194,10 @@ describe('the details screen, collapsed and open', () => {
         },
     }
     const secondary = [
-        messages.depositAccounts.rules.ownOrBusinessAny.line,
+        messages.depositAccounts.rules.youAndBusinesses.value,
+        '€1',
         messages.depositAccounts.fees.converted,
-        messages.depositAccounts.corridors.SEPA_EU.arrivalDetail,
+        messages.depositAccounts.corridors.SEPA_EU.arrivalRow,
     ]
     const renderEur = () =>
         details(
@@ -223,18 +223,13 @@ describe('the details screen, collapsed and open', () => {
 
         expect(screen.getByText('DE89 3704 0044 0532 0130 00')).toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.rows.iban)).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: messages.depositAccounts.details.termsToggle })).toHaveAttribute(
-            'aria-expanded',
-            'false'
-        )
+        // the closed row says that a friend cannot pay in, and the least that arrives, right above Share (TASK-25982)
+        const limits = screen.getByRole('button', { name: /^Limits and fees/ })
+        expect(limits).toHaveTextContent('Only you and businesses, from €1')
+        expect(limits).toHaveAttribute('aria-expanded', 'false')
         expect(screen.getByRole('button', { name: messages.depositAccounts.details.shareCta })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: messages.depositAccounts.share.copyCta })).toBeInTheDocument()
         for (const line of secondary) expect(screen.queryByText(line)).not.toBeInTheDocument()
-        // rules that stop a first deposit stay beside the card (TASK-25982)
-        expect(screen.getByText(messages.depositAccounts.rules.individualNotYet.line)).toBeInTheDocument()
-        // the minimum decides whether a deposit lands at all, so it stays beside the card
-        expect(screen.getByText('Minimum: €1')).toBeInTheDocument()
-        expect(screen.queryByText(messages.depositAccounts.claim.whoCanPay)).not.toBeInTheDocument()
         // "Bank details" is the screen title only; no section header repeats it over the card
         expect(messages.depositAccounts.title).toBe(messages.depositAccounts.details.sectionTitle)
         expect(screen.getAllByText(messages.depositAccounts.details.sectionTitle)).toHaveLength(1)
@@ -257,11 +252,10 @@ describe('the details screen, collapsed and open', () => {
     })
 
     /*
-     * QA 2026-09-24 + TASK-25982: each rule is stated once per screen.
-     * Partner-held name and "Other people: Not yet" stop a first deposit, so
-     * both stay outside the toggle and are not repeated inside it.
+     * QA 2026-09-24: each rule is one row, stated once. Nothing stands loose
+     * between the card and the toggle (Hugo, 2026-12-30).
      */
-    it('states partner-held and business-only rules once, outside the toggle', () => {
+    it('states partner-held, business-only and minimum rules once, inside the toggle', () => {
         details(
             {
                 ...eur,
@@ -282,14 +276,14 @@ describe('the details screen, collapsed and open', () => {
             DEPOSIT_RAILS.FASTER_PAYMENTS_GB
         )
 
-        expect(screen.getByText(messages.depositAccounts.rules.providerHeld.line)).toBeInTheDocument()
-        expect(screen.getByText(messages.depositAccounts.rules.individualNotYet.line)).toBeInTheDocument()
-        expect(screen.queryByText(messages.depositAccounts.rules.ownOrBusinessAny.line)).not.toBeInTheDocument()
+        const { providerHeld, youAndBusinesses, minimum } = messages.depositAccounts.rules
+        for (const { label } of [providerHeld, youAndBusinesses, minimum])
+            expect(screen.queryByText(label)).not.toBeInTheDocument()
         openTerms()
-        expect(screen.getAllByText(messages.depositAccounts.rules.providerHeld.line)).toHaveLength(1)
-        expect(screen.getAllByText(messages.depositAccounts.rules.individualNotYet.line)).toHaveLength(1)
-        expect(screen.getAllByText(messages.depositAccounts.rules.ownOrBusinessAny.line)).toHaveLength(1)
-        expect(screen.getByText('Minimum: £2')).toBeInTheDocument()
+        for (const { label } of [providerHeld, youAndBusinesses, minimum])
+            expect(screen.getAllByText(label)).toHaveLength(1)
+        expect(screen.getByText(youAndBusinesses.value)).toBeInTheDocument()
+        expect(screen.getByText('£2')).toBeInTheDocument()
     })
 
     it('reveals who can pay, the fee and the timing when the toggle opens', () => {
@@ -325,11 +319,31 @@ describe('the details screen, collapsed and open', () => {
         )
         openTerms()
 
-        expect(screen.getByText('Other people: Under €4,000 per transfer')).toBeInTheDocument()
-        expect(screen.getByText(messages.depositAccounts.rules.individualCapFamily.line)).toBeInTheDocument()
+        expect(screen.getByText('Under €4,000 per transfer')).toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.rules.individualCapFamily.label)).toBeInTheDocument()
     })
 
-    it('keeps an own-name-only rule beside the card, where it decides who can use the account', () => {
+    it.each([
+        ['SEPA_EU', 'Only you and businesses, from €1', 'Only you and businesses can pay in'],
+        ['FASTER_PAYMENTS_GB', 'Only you and businesses, from £2', 'Only you and businesses can pay in'],
+        ['SPEI_MX', 'Minimum: MX$50', ''],
+        ['ACH_US', '', ''],
+    ] as const)('%s: the closed row says "%s", and without a minimum "%s"', (corridor, withMinimum, without) => {
+        const { sender, rules } = DEPOSIT_RAIL_POLICY[corridor]
+        const rail = DEPOSIT_RAILS[corridor]
+        const shown = (shownRules: typeof rules) => {
+            const matching = { nameOnAccount: 'user', sender } as const
+            const account = { ...eur, currency: rail.currency, matching, rules: shownRules }
+            const { unmount } = details(account, undefined, true, undefined, rail)
+            const text = screen.getByRole('button', { name: /^Limits and fees/ }).textContent
+            unmount()
+            return text
+        }
+        expect(shown(rules)).toBe(`Limits and fees${withMinimum}`)
+        expect(shown({ ...rules!, min: undefined })).toBe(`Limits and fees${without}`)
+    })
+
+    it('says on the closed row that only the holder can pay in', () => {
         details(
             {
                 ...eur,
@@ -344,9 +358,9 @@ describe('the details screen, collapsed and open', () => {
             DEPOSIT_RAILS.PIX_BR
         )
 
-        expect(screen.getByText(messages.depositAccounts.rules.ownName.line)).toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.payers.onlyYou)).toBeInTheDocument()
         openTerms()
-        expect(screen.getAllByText(messages.depositAccounts.rules.ownName.line)).toHaveLength(1)
+        expect(screen.getAllByText(messages.depositAccounts.rules.ownName.value)).toHaveLength(1)
     })
 })
 
@@ -362,11 +376,15 @@ describe('the details heading names the rails the account takes', () => {
         instructions: { accountHolderName: 'Ana Pérez', accountNumber: '9600', routingNumber: '0210', paymentRails },
     })
 
-    it('keeps the push-only line inside Limits and fees on a USD account', () => {
+    it('keeps the wire day and the push-only rule behind the arrival (i) on a USD account', () => {
         details(usd(['ach_push', 'wire']))
         expect(screen.queryByText(messages.depositAccounts.details.achPushOnly)).not.toBeInTheDocument()
-        fireEvent.click(screen.getByText(messages.depositAccounts.details.termsToggle))
-        expect(screen.getByText(messages.depositAccounts.details.achPushOnly)).toBeInTheDocument()
+        openTerms()
+        const { corridors, details: copy } = messages.depositAccounts
+        const row = screen.getByText(copy.arrives).closest<HTMLElement>('.ds-data-row')!
+        expect(row).toHaveTextContent(corridors.ACH_US.arrivalRow)
+        fireEvent.click(within(row).getByRole('button'))
+        expect(screen.getByText(`${corridors.ACH_US.arrivalDetail} ${copy.achPushOnly}`)).toBeInTheDocument()
     })
 
     it.each(['SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX'] as const)('omits ACH guidance for %s', (corridor) => {
