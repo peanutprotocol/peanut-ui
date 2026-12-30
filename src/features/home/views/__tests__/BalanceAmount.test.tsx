@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { HomeMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
+import { HomeMotion, selectMotion, type HomeMemory } from '@/components/Global/AppShell/motion'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
 import { HomeMotionProvider } from '@/components/Global/AppShell/HomeMotionProvider'
 import { BalanceAmount } from '../BalanceAmount'
@@ -11,7 +11,12 @@ jest.mock('@/context/authContext', () => ({
 
 const amount = (memory: HomeMemory, value: string, hidden = false, settled = true) => (
     <HomeMotion.Provider value={memory}>
-        <BalanceAmount value={value} hidden={hidden} settled={settled} />
+        <BalanceAmount
+            value={value}
+            units={hidden ? undefined : BigInt(value.replace(/[^0-9]/g, ''))}
+            hidden={hidden}
+            settled={settled}
+        />
     </HomeMotion.Provider>
 )
 
@@ -53,6 +58,65 @@ describe('Home balance', () => {
         for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
     })
 
+    it.each([
+        ['186.75', '168.25', 18675n, 16825n, -24],
+        ['168,25', '168,30', 16825n, 16830n, 24],
+        ['999.99', '1,000.00', 99999n, 100000n, 24],
+    ] as const)(
+        'rolls %s to %s in the direction of the real change in Pulse',
+        (from, to, oldUnits, newUnits, direction) => {
+            selectMotion('pulse')
+            try {
+                const memory = {}
+                const frame = (value: string, units: bigint) => (
+                    <HomeMotion.Provider value={memory}>
+                        <BalanceAmount hidden={false} settled value={value} units={units} />
+                    </HomeMotion.Provider>
+                )
+                const view = render(frame(from, oldUnits))
+                view.rerender(frame(to, newUnits))
+                const live = view.container.querySelector('[aria-live]')!
+                expect(live).toHaveTextContent(to)
+                expect(animate).toHaveBeenCalledTimes(2)
+                expect(animate).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ transform: ['translateY(' + direction + 'px)', 'none'] }),
+                    expect.anything()
+                )
+                if (from[0] === to[0]) {
+                    const moving = animate.mock.contexts[1] as unknown as HTMLElement
+                    expect(moving.textContent).toBe(to.slice(from.split('').findIndex((digit, i) => digit !== to[i])))
+                }
+                const finished = animate.mock.results[1].value
+                act(() => finished.onfinish())
+                expect(live).toBeVisible()
+                expect(view.container.textContent).toBe(to)
+                expect(view.container.querySelector('[aria-hidden]')).toBeEmptyDOMElement()
+            } finally {
+                selectMotion('glide')
+            }
+        }
+    )
+
+    it('discards the whole moving number when Pulse is interrupted or hidden', () => {
+        selectMotion('pulse')
+        try {
+            const memory: HomeMemory = {}
+            const view = render(amount(memory, '125.75'))
+            view.rerender(amount(memory, '124.75'))
+            view.rerender(amount(memory, '129.00'))
+            expect(view.container.textContent).toBe('129.00')
+            expect(view.container.querySelector('[aria-live]')).toBeVisible()
+            expect(animate).toHaveBeenCalledTimes(2)
+            view.rerender(amount(memory, '128.00'))
+            view.rerender(amount(memory, '128.00', true))
+            expect(view.container.textContent).toBe('****')
+            expect(memory.balance).toBeUndefined()
+            for (const call of animate.mock.results) expect(call.value.cancel).toHaveBeenCalled()
+        } finally {
+            selectMotion('glide')
+        }
+    })
+
     it('never brings back an older total after Home has shown a different provisional amount', () => {
         const memory: HomeMemory = {}
         const home = render(amount(memory, '100'))
@@ -84,14 +148,18 @@ describe('Home balance', () => {
         home.rerender(amount(memory, '90', false, false))
         home.rerender(amount(memory, '75'))
         expect(home.container.textContent).toBe('75')
-        expect(memory.balance).toBe('75')
+        expect(memory.balance?.text).toBe('75')
         expect(animate).toHaveBeenCalledTimes(2)
     })
 
     it('keeps Home across a separate payment layout but forgets it on account change and sign-out', () => {
         const session = (value?: string) => (
             <HomeMotionProvider>
-                {value ? <BalanceAmount value={value} hidden={false} settled /> : <div>Payment</div>}
+                {value ? (
+                    <BalanceAmount value={value} units={BigInt(value)} hidden={false} settled />
+                ) : (
+                    <div>Payment</div>
+                )}
             </HomeMotionProvider>
         )
         mockUserId = 'first'
@@ -121,13 +189,13 @@ describe('Home balance', () => {
                 document.dispatchEvent(new Event('visibilitychange'))
             })
             home.rerender(amount(memory, '75'))
-            expect(memory.balance).toBe('100')
+            expect(memory.balance?.text).toBe('100')
             expect(animate).not.toHaveBeenCalled()
             visibility.mockReturnValue('visible')
             act(() => {
                 document.dispatchEvent(new Event('visibilitychange'))
             })
-            expect(memory.balance).toBe('75')
+            expect(memory.balance?.text).toBe('75')
             expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
         } finally {
             visibility.mockRestore()
@@ -144,10 +212,10 @@ describe('Home balance', () => {
         const cover = render(<Drawer />)
         home.rerender(amount(memory, '80', false, false))
         home.rerender(amount(memory, '70'))
-        expect(memory.balance).toBe('100')
+        expect(memory.balance?.text).toBe('100')
         expect(animate).not.toHaveBeenCalled()
         cover.unmount()
-        expect(memory.balance).toBe('70')
+        expect(memory.balance?.text).toBe('70')
         expect(screen.getByText('100')).toHaveAttribute('aria-hidden', 'true')
         expect(screen.queryByText('80')).toBeNull()
     })

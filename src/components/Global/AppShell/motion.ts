@@ -1,13 +1,16 @@
 import { createContext } from 'react'
 
 // Keep only what Home actually showed, scoped to the signed-in layout. A reload starts empty.
-export type HomeMemory = { balance?: string; activity?: Set<string> }
+export type HomeMemory = { balance?: { text: string; units: bigint | undefined }; activity?: Set<string> }
 export const HomeMotion = createContext<HomeMemory | null>(null)
 
+const glide = { menu: 12, duration: 'fast', ease: 'settle', balance: 6, row: 4, mark: 0.96, roll: false } as const
+
 export const motionStyles = {
-    glide: { menu: 12, duration: 'fast', ease: 'settle', balance: 6, row: 4, mark: 0.96 },
-    quiet: { menu: 4, duration: 'instant', ease: 'settle', balance: 0, row: 2, mark: 0.98 },
-    pop: { menu: 12, duration: 'moderate', ease: 'spring', balance: 6, row: 4, mark: 1.08 },
+    glide,
+    quiet: { ...glide, menu: 4, duration: 'instant', ease: 'settle', balance: 0, row: 2, mark: 0.98 },
+    pop: { ...glide, menu: 12, duration: 'moderate', ease: 'spring', balance: 6, row: 4, mark: 1.08 },
+    pulse: { ...glide, balance: 24, row: -16, roll: true },
 } as const
 
 type Style = keyof typeof motionStyles

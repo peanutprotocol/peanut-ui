@@ -112,6 +112,7 @@ export function BalanceSection({
                         <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
                             <span className="text-heading-s text-foreground-primary">$</span>
                             <BalanceAmount
+                                units={isHidden ? undefined : balance}
                                 hidden={isHidden}
                                 settled={isSettled && !showStaleStatus}
                                 value={isHidden ? '' : formatExtendedNumber(printableUsdc(balance!))}

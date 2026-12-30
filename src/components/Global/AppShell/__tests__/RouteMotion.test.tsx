@@ -1,7 +1,7 @@
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { render } from '@testing-library/react'
 import { TabSlide } from '../TabSlide'
-import { HomeMotion, entrance, selectMotion, timing } from '../motion'
+import { HomeMotion, entrance, motionStyles, selectMotion, timing } from '../motion'
 
 let mockPath = '/home'
 jest.mock('next/navigation', () => ({
@@ -113,4 +113,17 @@ it('converts minified seconds and unminified milliseconds to the same duration',
         expect(timing('slow', 'settle').duration).toBe(500)
     }
     root.style.removeProperty('--transition-duration-slow')
+})
+
+it('keeps Glide navigation for Pulse and persists only the chosen style in the tab', () => {
+    try {
+        expect(selectMotion('pulse')).toBe('pulse')
+        expect(selectMotion(null)).toBe('pulse')
+        const { menu, duration, ease, mark } = motionStyles.glide
+        expect(motionStyles.pulse).toMatchObject({ menu, duration, ease, mark })
+        expect(motionStyles.pulse.row).toBeLessThan(0)
+        expect(motionStyles.pulse.balance).toBeGreaterThan(motionStyles.glide.balance)
+    } finally {
+        selectMotion('glide')
+    }
 })

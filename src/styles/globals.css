@@ -2594,6 +2594,21 @@ html[data-crisp-launcher='hidden'] .crisp-client {
     }
 }
 
+[data-motion='pulse'] .app-balance {
+    font-variant-numeric: tabular-nums;
+    overflow: clip;
+}
+
+@keyframes app-row-highlight {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    25% {
+        opacity: 0.24;
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     [data-motion] [data-app-disclosure][data-state='open'] {
         animation: app-reveal var(--app-duration) var(--app-ease);
@@ -2603,6 +2618,20 @@ html[data-crisp-launcher='hidden'] .crisp-client {
     }
     [data-motion] .app-arrival {
         animation: app-arrival var(--app-duration) var(--app-ease);
+    }
+    [data-motion='pulse'] .app-arrival {
+        position: relative;
+        animation-duration: var(--transition-duration-slow);
+    }
+    [data-motion='pulse'] .app-arrival::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background-color: var(--color-background-accent-yellow);
+        opacity: 0;
+        animation: app-row-highlight var(--transition-duration-slow) var(--ease-settle);
     }
     /* Vaul owns drag and release. Only tune the initial reveal and dismissal. */
     [data-motion] [data-vaul-drawer][data-vaul-snap-points='false'],
