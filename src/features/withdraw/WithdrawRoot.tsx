@@ -48,21 +48,23 @@ export default function WithdrawRoot() {
                 onBack={flow.handleAmountBack}
                 onContinue={flow.handleAmountContinue}
                 continueDisabled={flow.continueDisabled}
+                isLoading={flow.isPricePending}
                 error={flow.error}
                 isCryptoWithdraw={flow.isCryptoWithdraw}
                 limitsValidation={flow.limitsValidation}
                 shortfall={flow.shortfall}
                 fillBalanceRequest={flow.fillBalanceRequest}
-                usdBank={flow.usdBank}
+                isUsdBank={flow.isUsdBank}
+                cost={flow.bankCost}
                 bankAmount={
                     bankAmount?.rate
                         ? {
                               currency: bankAmount.currency.toUpperCase(),
                               rate: Number(bankAmount.rate),
-                              // back or refresh restores the field in the currency it was typed in
-                              initialAmount: bankAmount.isInUsd ? flow.rawTokenAmount : bankAmount.destinationAmount,
+                              // back or refresh restores the sum as entered, in the currency the field showed
+                              entered: bankAmount.entered,
                               initialDenomination: bankAmount.isInUsd ? 'USD' : bankAmount.currency.toUpperCase(),
-                              onAmountChange: bankAmount.onDestinationAmountChange,
+                              onAmountEntered: bankAmount.onAmountEntered,
                               onDenominationChange: bankAmount.onDenominationChange,
                           }
                         : undefined

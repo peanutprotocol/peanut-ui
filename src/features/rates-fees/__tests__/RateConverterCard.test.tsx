@@ -276,3 +276,58 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
         expect(screen.queryAllByText('$1')).toHaveLength(charged ? 1 : 0)
     })
 })
+
+describe('RateConverterCard with a fee on small withdrawals (TASK-26382)', () => {
+    const withdrawSmallPayout = { feeUsd: '1.00', belowUsd: '100.00' }
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.direction === 'deposit' ? row : { ...row, withdrawSmallPayout }
+        ),
+    }
+    const output = () => screen.getByTestId('rates-converted-output')
+
+    it.each([
+        ['0.50', '0', true],
+        ['1', '0', true],
+        ['1.01', '0.01', true],
+        ['50', '49', true],
+        ['99.99', '98.99', true],
+        ['100', '100', false],
+    ])('takes it off a total of $%s: the bank gets $%s', (amount, received, isSmall) => {
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={feeSchedule}
+                amount={amount}
+            />,
+            { wrapper: IntlWrapper }
+        )
+        expect(output()).toHaveTextContent(new RegExp(`^${received}$`))
+        expect(screen.queryAllByText('Withdrawals below $100')).toHaveLength(isSmall ? 1 : 0)
+    })
+
+    // the search for the bank sum ended never above what a number holds in cents
+    it('has no estimate for a pasted amount too large to count', () => {
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={feeSchedule}
+                amount="12345678901234567"
+            />,
+            { wrapper: IntlWrapper }
+        )
+        expect(output()).toHaveTextContent('—')
+    })
+
+    it('says nothing when dollars are added', () => {
+        render(<Harness initial="USD" direction="add" onSelect={jest.fn()} feeSchedule={feeSchedule} amount="50" />, {
+            wrapper: IntlWrapper,
+        })
+        expect(screen.queryByText('Withdrawals below $100')).toBeNull()
+    })
+})

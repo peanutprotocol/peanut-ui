@@ -4058,6 +4058,47 @@ const USD_WITHDRAWAL_FIXTURES: Record<string, Fixture> = {
         waitFor: 'text=We could not read the fee.',
         rejects: { 'GET /bridge/offramp/rail-fees': { status: 503, body: { error: 'down' } } },
     },
+    // the $1 on a small withdrawal, off in production (TASK-26382)
+    'withdraw-usd-review-small': {
+        ...usdWithdrawal(
+            '$50 for the bank with 0.3% and $1 below $100: the fee is $1.15, the total $51.15.',
+            `${USD_REVIEW_ROUTE}&destinationAmount=50`,
+            { isOn: true }
+        ),
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                ...usdRailFees(true, 'bank'),
+                rails: [
+                    ['ach', '0.00', '1.15'],
+                    ['ach_same_day', '5.00', '6.15'],
+                    ['wire', '20.00', '21.15'],
+                ].map(([rail, railFeeUsd, feeUsd]) => ({
+                    rail,
+                    feeUsd,
+                    railFeeUsd,
+                    smallPayoutFeeUsd: '1.00',
+                    minimumUsd: (2 + Number(railFeeUsd)).toFixed(2),
+                    bankReceivesUsd: '50.00',
+                    totalUsd: (50 + Number(feeUsd)).toFixed(2),
+                })),
+            },
+        },
+    },
+    'withdraw-eur-review-small': {
+        route: '/withdraw/spain/bank?step=review&account=fixture-iban-1&destinationAmount=50',
+        about: '€50 typed for a Spanish IBAN with $1 below $100: the bank gets €50, the fee is $1, the total $55.94.',
+        balance: '500',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[0]] },
+            'GET /bridge/offramp/quote': {
+                rate: '0.9101265',
+                sourceAmount: '55.94',
+                destinationAmount: '50',
+                feeUsd: '1.00',
+            },
+        },
+    },
     'withdraw-eur-review': {
         route: '/withdraw/spain/bank?step=review&account=fixture-iban-1&destinationAmount=100',
         about: "€100 typed for a Spanish IBAN: the bank gets exactly €100, no Fee row because Peanut's part is in the rate, total $109.88.",

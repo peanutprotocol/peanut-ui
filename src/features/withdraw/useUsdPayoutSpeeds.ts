@@ -103,6 +103,7 @@ export function useUsdPayoutSpeeds({
                     ),
                     {
                         railFeeUsd: '0.00',
+                        smallPayoutFeeUsd: '0.00',
                         minimumUsd: '1.00',
                         ...table?.rails.find(({ rail }) => rail === speed),
                         ...(speed === 'ach_same_day' && { railFeeUsd: '0.00' }),

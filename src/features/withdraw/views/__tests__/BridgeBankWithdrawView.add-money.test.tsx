@@ -77,6 +77,13 @@ jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
     }),
 }))
 
+const mockQuoteRequest = jest.fn()
+jest.mock('@/hooks/useBridgeOfframpQuote', () => ({
+    useBridgeOfframpQuote: (request: { currency: string | null }) => ({
+        quote: request.currency ? mockQuoteRequest(request) : null,
+    }),
+}))
+
 let mockFlow: Record<string, unknown>
 jest.mock('@/features/withdraw/useBridgeOfframpFlow', () => ({ useBridgeOfframpFlow: () => mockFlow }))
 
@@ -138,6 +145,10 @@ beforeEach(() => {
     drawerProps = undefined
     mockLiveUsd = 64.1
     mockSettled = true
+    // no fee: the bank gets the balance itself
+    mockPriced.mockImplementation(({ amountUsd }) => [
+        { speed: 'ach', block: null, quote: { bankReceivesUsd: amountUsd } },
+    ])
     mockFlow = flow()
     window.history.replaceState({}, '', '/withdraw/us/bank?step=review&amount=100')
 })
@@ -223,6 +234,26 @@ describe('a dollar account with a fee (TASK-26382)', () => {
         renderView()
         expect(screen.queryByTestId('withdraw-bank-add-money-spend-balance')).toBeNull()
     })
+})
+
+it.each([
+    ['what the bank gets of the balance', '44.10', 'Withdraw €44.10'],
+    ['nothing under the minimum of the bank', '0.90', null],
+])('a euro account: the button names %s', (_what, destinationAmount, label) => {
+    mockQuoteRequest.mockReturnValue({ destinationAmount })
+    mockFlow = flow({
+        amountToWithdraw: '61.00',
+        spendableBalance: usdc(50),
+        payout: { currency: 'eur', bankConvertsTo: null, rate: '0.9', amount: '54' },
+    })
+    renderView()
+    expect(mockQuoteRequest).toHaveBeenCalledWith({ currency: 'eur', sourceAmount: '50.00' })
+    if (!label) {
+        expect(screen.queryByTestId('withdraw-bank-add-money-spend-balance')).toBeNull()
+        return
+    }
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(setAmountUsd).toHaveBeenCalledWith('50.00')
 })
 
 it('over the limit and short: says what can go, and asks for no money', () => {

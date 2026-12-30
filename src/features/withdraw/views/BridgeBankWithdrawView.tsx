@@ -29,8 +29,8 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
-import { bankBalanceOffer } from '@/features/withdraw/amount-validation'
-import { useUsdBalanceOffer } from '@/features/withdraw/useUsdBalanceOffer'
+import { BRIDGE_OFFRAMP_MIN_USD, spendableBalanceOffer } from '@/features/withdraw/amount-validation'
+import { useBalanceOffer } from '@/features/withdraw/useBalanceOffer'
 
 /**
  * Bridge bank-withdraw review page. Steps live in the URL
@@ -91,11 +91,10 @@ export default function BridgeBankWithdrawView() {
         flow.spendableBalance === undefined
             ? undefined
             : Math.min(Number(formatUnits(flow.spendableBalance, PEANUT_WALLET_TOKEN_DECIMALS)), amountUsd)
-    const balanceOfferUsd = flow.payout
-        ? bankBalanceOffer(spendableOfferUsd, flow.payout.currency, flow.payout.rate)
-        : undefined
-    const usdBalanceOffer = useUsdBalanceOffer({
-        balanceUsd: flow.usdSpeed && flow.balanceErrorMessage ? balanceOfferUsd : undefined,
+    const balanceOfferUsd = spendableBalanceOffer(spendableOfferUsd, BRIDGE_OFFRAMP_MIN_USD)
+    const balanceOffer = useBalanceOffer({
+        currency: flow.payout?.currency ?? null,
+        balanceUsd: flow.balanceErrorMessage ? balanceOfferUsd : undefined,
         speed: flow.usdSpeed?.selected,
     })
 
@@ -163,6 +162,7 @@ export default function BridgeBankWithdrawView() {
                     bankAccount={bankAccount}
                     amount={amountToWithdraw}
                     payout={flow.payout}
+                    convertedFeeUsd={flow.convertedFeeUsd}
                     isRateLoading={flow.isRateLoading}
                     fromSendFlow={fromSendFlow}
                     verificationDeadline={flow.advisoryDeadline}
@@ -186,8 +186,8 @@ export default function BridgeBankWithdrawView() {
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
                     addMoney={addMoney}
-                    spendBalanceUsd={!flow.usdSpeed || usdBalanceOffer ? balanceOfferUsd : undefined}
-                    spendBalanceBankGets={usdBalanceOffer?.bankGets}
+                    spendBalanceUsd={balanceOffer ? balanceOfferUsd : undefined}
+                    spendBalanceBankGets={balanceOffer?.bankGets}
                     onSpendBalance={(usd) => flow.setAmountUsd(usd.toFixed(2))}
                 />
             )}

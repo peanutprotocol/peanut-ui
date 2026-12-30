@@ -166,11 +166,36 @@ jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value
 let mockBankRate: string | null = '0.9'
 // the last refresh failed; the hook keeps the last rate
 let mockBankRateError = false
+// 'pending' and 'failed': a quote for an amount that has not landed; the rate alone is there
+let mockAmountQuote: 'ready' | 'pending' | 'failed' = 'ready'
+// the flat fee of a small payout (TASK-26382): on top of a bank sum, out of a dollar total
+let mockConvertedFeeUsd = 0
+const mockQuoteFor = (rate: number, sum: { sourceAmount?: string; destinationAmount?: string }) => {
+    const cents = (value: number) => (Math.floor(value * 100 + 1e-6) / 100).toFixed(2)
+    const feeUsd = mockConvertedFeeUsd.toFixed(2)
+    if (sum.sourceAmount) {
+        const destinationAmount = cents((Number(sum.sourceAmount) - mockConvertedFeeUsd) * rate)
+        return { feeUsd, sourceAmount: sum.sourceAmount, destinationAmount }
+    }
+    if (!sum.destinationAmount) return {}
+    const sourceAmount = cents(Number(sum.destinationAmount) / rate + mockConvertedFeeUsd)
+    return { feeUsd, sourceAmount, destinationAmount: sum.destinationAmount }
+}
 jest.mock('@/hooks/useBridgeOfframpQuote', () => ({
-    useBridgeOfframpQuote: ({ currency }: { currency: string | null }) => ({
-        quote: currency && mockBankRate ? { rate: mockBankRate } : null,
+    useBridgeOfframpQuote: ({
+        currency,
+        ...sum
+    }: {
+        currency: string | null
+        sourceAmount?: string
+        destinationAmount?: string
+    }) => ({
+        quote:
+            currency && mockBankRate && (mockAmountQuote === 'ready' || !(sum.sourceAmount || sum.destinationAmount))
+                ? { rate: mockBankRate, ...mockQuoteFor(Number(mockBankRate), sum) }
+                : null,
         isFetching: false,
-        isError: !!currency && mockBankRateError,
+        isError: !!currency && (mockBankRateError || (mockAmountQuote === 'failed' && !!sum.sourceAmount)),
         refetch: jest.fn(),
     }),
 }))
@@ -246,6 +271,7 @@ jest.mock('@/components/Global/AmountInput', () => ({
                         props.setPrimaryAmount?.(e.target.value)
                         // the real component reports the converted value too
                         props.setSecondaryAmount?.(String(Number(e.target.value) / props.primaryDenomination.price))
+                        props.onAmountEntered?.(e.target.value, props.primaryDenomination.symbol)
                     }}
                     disabled={props.disabled}
                 />
@@ -1486,6 +1512,26 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         )
     })
 
+    test('Back from the review of the whole balance keeps it a total', async () => {
+        mockUseRealAmountInput = true
+        try {
+            // from the URL alone, as "Change amount" on a refused review and a reload open it
+            renderWithdraw({ step: 'amount', amount: '100', isTotal: 'true' })
+            expect(screen.getByTestId('withdraw-amount-cost')).toHaveTextContent('Bank gets$99.70Fee$0.30Total$100')
+            fireEvent.click(screen.getByText('Continue'))
+            await waitFor(() =>
+                expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&amount=100')
+            )
+            // an edit is what the bank gets again
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: '60' } })
+            await waitFor(() =>
+                expect(screen.getByTestId('withdraw-amount-cost')).toHaveTextContent('Bank gets$60Fee$0.30Total$60.30')
+            )
+        } finally {
+            mockUseRealAmountInput = false
+        }
+    })
+
     test('shows no rows while there is no fee', () => {
         mockAchFeeUsd = 0
         renderWithdraw({ step: 'amount' })
@@ -1571,6 +1617,195 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         renderWithdraw({ step: 'amount' })
         type('100')
         expect(screen.getByText('Continue')).not.toBeDisabled()
+    })
+})
+
+describe('GROUP 7c: the fee of a small payout in another currency', () => {
+    const bridgeUtils = jest.requireMock('@/utils/bridge.utils')
+    beforeEach(() => {
+        mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'germany' }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-de', type: 'iban', details: { countryName: 'germany' } }
+        mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'eur', paymentRail: 'sepa' })
+        mockGetCountryFromAccount.mockReturnValue({ iso2: 'DE', path: 'germany' })
+        mockUseWallet.mockReturnValue({
+            spendableBalance: parseUnits('50', 6),
+            formattedSpendableBalance: '50.00',
+            hasSufficientSpendableBalance: () => true,
+        })
+        mockSetIsMaxWithdrawal.mockImplementation((isMax: boolean) => {
+            mockWithdrawFlow.isMaxWithdrawal = isMax
+        })
+        mockConvertedFeeUsd = 1
+        mockUseRealAmountInput = true
+    })
+    afterEach(() => {
+        mockConvertedFeeUsd = 0
+        mockUseRealAmountInput = false
+        mockWithdrawFlow.isMaxWithdrawal = false
+        mockSetIsMaxWithdrawal.mockReset()
+        bridgeUtils.getMinimumAmount.mockImplementation(() => 1)
+    })
+    const cost = () => screen.getByTestId('withdraw-amount-cost')
+    // the URL writes reach the page, as in the app
+    const renderLive = (params: Record<string, string>) => {
+        render(<NuqsTestingAdapter>{null}</NuqsTestingAdapter>).unmount()
+        setSearchParams(params)
+        const queryClient = createQueryClient()
+        const tree = () => withdrawTree(params, queryClient, { hasMemory: true })
+        const view = render(tree())
+        return { ...view, refresh: () => view.rerender(tree()) }
+    }
+    const switchCurrency = () => fireEvent.click(screen.getByRole('button', { name: /switch currency/i }))
+    const continueTo = async (query: string) => {
+        fireEvent.click(screen.getByText('Continue'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenLastCalledWith(`/withdraw/germany/bank?account=acc-de&${query}`)
+        )
+    }
+
+    test('Back from the review of the whole balance keeps it a total', async () => {
+        const { unmount } = renderLive({ step: 'amount' })
+        fireEvent.click(screen.getByRole('button', { name: /50\.00/ }))
+        // the field says what the bank gets of the balance, as the rows and the review do
+        await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('44.10'))
+        await waitFor(() => expect(mockOnUrlUpdate).toHaveBeenCalled())
+        const left = Object.fromEntries(new URLSearchParams(mockOnUrlUpdate.mock.calls.at(-1)?.[0].queryString))
+        await continueTo('amount=50')
+
+        // Back mounts the amount step again from its URL alone
+        unmount()
+        renderLive({ step: 'amount', ...left })
+        expect(screen.getByRole('textbox')).toHaveValue('44.10')
+        expect(cost()).toHaveTextContent('Bank gets€44.10Fee$1Total$50')
+        await continueTo('amount=50')
+        // an edit is a sum for the bank again
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '44.1' } })
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets€44.10Fee$1Total$50'))
+        await continueTo('destinationAmount=44.1')
+    })
+
+    test('switching the currency changes neither a total in dollars nor a sum for the bank', async () => {
+        const { unmount } = renderLive({ step: 'amount' })
+        switchCurrency()
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '40' } })
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets€35.10Fee$1Total$40'))
+        switchCurrency()
+        expect(screen.getByRole('textbox')).toHaveValue('35.10')
+        expect(screen.getByText(/≈ USD 40/)).toBeInTheDocument()
+        expect(cost()).toHaveTextContent('Bank gets€35.10Fee$1Total$40')
+        await continueTo('amount=40')
+        unmount()
+
+        renderLive({ step: 'amount' })
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '18' } })
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets€18Fee$1Total$21'))
+        switchCurrency()
+        expect(screen.getByRole('textbox')).toHaveValue('21.00')
+        expect(screen.getByText(/≈ EUR 18/)).toBeInTheDocument()
+        expect(cost()).toHaveTextContent('Bank gets€18Fee$1Total$21')
+        await continueTo('destinationAmount=18')
+    })
+
+    test('a total waits for its quote before Continue; a failed quote leaves it to the review', async () => {
+        mockAmountQuote = 'pending'
+        try {
+            const { refresh } = renderLive({ step: 'amount', amount: '40', amountCurrency: 'usd' })
+            expect(screen.getByText('Continue')).toBeDisabled()
+            mockAmountQuote = 'failed'
+            refresh()
+            expect(screen.getByText('Continue')).not.toBeDisabled()
+        } finally {
+            mockAmountQuote = 'ready'
+        }
+    })
+
+    test('the one tap on the balance waits for the quote and then continues', async () => {
+        const { refresh } = renderLive({ step: 'amount', destinationAmount: '60' })
+        const button = await screen.findByTestId('withdraw-balance')
+        mockAmountQuote = 'pending'
+        try {
+            fireEvent.click(button)
+            await waitFor(() => expect(screen.getByText('Continue')).toBeDisabled())
+            expect(mockRouterPush).not.toHaveBeenCalled()
+        } finally {
+            mockAmountQuote = 'ready'
+        }
+        refresh()
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&amount=50')
+        )
+    })
+
+    test('an amount typed while the one tap waits for the quote cancels it', async () => {
+        renderLive({ step: 'amount', destinationAmount: '60' })
+        const button = await screen.findByTestId('withdraw-balance')
+        mockAmountQuote = 'pending'
+        try {
+            fireEvent.click(button)
+            await waitFor(() => expect(screen.getByText('Continue')).toBeDisabled())
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: '4' } })
+            await waitFor(() => expect(screen.getByText('Continue')).not.toBeDisabled())
+            await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+            expect(mockRouterPush).not.toHaveBeenCalled()
+        } finally {
+            mockAmountQuote = 'ready'
+        }
+        // the user's own tap still goes, with the amount typed
+        await continueTo('destinationAmount=4')
+    })
+
+    test('the balance row is a total: the fee comes out of it, never on top', async () => {
+        renderWithdraw({ step: 'amount' })
+        fireEvent.click(screen.getByRole('button', { name: /50\.00/ }))
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets€44.10Fee$1Total$50'))
+        fireEvent.click(screen.getByText('Continue'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&amount=50')
+        )
+    })
+
+    test('an amount typed after the balance row is a sum for the bank again', async () => {
+        renderWithdraw({ step: 'amount' })
+        fireEvent.click(screen.getByRole('button', { name: /50\.00/ }))
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '18' } })
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets€18Fee$1Total$21'))
+        // the line under the field says what leaves the balance, as the rows do
+        expect(screen.getByText(/≈ USD 21/)).toBeInTheDocument()
+        fireEvent.click(screen.getByText('Continue'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=18')
+        )
+    })
+
+    test('short: the button names what the bank gets, and sends the balance as the total', async () => {
+        // the filled amount stays in the URL, as in the app
+        render(<NuqsTestingAdapter>{null}</NuqsTestingAdapter>).unmount()
+        setSearchParams({ step: 'amount' })
+        render(withdrawTree({ step: 'amount' }, createQueryClient(), { hasMemory: true }))
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: '60' } })
+        const button = await screen.findByTestId('withdraw-balance')
+        expect(button).toHaveTextContent('Withdraw €44.10')
+        fireEvent.click(button)
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&amount=50')
+        )
+    })
+
+    test('dollars typed: the bank minimum is checked after the fee, and the line says what the bank gets', async () => {
+        bridgeUtils.getMinimumAmount.mockImplementation((iso2: string) => (iso2 === 'GB' ? 3 : 1))
+        mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'gbp', paymentRail: 'faster_payments' })
+        mockGetCountryFromAccount.mockReturnValue({ iso2: 'GB', path: 'united-kingdom' })
+        mockBankRate = '0.8'
+        renderWithdraw({ step: 'amount', amount: '4', amountCurrency: 'usd' })
+        await waitFor(() => expect(cost()).toHaveTextContent('Bank gets£2.40Fee$1Total$4'))
+        expect(screen.getByText(/≈ GBP 2\.40/)).toBeInTheDocument()
+        expect(screen.getByText('Continue')).toBeDisabled()
+        await waitFor(() =>
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: expect.stringContaining('£3'),
+            })
+        )
     })
 })
 

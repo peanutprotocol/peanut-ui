@@ -84,6 +84,12 @@ describe('usdPayoutSpeedOptions — every number comes from the backend table, n
         expect(parts(sameDayOnly).map(([charged]) => charged)).toEqual([false, true, false])
     })
 
+    it('counts the part of a small payout with the fixed parts', () => {
+        const small = { ...CHARGED.rails[0], feeUsd: '1.15', smallPayoutFeeUsd: '1.00' }
+        const [ach] = usdPayoutSpeedOptions({ fees: { ...CHARGED, rails: [small] } })
+        expect(ach.feeParts).toEqual({ percent: 0.3, fixedUsd: 1 })
+    })
+
     it("blocks a wire the account cannot take, per the provider's answer, and never an ACH speed", () => {
         const options = usdPayoutSpeedOptions({ fees: FEES, supportedRails: ['ach'] })
         expect(options.map((option) => [option.speed, option.block])).toEqual([

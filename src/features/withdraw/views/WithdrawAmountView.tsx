@@ -14,11 +14,11 @@ import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValid
 import { shouldShowAmountError } from '@/features/limits/amount-error-gating'
 import { type FlowErrorState } from '@/interfaces/interfaces'
 import { formatBankAmount } from '@/utils/currency'
-import { type FC } from 'react'
+import { useState, type FC } from 'react'
 import { useTranslations } from 'next-intl'
 import { spendableBalanceOffer } from '../amount-validation'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
-import { type UsdPayoutQuote } from '../usd-payout-speed'
+import { type BankCost } from '../types'
 import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawAmountViewProps {
@@ -39,26 +39,28 @@ interface WithdrawAmountViewProps {
     limitsValidation?: ReturnType<typeof useLimitsValidation>
     /**
      * Set for a bank account paid in EUR, GBP, MXN or COP (TASK-23054): the field
-     * takes the bank amount in that currency, and `onAmountChange` gets
-     * the USD it converts to — the Manteca amount pattern.
+     * takes the bank amount in that currency, or dollars, and `onAmountChange`
+     * always gets the USD of it.
      */
     bankAmount?: {
         /** ISO code shown in the field, e.g. 'EUR'. */
         currency: string
         /** Destination units per 1 USD, fees included. */
         rate: number
-        initialAmount: string
-        /** 'USD' when the user had toggled the field to USD; `initialAmount` is then the USD. */
+        /** The sum as it was entered: a total in USD, or what the bank gets in its currency. */
+        entered: { amount: string; denomination: string }
+        /** The currency the field shows: 'USD' when the user had toggled it. */
         initialDenomination: string
-        onAmountChange: (value: string) => void
+        onAmountEntered: (value: string, denomination: string) => void
         /** The field's currency toggle: 'USD' when the user types the USD amount instead. */
         onDenominationChange: (symbol: string) => void
     }
     /**
-     * Set for a dollar bank account (TASK-26382): the field takes what the bank gets, in cents. `quote` is what
-     * that costs by standard ACH, shown while there is a fee.
+     * Set for a dollar bank account (TASK-26382): the field takes what the bank gets, in cents.
      */
-    usdBank?: { quote: UsdPayoutQuote | null }
+    isUsdBank?: boolean
+    /** What a bank withdrawal costs (dollars by standard ACH), shown while there is a fee. */
+    cost?: BankCost | null
     /** The amount is above the balance: "Add $X" and "Withdraw $<balance>" replace Continue (TASK-25467). */
     shortfall?: WithdrawShortfall
     /** A new value fills the balance into the field, as a tap on the balance row does. */
@@ -82,12 +84,15 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
     isCryptoWithdraw,
     limitsValidation,
     bankAmount,
-    usdBank,
+    isUsdBank = false,
+    cost,
     shortfall,
     fillBalanceRequest,
 }) => {
     const tCommon = useTranslations('common')
     const tBank = useTranslations('withdraw.bank')
+    const [editCount, setEditCount] = useState(0)
+    const onAmountTyped = () => setEditCount((count) => count + 1)
 
     // only show limits card for bank/manteca withdrawals, not crypto
     const showLimitsCard = !isCryptoWithdraw && (limitsValidation?.isBlocking || limitsValidation?.isWarning)
@@ -113,31 +118,41 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                 <Field {...amountField} error={amountError} errorTestId="error-alert">
                     {bankAmount ? (
                         <AmountInput
-                            initialAmount={bankAmount.initialAmount}
+                            initialAmount={bankAmount.entered.amount}
+                            initialAmountDenomination={bankAmount.entered.denomination}
                             initialDenomination={bankAmount.initialDenomination}
-                            setPrimaryAmount={bankAmount.onAmountChange}
+                            onAmountEntered={bankAmount.onAmountEntered}
+                            onAmountTyped={onAmountTyped}
                             setSecondaryAmount={onAmountChange}
                             setCurrentDenomination={bankAmount.onDenominationChange}
                             primaryDenomination={{ symbol: bankAmount.currency, price: bankAmount.rate, decimals: 2 }}
                             secondaryDenomination={{ symbol: 'USD', price: 1, decimals: 2 }}
                             // the quote rounds the USDC up to the cent; the line and the balance check match it
                             roundSecondaryUp
+                            // with a fee, the other side of the entered sum is what the rows below state
+                            pricedConversion={
+                                cost && Number(cost.feeUsd) > 0
+                                    ? bankAmount.entered.denomination === 'USD'
+                                        ? cost.bankReceives
+                                        : cost.totalUsd
+                                    : undefined
+                            }
                             walletBalance={walletBalance}
-                            // the balance row is USD and the field is the bank currency:
-                            // floor the USD to cents first so the fill never quotes above it
-                            balanceFillAmount={(spendableBalanceOffer(balanceFillAmount, 0) ?? 0) * bankAmount.rate}
-                            onBalanceFilled={onBalanceFilled}
+                            // the whole balance is a total in USD, whatever currency the field shows
+                            balanceFillAmount={spendableBalanceOffer(balanceFillAmount, 0) ?? 0}
+                            balanceFillDenomination="USD"
                             fillBalanceRequest={fillBalanceRequest}
                         />
                     ) : (
                         <AmountInput
                             initialAmount={initialAmount}
+                            onAmountTyped={onAmountTyped}
                             setPrimaryAmount={onAmountChange}
                             primaryDenomination={{
                                 symbol: '$',
                                 price: 1,
                                 // USDC decimals, to be able to pay exactly; a bank takes cents
-                                decimals: usdBank ? 2 : 6,
+                                decimals: isUsdBank ? 2 : 6,
                             }}
                             walletBalance={walletBalance}
                             balanceFillAmount={balanceFillAmount}
@@ -148,15 +163,15 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                     )}
                 </Field>
 
-                {usdBank?.quote && Number(usdBank.quote.feeUsd) > 0 && (
+                {cost && Number(cost.feeUsd) > 0 && (
                     <Card position="solo" className="w-full px-4 py-0" data-testid="withdraw-amount-cost">
                         <DataRowGroup>
                             <DataRow
                                 label={tBank('bankReceives')}
-                                value={formatBankAmount(usdBank.quote.bankReceivesUsd, 'USD')}
+                                value={formatBankAmount(cost.bankReceives, cost.currency)}
                             />
-                            <DataRow label={tBank('fee')} value={formatBankAmount(usdBank.quote.feeUsd, 'USD')} />
-                            <DataRow label={tBank('total')} value={formatBankAmount(usdBank.quote.totalUsd, 'USD')} />
+                            <DataRow label={tBank('fee')} value={formatBankAmount(cost.feeUsd, 'USD')} />
+                            <DataRow label={tBank('total')} value={formatBankAmount(cost.totalUsd, 'USD')} />
                         </DataRowGroup>
                     </Card>
                 )}
@@ -165,6 +180,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
 
                 <WithdrawShortfallActions
                     shortfall={shortfall}
+                    isPricePending={isLoading}
+                    editCount={editCount}
                     // "Withdraw $<balance>" continues as this button would, enabled or not
                     onContinue={() => {
                         if (!continueDisabled && !isLoading) onContinue()

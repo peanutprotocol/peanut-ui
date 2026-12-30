@@ -55,6 +55,8 @@ interface WithdrawBankReviewViewProps {
     amount: string
     /** What the bank receives: currency from the account type, bank amount and rate from the quote. */
     payout: ReviewPayout
+    /** What a converted payout pays on top of its price; null while it is free. */
+    convertedFeeUsd?: string | null
     /** true while the first rate for a converting payout loads. */
     isRateLoading: boolean
     fromSendFlow: boolean
@@ -115,6 +117,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     bankAccount,
     amount,
     payout,
+    convertedFeeUsd = null,
     isRateLoading,
     fromSendFlow,
     verificationDeadline,
@@ -180,11 +183,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const isCostLoading = usdSpeed ? usdSpeed.isFeeLoading : isRateLoading
     // a dollar total without its fee read would look like the price
     const isPriced = !!amount && (!usdSpeed || !!usdSpeed.quote)
-    const feeText = !usdSpeed?.quote
-        ? '-'
-        : Number(usdSpeed.quote.feeUsd) > 0
-          ? formatBankAmount(Number(usdSpeed.quote.feeUsd), 'USD')
-          : t('bank.speedFree')
+    const feeUsd = usdSpeed ? usdSpeed.quote?.feeUsd : convertedFeeUsd
+    const feeText = !feeUsd ? '-' : Number(feeUsd) > 0 ? formatBankAmount(feeUsd, 'USD') : t('bank.speedFree')
 
     // the amount step has the full card: only a fee that a speed adds gets a review here
     const limitAmount = limitsValidation?.isBlocking
@@ -314,8 +314,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                             label={t('bank.bankReceives')}
                             value={payout.amount ? formatBankAmount(payout.amount, payout.currency) : '-'}
                         />
-                        {/* a converted payout has no fee of its own: Peanut's part is in the rate */}
-                        {usdSpeed && (
+                        {/* only a small converted payout has a fee of its own: Peanut's other part is in the rate */}
+                        {(usdSpeed || convertedFeeUsd !== null) && (
                             <DataRow
                                 loading={isCostLoading}
                                 label={t('bank.fee')}
@@ -377,7 +377,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
 
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
-            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
+            {(usdSpeed?.hasPayoutFee || convertedFeeUsd !== null) && <UpdatedTermsLine />}
             {limitAmount && <Callout priority="error">{tLimits('withdrawUpTo', { amount: limitAmount })}</Callout>}
             {onRetryQuote && (
                 <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />

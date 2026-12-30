@@ -44,6 +44,15 @@ export interface ReviewPayout {
     amount?: string
 }
 
+/** What a bank withdrawal costs, as the API prices it: the total is the bank sum's price plus the fee. */
+export interface BankCost {
+    /** Uppercase, what the bank is paid in. */
+    currency: string
+    bankReceives: string
+    feeUsd: string
+    totalUsd: string
+}
+
 /** Named screen ids for /withdraw/manteca. */
 export const WITHDRAW_MANTECA_STEPS = ['bank-details', 'amount', 'review', 'success', 'failure'] as const
 export type WithdrawMantecaStep = (typeof WITHDRAW_MANTECA_STEPS)[number]

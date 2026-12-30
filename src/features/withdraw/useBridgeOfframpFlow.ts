@@ -396,6 +396,8 @@ export function useBridgeOfframpFlow() {
     const amountToWithdraw =
         held?.request.amount ??
         (bankCurrency ? (quote?.sourceAmount ?? '') : usdBankSum ? (usdQuote?.totalUsd ?? '') : (usdCents ?? usdAmount))
+    /** The fee on the review, of a payout in any currency; null while it is not known. */
+    const chargedFeeUsd = isUsdPayout ? speedFeeUsd : (quote?.feeUsd ?? null)
     // the refusal was for one speed: when another is on the review (a tap, or the wire no longer
     // covers its fee), that one may still go out, and the old message is not about it
     const refusalIsStale = refusedAmount !== null && refusedAmount.speed !== speed
@@ -592,7 +594,7 @@ export function useBridgeOfframpFlow() {
             if (remedy === 'accept-tos') {
                 // just accepted, and the account does not show it yet: the same terms again cannot help
                 if (afterTos) return
-                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd, debitUsd: amountToWithdraw, payout: payoutId }
+                tapBeforeTos.current = { speed, feeUsd: chargedFeeUsd, debitUsd: amountToWithdraw, payout: payoutId }
                 setSubmitted(
                     bankAccount && speed ? { accountId: bankAccount.id, amountId: typedAmountId, speed } : null
                 )
@@ -625,7 +627,7 @@ export function useBridgeOfframpFlow() {
         // The user confirmed the review from before the terms step: a fee read since then, or a debit
         // that moved with the quote, needs a new tap.
         const tapped = afterTos ? tapBeforeTos.current : null
-        const isFeeUnknownNow = speedFeeUsd === null && !!tapped && tapped.feeUsd !== null
+        const isFeeUnknownNow = chargedFeeUsd === null && !!tapped && tapped.feeUsd !== null
         const isDebitNew = !!tapped && Number(tapped.debitUsd) !== Number(amountToWithdraw)
         if (
             tapped &&
@@ -633,7 +635,7 @@ export function useBridgeOfframpFlow() {
                 tapped.payout !== payoutId ||
                 isFeeUnknownNow ||
                 tapped.speed !== speed ||
-                Number(tapped.feeUsd) !== Number(speedFeeUsd))
+                Number(tapped.feeUsd) !== Number(chargedFeeUsd))
         ) {
             setIsFeeChange(true)
             // the notice is about the speed on the review now, which can be another one than the tapped
@@ -738,13 +740,14 @@ export function useBridgeOfframpFlow() {
 
             // What the bank must get, exactly as the review shows it. A dollar total has none: the fee comes out of it.
             const bankReceives = usdBankSum ?? quote?.destinationAmount
+            const quotedFeeUsd = isUsdPayout ? usdQuote?.feeUsd : quote?.feeUsd
             const request = held?.request ?? {
                 // note: for bank withdrawals, minimum $1 is required
                 // reference: https://apidocs.bridge.xyz/docs/transaction-costs
                 amount: amountUsd,
                 ...(bankReceives && { bankReceives }),
                 // the fee is the backend's to set; this is the one the review shows, for it to check
-                ...(usdQuote && { quotedFeeUsd: usdQuote.feeUsd }),
+                ...(quotedFeeUsd !== undefined && { quotedFeeUsd }),
                 onBehalfOf: user.user.bridgeCustomerId,
                 source: {
                     currency: PEANUT_WALLET_TOKEN_SYMBOL.toLowerCase(),
@@ -981,6 +984,8 @@ export function useBridgeOfframpFlow() {
             void setDestinationAmountParam(null)
         },
         payout,
+        // a small payout in another currency pays a flat fee on top of its price (usd-payout-fee.ts in the API)
+        convertedFeeUsd: accountCurrency && Number(quote?.feeUsd) > 0 ? quote!.feeUsd! : null,
         isRateLoading: !!accountCurrency && !quote && bankQuote.isFetching,
         // a quote that failed: the review offers a retry, and the confirm waits for a current one
         retryQuote:
@@ -1060,6 +1065,7 @@ export function useBridgeOfframpFlow() {
                               amount: isUsdPayout ? destinationAmount || urlAmount : urlAmount,
                               destinationAmount: isUsdPayout ? null : destinationAmount,
                               amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+                              isTotal: isUsdPayout && !destinationAmount,
                           })
                       )
                   }
