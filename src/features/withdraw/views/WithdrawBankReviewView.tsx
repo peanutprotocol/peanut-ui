@@ -27,13 +27,18 @@ import {
 } from '@/features/withdraw/bank-reference'
 import { useTranslations } from 'next-intl'
 import RateUnavailable from '@/components/Global/RateUnavailable'
+import { getLimitsWarningCardProps } from '@/features/limits/utils'
+import { type useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UpdatedTermsLine } from '@/features/withdraw/components/UpdatedTermsLine'
 import { usdFeePartsText } from '@/features/withdraw/fee-text'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
-import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import {
+    type UsdPayoutQuote,
+    type UsdPayoutSpeed,
+    type UsdPayoutSpeedOption,
+} from '@/features/withdraw/usd-payout-speed'
 import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
-import { formatFeePercent } from '@/utils/fee-percent'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
@@ -46,10 +51,12 @@ const USD_ARRIVAL_KEY = {
 
 interface WithdrawBankReviewViewProps {
     bankAccount: Account
-    /** USDC that leaves the balance. */
+    /** The total that leaves the balance, the fee included; empty while it is not known. */
     amount: string
     /** What the bank receives: currency from the account type, bank amount and rate from the quote. */
     payout: ReviewPayout
+    /** What a converted payout pays on top of its price; null while it is free. */
+    convertedFeeUsd?: string | null
     /** true while the first rate for a converting payout loads. */
     isRateLoading: boolean
     fromSendFlow: boolean
@@ -62,6 +69,10 @@ interface WithdrawBankReviewViewProps {
     /** the error says that the fee changed: the user confirms the new amounts, nothing failed */
     isFeeChange?: boolean
     balanceErrorMessage: string | null
+    /** the typed amount fits the balance: only the fee is missing */
+    isOnlyFeeShort?: boolean
+    /** The total is over the user's limit: says so, and submit stays disabled. */
+    limitsValidation?: ReturnType<typeof useLimitsValidation>
     /** The limits of the rail's reference field; null when the rail takes none. */
     referenceSpec: BankReferenceSpec | null
     /** `withdraw.bank` key for the rail's payout note; null when we have nothing true to say. */
@@ -86,8 +97,7 @@ interface WithdrawBankReviewViewProps {
         selected: UsdPayoutSpeed
         onSelect: (speed: UsdPayoutSpeed) => void
         /** null while the fee is unknown: it loads, or its read failed */
-        feeUsd: string | null
-        receivedUsd: string | null
+        quote: UsdPayoutQuote | null
         isFeeLoading: boolean
         /** the fee the updated terms introduce is charged, not the wire's own fee alone */
         hasPayoutFee: boolean
@@ -97,6 +107,8 @@ interface WithdrawBankReviewViewProps {
     addMoney: ReturnType<typeof useAddMoneyAction>
     /** "Withdraw $<balance>": the balance it offers, undefined to hide it */
     spendBalanceUsd?: number
+    /** What the bank gets of that balance: the button names it. */
+    spendBalanceBankGets?: string
     onSpendBalance: (usd: number) => void
 }
 
@@ -105,6 +117,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     bankAccount,
     amount,
     payout,
+    convertedFeeUsd = null,
     isRateLoading,
     fromSendFlow,
     verificationDeadline,
@@ -113,6 +126,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     error,
     isFeeChange = false,
     balanceErrorMessage,
+    isOnlyFeeShort,
+    limitsValidation,
     referenceSpec,
     payoutNoteKey,
     payoutDefaultReferenceNoteKey,
@@ -127,6 +142,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     providerId,
     addMoney,
     spendBalanceUsd,
+    spendBalanceBankGets,
     onSpendBalance,
 }) => {
     // a half-typed reference is not an error yet — name the problem on blur
@@ -134,8 +150,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     const t = useTranslations('withdraw')
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
-    const tRate = useTranslations('exchangeRate.row')
     const tManteca = useTranslations('addMoney.manteca')
+    const tLimits = useTranslations('limits.warningCard')
 
     // The flag is the account's own country, read off the IBAN, not the one
     // picked upstream (QA round 3, W1). The country never picks the currency:
@@ -146,7 +162,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
         ''
     ).toLowerCase()
 
-    const { headline, secondary } = payoutAmounts(amount, payout)
+    // until the bank amount is known the total would stand in its place
+    const { headline, secondary } = payout.amount ? payoutAmounts(amount, payout) : { headline: '-' }
     // who the bank shows as the sender is a fact about the provider: its sheet says it
     const senderNoteKey = payoutNoteKey === 'payoutReferenceReplacesDefaultSepa' ? null : payoutNoteKey
     const usdFeeParts = usdSpeed?.options.find(({ speed }) => speed === usdSpeed.selected)?.feeParts
@@ -156,13 +173,27 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
         allowance &&
             t(Number(allowance.freeRemainingUsd) > 0 ? 'bank.freeMonthly' : 'bank.freeMonthlyUsed', {
                 free: formatBankAmount(Number(allowance.freeMonthlyUsd), 'USD'),
-                percent: formatFeePercent(allowance.percent),
+                percent: usdFeePartsText(allowance.fee),
                 left: formatBankAmount(Number(allowance.freeRemainingUsd), 'USD'),
             }),
     ]
         .filter(Boolean)
         .join('. ')
     const convertsCurrency = payout.currency.toLowerCase() !== 'usd'
+    const isCostLoading = usdSpeed ? usdSpeed.isFeeLoading : isRateLoading
+    // a dollar total without its fee read would look like the price
+    const isPriced = !!amount && (!usdSpeed || !!usdSpeed.quote)
+    const feeUsd = usdSpeed ? usdSpeed.quote?.feeUsd : convertedFeeUsd
+    const feeText = !feeUsd ? '-' : Number(feeUsd) > 0 ? formatBankAmount(feeUsd, 'USD') : t('bank.speedFree')
+
+    // the amount step has the full card: only a fee that a speed adds gets a review here
+    const limitAmount = limitsValidation?.isBlocking
+        ? getLimitsWarningCardProps({
+              validation: limitsValidation,
+              flowType: 'offramp',
+              currency: 'USD',
+          })?.items.find(({ kind }) => kind === 'limit-amount')?.amount
+        : undefined
 
     const referenceErrorText = (problem: BankReferenceProblem) => {
         if (!referenceSpec) return undefined
@@ -274,37 +305,30 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                                     ? `1 USD ≈ ${formatFiatRate(payout.rate)} ${payout.currency.toUpperCase()}`
                                     : '-'
                             }
-                            moreInfoText={tRate('approximate')}
                         />
                     )}
-                    {usdSpeed ? (
-                        // the tabs carry no price, so a screen reader hears the new one after a pick
-                        <div aria-live="polite" aria-atomic="true">
+                    {/* the tabs carry no price, so a screen reader hears the new ones after a pick */}
+                    <div aria-live="polite" aria-atomic="true">
+                        <DataRow
+                            loading={isCostLoading}
+                            label={t('bank.bankReceives')}
+                            value={payout.amount ? formatBankAmount(payout.amount, payout.currency) : '-'}
+                        />
+                        {/* only a small converted payout has a fee of its own: Peanut's other part is in the rate */}
+                        {(usdSpeed || convertedFeeUsd !== null) && (
                             <DataRow
-                                loading={usdSpeed.isFeeLoading}
+                                loading={isCostLoading}
                                 label={t('bank.fee')}
                                 moreInfoText={usdFeeInfo || undefined}
-                                value={
-                                    usdSpeed.feeUsd === null
-                                        ? '-'
-                                        : Number(usdSpeed.feeUsd) > 0
-                                          ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
-                                          : t('bank.speedFree')
-                                }
+                                value={feeText}
                             />
-                            <DataRow
-                                loading={usdSpeed.isFeeLoading}
-                                label={t('bank.bankReceives')}
-                                value={
-                                    usdSpeed.receivedUsd === null
-                                        ? '-'
-                                        : formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')
-                                }
-                            />
-                        </div>
-                    ) : (
-                        <DataRow label={t('bank.fee')} value="$0" />
-                    )}
+                        )}
+                        <DataRow
+                            loading={isCostLoading}
+                            label={t('bank.total')}
+                            value={isPriced ? formatBankAmount(amount, 'USD') : '-'}
+                        />
+                    </div>
                     <ProviderRow providerId={providerId}>
                         {senderNoteKey && (
                             <p className="text-body-s text-foreground-secondary">{t(`bank.${senderNoteKey}`)}</p>
@@ -353,8 +377,11 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
 
             {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
             {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
-            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
-            {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
+            {(usdSpeed?.hasPayoutFee || convertedFeeUsd !== null) && <UpdatedTermsLine />}
+            {limitAmount && <Callout priority="error">{tLimits('withdrawUpTo', { amount: limitAmount })}</Callout>}
+            {onRetryQuote && (
+                <RateUnavailable onRetry={onRetryQuote} message={usdSpeed ? t('bank.feeUnavailable') : undefined} />
+            )}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}
@@ -380,9 +407,12 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Button>
             ) : (
                 <WithdrawAddMoneyActions
-                    short={!!balanceErrorMessage}
+                    // over the limit, more money does not help: the line above says what can go
+                    short={!!balanceErrorMessage && !limitAmount}
                     addMoney={addMoney}
                     balanceUsd={spendBalanceUsd}
+                    bankGets={spendBalanceBankGets}
+                    feeOnly={isOnlyFeeShort}
                     onSpendBalance={onSpendBalance}
                     fromSendFlow={fromSendFlow}
                     testId="withdraw-bank-add-money"
@@ -408,7 +438,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Callout>
             )}
             {/* a bank transfer on its way replaces the low-balance error with its note */}
-            {balanceErrorMessage && !addMoney.bankSent && <Callout priority="error">{balanceErrorMessage}</Callout>}
+            {balanceErrorMessage && !limitAmount && !addMoney.bankSent && (
+                <Callout priority="error">{balanceErrorMessage}</Callout>
+            )}
         </div>
     )
 }

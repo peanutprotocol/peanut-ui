@@ -32,14 +32,12 @@ export function useUsdClaimFee({
         // a link claim always goes out by standard ACH, which every US account takes
         customerId: null,
         externalAccountId: null,
-        amountUsd,
+        // the amount of a link is fixed, so the fee comes out of it
+        sum: amountUsd > 0 ? { amountUsd: String(amountUsd) } : null,
     })
     const [refused, setRefused] = useState<{ accountId: string; fee: UsdPayoutFeeQuote } | null>(null)
     const option = options.find(({ speed }) => speed === 'ach')
-    const priced: UsdClaimFee | null =
-        option?.bankReceivesUsd !== undefined && option.feeUsd !== null
-            ? { feeUsd: option.feeUsd, bankReceivesUsd: option.bankReceivesUsd, feeParts: option.feeParts }
-            : null
+    const priced: UsdClaimFee | null = option?.quote ? { ...option.quote, feeParts: option.feeParts } : null
     // the backend's answer to the last attempt is newer than the table
     const fee: UsdClaimFee | null = enabled
         ? refused?.accountId === accountId

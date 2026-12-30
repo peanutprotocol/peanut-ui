@@ -1096,7 +1096,9 @@
                 "cryptoL2Withdrawals": "Outras L2s e redes",
                 "cryptoL2Quoted": "Na cotação",
                 "eurSepaIn": "EUR · SEPA (entrada)",
-                "eurSepaOut": "EUR · SEPA (saída)"
+                "eurSepaOut": "EUR · SEPA (saída)",
+                "smallPayout": "Saques abaixo de {amount}",
+                "smallPayoutBanks": "Saques abaixo de {amount} em USD, EUR, GBP, MXN, COP"
             },
             "notes": {
                 "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
@@ -2850,7 +2852,7 @@
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
             "speedSameDayBelowMinimum": "O mínimo é {amount}.",
-            "acceptUpdatedTerms": "Ao confirmar, você aceita nossos <terms>termos atualizados</terms>.",
+            "acceptUpdatedTerms": "Ao confirmar, você aceita os <terms>Termos de Serviço</terms> atualizados do Peanut.",
             "feeChanged": "A taxa agora é {fee}. Confira e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
             "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
@@ -2870,7 +2872,9 @@
             "payoutSenderWire": "O pagamento chega da Bridge, não em seu nome.",
             "bankAccount": "Conta bancária",
             "transferProcessing": "Transferência em processamento",
-            "confirmPending": "Sua transferência está sendo processada. Os fundos foram enviados on-chain com sucesso: a confirmação pode levar alguns minutos. Se você não vir o saque na sua atividade em até 30 minutos, fale com o suporte."
+            "confirmPending": "Sua transferência está sendo processada. Os fundos foram enviados on-chain com sucesso: a confirmação pode levar alguns minutos. Se você não vir o saque na sua atividade em até 30 minutos, fale com o suporte.",
+            "feeUnavailable": "Não conseguimos ler a taxa.",
+            "total": "Total"
         },
         "manteca": {
             "youJustWithdrew": "Sacado",
@@ -3002,7 +3006,8 @@
             "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata.",
             "refusedCurrency": "A moeda do saque não corresponde a esta conta. O dinheiro está voltando para o seu saldo.",
             "refusedTaxId": "Você só pode sacar para contas no seu nome. O dinheiro está voltando para o seu saldo.",
-            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo."
+            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo.",
+            "totalAboveBalance": "Com a taxa, custa {total}, mais do que o seu saldo."
         },
         "resolvesTo": "resolve para",
         "withdrawToBank": "Adicionar nova conta bancária",
@@ -3226,7 +3231,8 @@
             "converted": "Convertido",
             "bank": "Banco",
             "pixTransactionId": "ID da transação Pix",
-            "pixPayerNote": "Enviado via Pix por {legalName} ({taxId}), pelo banco {bank}."
+            "pixPayerNote": "Enviado via Pix por {legalName} ({taxId}), pelo banco {bank}.",
+            "total": "Total"
         },
         "returnedReason": "O banco devolveu este pagamento.",
         "returnedReasonThirdParty": "Esta conta não aceita transferências da conta de outra pessoa.",

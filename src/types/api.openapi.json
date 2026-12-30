@@ -94,7 +94,8 @@
 					"PIX_QUOTE_EXPIRED",
 					"PIX_QR_AMOUNT_FIXED",
 					"PIX_PAYMENT_EXISTS",
-					"FEE_QUOTE_STALE"
+					"FEE_QUOTE_STALE",
+					"RATE_QUOTE_STALE"
 				],
 				"type": "string"
 			},
@@ -2473,6 +2474,10 @@
 									"amount": {
 										"type": "string"
 									},
+									"bankReceives": {
+										"pattern": "^(?=.*[1-9])\\d{1,12}(\\.\\d{1,2})?$",
+										"type": "string"
+									},
 									"destination": {
 										"properties": {
 											"achReference": {
@@ -2629,6 +2634,11 @@
 									"provider": {
 										"type": "string"
 									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
+									},
 									"sendLinkPubKey": {
 										"type": "string"
 									},
@@ -2726,11 +2736,6 @@
 											"paymentRail"
 										],
 										"type": "object"
-									},
-									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
-										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
-										"type": "string"
 									}
 								},
 								"required": [
@@ -2851,6 +2856,9 @@
 											"type": "string"
 										},
 										"feeUsd": {
+											"type": "string"
+										},
+										"totalUsd": {
 											"type": "string"
 										}
 									},
@@ -3054,6 +3062,11 @@
 									"provider": {
 										"type": "string"
 									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. A converted payout answers 409 RATE_QUOTE_STALE when it differs, and 409 without a code when it is missing and the fee of a small payout applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
+									},
 									"sendLinkPubKey": {
 										"minLength": 1,
 										"type": "string"
@@ -3153,11 +3166,6 @@
 											"paymentRail"
 										],
 										"type": "object"
-									},
-									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
-										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
-										"type": "string"
 									}
 								},
 								"required": [
@@ -3329,19 +3337,22 @@
 							"application/json": {
 								"schema": {
 									"properties": {
+										"bankReceivesUsd": {
+											"type": "string"
+										},
 										"code": {
 											"type": "string"
 										},
 										"error": {
 											"type": "string"
 										},
-										"userMessage": {
-											"type": "string"
-										},
-										"bankReceivesUsd": {
-											"type": "string"
-										},
 										"feeUsd": {
+											"type": "string"
+										},
+										"totalUsd": {
+											"type": "string"
+										},
+										"userMessage": {
 											"type": "string"
 										}
 									},
@@ -3436,6 +3447,9 @@
 										"destinationCurrency": {
 											"type": "string"
 										},
+										"feeUsd": {
+											"type": "string"
+										},
 										"rate": {
 											"type": "string"
 										},
@@ -3483,6 +3497,15 @@
 							"pattern": "^\\d{1,12}(\\.\\d{1,6})?$",
 							"type": "string"
 						}
+					},
+					{
+						"in": "query",
+						"name": "bankReceives",
+						"required": false,
+						"schema": {
+							"pattern": "^(?=.*[1-9])\\d{1,12}(\\.\\d{1,2})?$",
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -3509,6 +3532,9 @@
 													"feeUsd": {
 														"type": "string"
 													},
+													"minimumUsd": {
+														"type": "string"
+													},
 													"rail": {
 														"anyOf": [
 															{
@@ -3530,11 +3556,23 @@
 																"type": "string"
 															}
 														]
+													},
+													"railFeeUsd": {
+														"type": "string"
+													},
+													"smallPayoutFeeUsd": {
+														"type": "string"
+													},
+													"totalUsd": {
+														"type": "string"
 													}
 												},
 												"required": [
 													"rail",
-													"feeUsd"
+													"feeUsd",
+													"railFeeUsd",
+													"smallPayoutFeeUsd",
+													"minimumUsd"
 												],
 												"type": "object"
 											},
@@ -3566,6 +3604,9 @@
 												},
 												"freeRemainingUsd": {
 													"type": "string"
+												},
+												"sameDayUsd": {
+													"type": "string"
 												}
 											},
 											"required": [
@@ -3573,6 +3614,7 @@
 												"effectiveFrom",
 												"bps",
 												"flatUsd",
+												"sameDayUsd",
 												"freeMonthlyUsd",
 												"freeRemainingUsd"
 											],
@@ -11483,6 +11525,24 @@
 													"withdrawPctFee": {
 														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
+													},
+													"withdrawSmallPayout": {
+														"additionalProperties": false,
+														"properties": {
+															"belowUsd": {
+																"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+																"type": "string"
+															},
+															"feeUsd": {
+																"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+																"type": "string"
+															}
+														},
+														"required": [
+															"feeUsd",
+															"belowUsd"
+														],
+														"type": "object"
 													}
 												},
 												"required": [

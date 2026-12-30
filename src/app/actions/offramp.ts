@@ -104,14 +104,17 @@ export async function getOfframpQuote(
 
 const RAIL_FEES_ROUTE = '/bridge/offramp/rail-fees'
 
+/** The sum a USD payout is priced for: what the bank must get, or the total that leaves the balance. */
+export type UsdPayoutSum = { bankReceives: string } | { amountUsd: string }
+
 /**
  * The rails a USD withdrawal may use and the fee for each, from the backend's
- * one fee table. The app shows these and never a fee of its own. With an
- * amount, each fee is the total for it and the answer says what the bank gets.
+ * one fee table. The app shows these and never a fee of its own. With a sum,
+ * the answer says for each rail the fee, what the bank gets and the total.
  */
-export async function getUsdPayoutRailFees(amountUsd?: string): Promise<{ data?: UsdPayoutRailFees; error?: string }> {
+export async function getUsdPayoutRailFees(sum?: UsdPayoutSum): Promise<{ data?: UsdPayoutRailFees; error?: string }> {
     try {
-        const query = amountUsd ? `?${new URLSearchParams({ amountUsd })}` : ''
+        const query = sum ? `?${new URLSearchParams({ ...sum })}` : ''
         const response = await serverFetch(`${RAIL_FEES_ROUTE}${query}`, { method: 'GET' })
         const body = await response.json()
         if (!response.ok) return { error: body.error || 'Failed to get the payout fees.' }

@@ -54,12 +54,14 @@ import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 import { AccountType, type Account } from '@/interfaces/interfaces'
 import { parseAsString, parseAsStringEnum, useQueryState } from 'nuqs'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
+import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
 import { useWithdrawFlow } from './WithdrawFlowContext'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
 import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from './useSavedAccountParam'
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
-import { useSubmissionKey } from '@/hooks/useSubmissionKey'
+import { newSubmissionKey } from '@/hooks/useSubmissionKey'
+import { ATTEMPT_HOLD_MS, amountId, keepCreateAttempt, readCreateAttempt, type CreateAttempt } from './create-attempt'
 import { bankStepGuards } from './step-guards'
 import { withdrawAmountStepUrl } from './routes'
 import {
@@ -75,9 +77,7 @@ import {
     DEFAULT_USD_PAYOUT_SPEED,
     USD_PAYOUT_SPEEDS,
     effectiveUsdPayoutSpeed,
-    usdAmountReceived,
     type UsdPayoutSpeed,
-    type UsdPayoutSpeedOption,
 } from './usd-payout-speed'
 import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
 import {
@@ -119,11 +119,12 @@ const confirmFoundDeposit = ({ chargeId: transferId }: PendingChargeSend, txHash
  * Flow hook for the Bridge bank-withdraw review page
  * (/withdraw/[country]/bank): the review → success stepper (named screen ids
  * in the URL), the offramp submission (create → send on-chain → confirm), the
- * capability gates and the KYC modal state. The amount arrives in the
- * URL (`?amount=`, TASK-21664/21665) — or, for an account paid in EUR, GBP,
- * MXN or COP, the bank amount the user typed (`?destinationAmount=`,
- * TASK-23054), whose USDC comes from a quote. The selected account lives in
- * the /withdraw-scoped flow context.
+ * capability gates and the KYC modal state. The amount arrives in the URL: what
+ * the bank must get, as the user typed it (`?destinationAmount=`, TASK-23054,
+ * TASK-26382), whose total comes from a quote, or the total in dollars
+ * (`?amount=`, TASK-21664/21665), which any fee comes out of: "Withdraw
+ * $<balance>" and old links. The selected account lives in the
+ * /withdraw-scoped flow context.
  */
 export function useBridgeOfframpFlow() {
     const t = useTranslations('withdraw')
@@ -144,7 +145,7 @@ export function useBridgeOfframpFlow() {
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
     // The amount the user typed that the provider refused: it is refused again, so the review offers no Retry for it.
     const [refusedAmount, setRefusedAmount] = useState<{
-        amount: string | null
+        amountId: string
         speed: UsdPayoutSpeed | null
     } | null>(null)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
@@ -192,7 +193,7 @@ export function useBridgeOfframpFlow() {
     const [balanceErrorMessage, setBalanceErrorMessage] = useState<string | null>(null)
     // The optional reference the user sends with the payment. Form state only:
     // it has no place in a shared link.
-    const [reference, setReference] = useState('')
+    const [typedReference, setTypedReference] = useState('')
 
     // USD only (TASK-23054): ACH, same-day ACH or a wire, each at the backend's
     // fee for this amount. The choice is in the URL, so a refresh or a
@@ -203,11 +204,15 @@ export function useBridgeOfframpFlow() {
     )
     const accountRail = bankAccount ? getOfframpConfigFromAccount(bankAccount) : null
     const isUsdPayout = accountRail?.currency === 'usd'
+    // Dollars reach the bank 1:1, so the sum typed for it is only priced for its fee. Whole cents: the
+    // same string for the quote and create.
+    const usdBankSum = isUsdPayout && destinationAmount ? usdAmountInCents(destinationAmount) : null
+    const usdTotal = isUsdPayout && !destinationAmount ? usdAmountInCents(urlAmount) : null
     // Until the fees and the account's rails are read, the speeds on screen are
     // not final, so the withdrawal waits rather than go out on the wrong one.
     const {
         options: readSpeedOptions,
-        isReady: isSpeedReady,
+        isReady: areSpeedsRead,
         applyFreshFee,
         monthlyAllowance,
         refreshFees,
@@ -215,42 +220,80 @@ export function useBridgeOfframpFlow() {
         enabled: isUsdPayout,
         customerId: user?.user.bridgeCustomerId,
         externalAccountId: bankAccount?.bridgeAccountId,
-        // the create sends whole cents: the same figure, or its free month would not match the fee read here
-        amountUsd: Number(usdAmountInCents(urlAmount) ?? urlAmount),
+        sum: usdBankSum ? { bankReceives: usdBankSum } : usdTotal ? { amountUsd: usdTotal } : null,
     })
-    // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
-    // a focus reads the fee again; a changed one would make a second transfer (a new body, a new
-    // key). So that fee stands, for the same account, amount and speed, until the API answers.
-    const [unansweredCreate, setUnansweredCreate] = useState<{
-        accountId: string
-        amount: string
-        option: UsdPayoutSpeedOption
-    } | null>(null)
+    // The confirmed withdrawal whose deposit has not left yet (create-attempt.ts): while it is for what
+    // the review shows, its request, key, total, speed and fee stand, whatever is read meanwhile.
+    const userId = user?.user.userId
+    const typedAmountId = amountId(destinationAmount ? { bankReceives: destinationAmount } : { total: urlAmount })
+    const [attempt, setAttempt] = useState<CreateAttempt | null>(null)
+    const keepAttempt = useCallback(
+        (next: CreateAttempt | null) => {
+            setAttempt(next)
+            keepCreateAttempt(userId, next)
+        },
+        [userId]
+    )
+    // a reload after a lost answer: the attempt comes back with everything it was confirmed with
+    useEffect(() => {
+        setAttempt(readCreateAttempt(userId))
+    }, [userId])
+    const held = attempt?.accountId === bankAccount?.id && attempt?.amountId === typedAmountId ? attempt : null
+    // The attempt ends and the form stays: after a reload its reference is nowhere else.
+    const heldReference = held?.reference
+    const endAttempt = useCallback(() => {
+        if (heldReference !== undefined) setTypedReference(heldReference)
+        keepAttempt(null)
+    }, [heldReference, keepAttempt])
+    useEffect(() => {
+        if (!attempt) return
+        const id = setTimeout(endAttempt, attempt.startedAt + ATTEMPT_HOLD_MS - Date.now())
+        return () => clearTimeout(id)
+    }, [attempt, endAttempt])
     // The speed that was sent stands for the same account and amount until the user picks one: a failed
     // fee read leaves only standard ACH, and the next good read would bring back the wire the link asks
     // for, on the screen that waits for the passkey or on the resend.
     const [submitted, setSubmitted] = useState<{
         accountId: string
-        amount: string
+        amountId: string
         speed: UsdPayoutSpeed
     } | null>(null)
     const [isFeeChange, setIsFeeChange] = useState(false)
     // what the review showed at the tap that opened the terms step
-    const tapBeforeTos = useRef<{ speed: UsdPayoutSpeed | null; feeUsd: string | null; debitUsd: string } | null>(null)
-    const heldOption =
-        unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
-            ? unansweredCreate.option
-            : null
+    const tapBeforeTos = useRef<{
+        speed: UsdPayoutSpeed | null
+        feeUsd: string | null
+        debitUsd: string
+        /** what the bank gets, with its currency */
+        payout: string
+    } | null>(null)
+    const heldOption = held?.speedOption ?? null
     const speedOptions = heldOption
         ? readSpeedOptions.some((option) => option.speed === heldOption.speed)
             ? readSpeedOptions.map((option) => (option.speed === heldOption.speed ? heldOption : option))
             : [...readSpeedOptions, heldOption]
         : readSpeedOptions
     const keptSpeed =
-        submitted && submitted.accountId === bankAccount?.id && submitted.amount === urlAmount ? submitted.speed : null
+        heldOption?.speed ??
+        (submitted && submitted.accountId === bankAccount?.id && submitted.amountId === typedAmountId
+            ? submitted.speed
+            : null)
     const speed = isUsdPayout ? effectiveUsdPayoutSpeed(speedOptions, keptSpeed ?? askedSpeed) : null
     const speedOption = speedOptions.find((option) => option.speed === speed)
-    const speedFeeUsd = speedOption?.feeUsd ?? null
+    const usdQuote = speedOption?.quote ?? null
+    const speedFeeUsd = usdQuote?.feeUsd ?? null
+    const isSpeedReady = areSpeedsRead || !!heldOption
+    // a total the backend did not price may cost a fee that nobody showed: nothing is confirmed
+    const isUsdPriced = !isUsdPayout || !!usdQuote
+    const reference = held?.reference ?? typedReference
+    const setReference = useCallback(
+        (next: string) => {
+            setTypedReference(next)
+            // another reference is another request
+            keepAttempt(null)
+        },
+        [keepAttempt]
+    )
     // the rail the transfer is created on: the chosen speed for USD, else the account's own
     const payoutRail = speed ?? accountRail?.paymentRail
 
@@ -291,12 +334,6 @@ export function useBridgeOfframpFlow() {
         },
         [stepper]
     )
-    // One key per withdrawal. A confirm repeated before any deposit left the
-    // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
-    // Once a deposit may have left, or the API refused the request, the
-    // next confirm is a new withdrawal, also for the same amount.
-    const submissionKey = useSubmissionKey()
-    const keysUsedUp = useRef(0)
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
         walletAddress: address as Hash | undefined,
@@ -321,8 +358,8 @@ export function useBridgeOfframpFlow() {
 
     // Bank amount typed in EUR, GBP, MXN or COP (TASK-23054): the USDC that
     // leaves the balance is the quote's, at the provider's current rate, and
-    // refreshes with the rate until the user confirms. That USDC is what the
-    // offramp sends; the bank amount is an estimate.
+    // refreshes with the rate until the user confirms. Create gets both: the
+    // bank is paid exactly the amount shown (TASK-26382).
     const accountCurrency = bankAmountCurrency(bankAccount)
     const bankCurrency = destinationAmount ? accountCurrency : null
 
@@ -361,9 +398,13 @@ export function useBridgeOfframpFlow() {
         sourceAmount: usdCents ?? undefined,
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
-    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? usdAmount)
-    // a quote refresh moves amountToWithdraw; what the user typed moves only when they change it
-    const typedAmount = bankCurrency ? destinationAmount : urlAmount
+    // what the review shows and create sends: the confirmed quote while an attempt is held
+    const quote = held?.quote ?? bankQuote.quote
+    const amountToWithdraw =
+        held?.request.amount ??
+        (bankCurrency ? (quote?.sourceAmount ?? '') : usdBankSum ? (usdQuote?.totalUsd ?? '') : (usdCents ?? usdAmount))
+    /** The fee on the review, of a payout in any currency; null while it is not known. */
+    const chargedFeeUsd = isUsdPayout ? speedFeeUsd : (quote?.feeUsd ?? null)
     // the refusal was for one speed: when another is on the review (a tap, or the wire no longer
     // covers its fee), that one may still go out, and the old message is not about it
     const refusalIsStale = refusedAmount !== null && refusedAmount.speed !== speed
@@ -376,16 +417,16 @@ export function useBridgeOfframpFlow() {
         setError({ showError: false, errorMessage: '' })
     }, [refusalIsStale, feeNoticeIsStale, setError])
     // a quote whose refresh failed stays on screen but is not confirmed
-    const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
+    const isQuoteCurrent = !!held?.quote || (!!bankQuote.quote && !bankQuote.isError)
     // the quote prices the payout on both paths, so only a current one is confirmed
     const isPayoutQuoted = !!bankCurrency || !!usdCents
-    const quoteRate = parseFloat(bankQuote.quote?.rate ?? '0')
+    const quoteRate = parseFloat(quote?.rate ?? '0')
     const isMinReady = !minNeedsRate || (isQuoteCurrent && quoteRate > 0)
     // What the bank receives, in its currency; undefined when only the $1 floor applies.
     const bankPayoutAmount = bankCurrency
         ? Number(destinationAmount)
         : minNeedsRate
-          ? Number(bankQuote.quote?.destinationAmount)
+          ? Number(quote?.destinationAmount)
           : undefined
     // What the bank receives, from the same account-type mapping the transfer
     // uses — never from the account's country (TASK-23054: a UK IBAN showed a
@@ -393,12 +434,19 @@ export function useBridgeOfframpFlow() {
     const payout: ReviewPayout | null = useMemo(() => {
         if (!bankAccount) return null
         const { currency, bankConvertsTo } = getBankPayout(bankAccount)
-        // a USD payout converts nothing, so it has no rate and no bank amount
-        const rate = accountCurrency ? bankQuote.quote?.rate : undefined
+        // a USD payout converts nothing: what the bank gets is the sum typed, or the total less the fee
+        if (!accountCurrency) {
+            const amount = usdBankSum ?? usdQuote?.bankReceivesUsd
+            return { currency, bankConvertsTo, amount }
+        }
+        const rate = quote?.rate
         // the bank amount typed, or the API's payout for the USDC typed
-        const amount = bankCurrency ? destinationAmount : rate ? bankQuote.quote?.destinationAmount : undefined
-        return { currency, bankConvertsTo, rate, amount, enteredInBankCurrency: !!bankCurrency }
-    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, bankQuote.quote])
+        const amount = bankCurrency ? destinationAmount : rate ? quote?.destinationAmount : undefined
+        return { currency, bankConvertsTo, rate, amount }
+    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, quote, usdBankSum, usdQuote])
+    const payoutId = payout ? `${Number(payout.amount)} ${payout.currency}` : ''
+    // the fee can bring the total over the limit that the typed amount met
+    const limitsValidation = useLimitsValidation({ flowType: 'offramp', amount: amountToWithdraw, currency: 'USD' })
     const gate = useMemo(() => gateFor('withdraw', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
     // bridge re-verification ("we're reviewing your details") modal for the
     // waiting-on-provider gate — keeps the status poll alive + auto-dismisses.
@@ -478,7 +526,10 @@ export function useBridgeOfframpFlow() {
         const recovery = new URLSearchParams()
         if (fromSendFlow) recovery.set('method', 'bank')
         if (urlAmount) recovery.set('amount', urlAmount)
-        if (destinationAmount) recovery.set('destinationAmount', destinationAmount)
+        // a dollar account has one dollar field on the amount step, and it reads `amount`
+        if (destinationAmount) {
+            recovery.set(countryFromPath?.id === 'US' && !urlAmount ? 'amount' : 'destinationAmount', destinationAmount)
+        }
         const recoveryQs = recovery.toString()
         const recoveryQuery = recoveryQs ? `?${recoveryQs}` : ''
         if (step === 'success') {
@@ -486,7 +537,7 @@ export function useBridgeOfframpFlow() {
             return
         }
         // a bank amount is not the USDC yet — that arrives with its quote
-        const hasAmount = bankCurrency ? !!destinationAmount : !!urlAmount || !!destinationAmount
+        const hasAmount = !!urlAmount || !!destinationAmount
         if (!hasAmount) {
             // If no amount, go back to main page
             router.replace(`/withdraw${recoveryQuery}`)
@@ -503,8 +554,8 @@ export function useBridgeOfframpFlow() {
         router,
         urlAmount,
         destinationAmount,
-        bankCurrency,
         country,
+        countryFromPath?.id,
         step,
         fromSendFlow,
         accountParam,
@@ -550,8 +601,10 @@ export function useBridgeOfframpFlow() {
             if (remedy === 'accept-tos') {
                 // just accepted, and the account does not show it yet: the same terms again cannot help
                 if (afterTos) return
-                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd, debitUsd: amountToWithdraw }
-                setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+                tapBeforeTos.current = { speed, feeUsd: chargedFeeUsd, debitUsd: amountToWithdraw, payout: payoutId }
+                setSubmitted(
+                    bankAccount && speed ? { accountId: bankAccount.id, amountId: typedAmountId, speed } : null
+                )
                 openTos()
             } else if (remedy === 'provide-email') {
                 // the KYC modal could only offer support here; the email sheet clears it
@@ -581,24 +634,25 @@ export function useBridgeOfframpFlow() {
         // The user confirmed the review from before the terms step: a fee read since then, or a debit
         // that moved with the quote, needs a new tap.
         const tapped = afterTos ? tapBeforeTos.current : null
-        const isFeeUnknownNow = speedFeeUsd === null && !!tapped && tapped.feeUsd !== null
+        const isFeeUnknownNow = chargedFeeUsd === null && !!tapped && tapped.feeUsd !== null
         const isDebitNew = !!tapped && Number(tapped.debitUsd) !== Number(amountToWithdraw)
         if (
             tapped &&
-            (isDebitNew || isFeeUnknownNow || tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))
+            (isDebitNew ||
+                tapped.payout !== payoutId ||
+                isFeeUnknownNow ||
+                tapped.speed !== speed ||
+                Number(tapped.feeUsd) !== Number(chargedFeeUsd))
         ) {
             setIsFeeChange(true)
             // the notice is about the speed on the review now, which can be another one than the tapped
-            setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
-            setError({
-                showError: true,
-                errorMessage:
-                    isDebitNew || speedFeeUsd === null
-                        ? t('reviewUpdatedQuote')
-                        : t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
-            })
+            setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amountId: typedAmountId, speed } : null)
+            setError({ showError: true, errorMessage: t('reviewUpdatedQuote') })
             return
         }
+
+        // a sum for the bank has no total until the backend prices it: the review offers to read the fee again
+        if (usdBankSum && !usdQuote) return
 
         // The amount is a user-editable URL param — revalidate synchronously
         // before anything fires (Chip review, PR #2917): finite, positive, at
@@ -636,11 +690,16 @@ export function useBridgeOfframpFlow() {
             setError({
                 showError: true,
                 errorMessage: t('errors.minimumWithdrawal', {
-                    amount: formatBankAmount(Number(speedOption.minimumUsd), 'USD'),
+                    // a sum for the bank meets the provider's own minimum, a total the fee on top of it
+                    amount: formatBankAmount(
+                        usdBankSum ? BRIDGE_OFFRAMP_MIN_USD : Number(speedOption.minimumUsd),
+                        'USD'
+                    ),
                 }),
             })
             return
         }
+        if (!isUsdPriced || limitsValidation.isBlocking) return
         // the cent figure the quote priced, as typed there: one string for the quote and create
         const amountUsd = usdCents ?? amountCheck.normalized
 
@@ -660,7 +719,7 @@ export function useBridgeOfframpFlow() {
         setIsLoading(true)
         setError({ showError: false, errorMessage: '' })
         setIsFeeChange(false)
-        setSubmitted(speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+        setSubmitted(speed ? { accountId: bankAccount.id, amountId: typedAmountId, speed } : null)
 
         posthog.capture(ANALYTICS_EVENTS.WITHDRAW_CONFIRMED, {
             amount_usd: amountUsd,
@@ -672,9 +731,12 @@ export function useBridgeOfframpFlow() {
         // the right copy (backend-authored, or the confirm-pending notice), and the
         // catch must not overwrite them with the generic mapper output.
         let errorAlreadyDisplayed = false
-        // An attempt with no answer can still run, and holds its part of the free month.
-        // The fee read meanwhile would be too high, and a changed fee makes a new key.
-        let createMayStillRun = false
+        // The next Confirm sends this same request until the API refuses it or its deposit may have left.
+        let isAttemptKept = true
+        const dropAttempt = () => {
+            isAttemptKept = false
+            endAttempt()
+        }
 
         try {
             // Step 1: create the transfer to get deposit instructions
@@ -683,13 +745,16 @@ export function useBridgeOfframpFlow() {
                 throw new Error('External account ID is missing.')
             }
 
-            const createPayload = {
+            // What the bank must get, exactly as the review shows it. A dollar total has none: the fee comes out of it.
+            const bankReceives = usdBankSum ?? quote?.destinationAmount
+            const quotedFeeUsd = isUsdPayout ? usdQuote?.feeUsd : quote?.feeUsd
+            const request = held?.request ?? {
                 // note: for bank withdrawals, minimum $1 is required
                 // reference: https://apidocs.bridge.xyz/docs/transaction-costs
-                // the fee is the backend's to set; this is the one the review shows, for it to check
                 amount: amountUsd,
-                ...(speedOption?.bankReceivesUsd !== undefined &&
-                    speedOption.feeUsd !== null && { quotedFeeUsd: speedOption.feeUsd }),
+                ...(bankReceives && { bankReceives }),
+                // the fee is the backend's to set; this is the one the review shows, for it to check
+                ...(quotedFeeUsd !== undefined && { quotedFeeUsd }),
                 onBehalfOf: user.user.bridgeCustomerId,
                 source: {
                     currency: PEANUT_WALLET_TOKEN_SYMBOL.toLowerCase(),
@@ -701,29 +766,27 @@ export function useBridgeOfframpFlow() {
                     externalAccountId: destination.externalAccountId,
                     ...bankReferenceDestinationFields(destination.paymentRail, reference),
                 },
+                idempotencyKey: newSubmissionKey(),
             }
-            const { data, error, code, status, staleFee } = await createOfframp({
-                ...createPayload,
-                idempotencyKey: submissionKey({
-                    ...createPayload,
-                    // the payout and the fee are fixed when the transfer is made: a new one needs a new transfer
-                    quotedPayout: bankQuote.quote?.destinationAmount,
-                    speedFeeUsd,
-                    keysUsedUp: keysUsedUp.current,
-                }),
-            })
+            if (!held) {
+                keepAttempt({
+                    accountId: bankAccount.id,
+                    amountId: typedAmountId,
+                    startedAt: Date.now(),
+                    request,
+                    reference,
+                    ...(speedOption && { speedOption }),
+                    ...(accountCurrency && quote && { quote }),
+                })
+            }
+            const { data, error, code, status, staleFee } = await createOfframp(request)
 
-            // no status, or a gateway's error with no code of the API: the answer was lost, so the API may
-            // hold the transfer. The same key is safe either way: the API frees it when a create fails.
-            createMayStillRun =
-                !!error && (status === undefined || (status >= 500 && !code) || code === IDEMPOTENCY_KEY_IN_PROGRESS)
-            setUnansweredCreate(
-                createMayStillRun && speedOption
-                    ? { accountId: bankAccount.id, amount: urlAmount, option: speedOption }
-                    : null
-            )
             if (error) {
-                if (!createMayStillRun) keysUsedUp.current += 1
+                // No status, or any 5xx: the answer was lost, or the provider's was, so a transfer may exist. The
+                // same key is safe either way: the API frees it when a create fails, and the provider knows it.
+                const mayExist = status === undefined || status >= 500 || code === IDEMPOTENCY_KEY_IN_PROGRESS
+                if (!mayExist) dropAttempt()
+                const isRateStale = code === API_ERROR_CODES.RATE_QUOTE_STALE
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
                 if (notUsable || detailsRefused) {
@@ -731,22 +794,25 @@ export function useBridgeOfframpFlow() {
                     setRefusedBankAccount(bankAccount)
                 }
                 if (staleFee && speed) applyFreshFee(speed, staleFee)
-                setIsFeeChange(!!staleFee)
+                // the review waits here for the price that it asks to confirm again
+                if (isRateStale) await bankQuote.refetch()
+                setIsFeeChange(!!staleFee || isRateStale)
                 // the API switched the account off: refetch so the saved list drops it
                 if (notUsable) void fetchUser()
                 if (code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED)
-                    setRefusedAmount({ amount: typedAmount, speed })
+                    setRefusedAmount({ amountId: typedAmountId, speed })
                 const payoutError = bankPayoutCreateError({ error, code, status })
                 setError({
                     showError: true,
-                    errorMessage: staleFee
-                        ? t('bank.feeChanged', { fee: formatBankAmount(Number(staleFee.feeUsd), 'USD') })
-                        : payoutError
-                          ? toFriendlyError(payoutError)
-                          : // the API's text for these two names an idempotency key
-                            code?.startsWith('IDEMPOTENCY_KEY_')
-                            ? tUnconfirmed('unconfirmed')
-                            : error,
+                    errorMessage:
+                        staleFee || isRateStale
+                            ? t('reviewUpdatedQuote')
+                            : payoutError
+                              ? toFriendlyError(payoutError)
+                              : // the API's text for these two names an idempotency key
+                                code?.startsWith('IDEMPOTENCY_KEY_')
+                                ? tUnconfirmed('unconfirmed')
+                                : error,
                 })
                 errorAlreadyDisplayed = true
                 throw new Error(error)
@@ -762,17 +828,23 @@ export function useBridgeOfframpFlow() {
             pendingSend.begin(data.transferId, data.intentId)
             const { receipt, userOpHash, txHash } = await sendMoney(
                 data.depositInstructions.toAddress as `0x${string}`,
-                createPayload.amount,
+                request.amount,
                 // Card-balance funding links to this offramp, so Activity shows one withdrawal
                 {
                     kind: 'FIAT_OFFRAMP',
                     fundsIntentId: data.intentId,
                     onBroadcast: (broadcast) => {
-                        keysUsedUp.current += 1
+                        // out of storage now; the review keeps its numbers until this run ends
+                        isAttemptKept = false
+                        keepCreateAttempt(userId, null)
                         pendingSend.onBroadcast(broadcast)
                     },
                 }
             )
+
+            // sent, also where no broadcast was reported: this request is used up
+            isAttemptKept = false
+            keepCreateAttempt(userId, null)
 
             if (receipt !== null && isTxReverted(receipt)) {
                 throw new Error('Transaction reverted by the network.')
@@ -822,7 +894,6 @@ export function useBridgeOfframpFlow() {
             // withdrawal: the user can run it again from the same screen.
             if (e instanceof SpendRecoveryAbortedError) {
                 pendingSend.clear()
-                if (isUsdPayout) refreshFees()
                 return
             }
             // After the deposit left the wallet, any failure may hide money
@@ -834,8 +905,8 @@ export function useBridgeOfframpFlow() {
                 return
             }
             pendingSend.clear()
-            // the transfer just created holds its part of the free month for a while
-            if (isUsdPayout && !createMayStillRun) refreshFees()
+            // the next one is a new withdrawal, at the fee of now
+            if (isUsdPayout && !isAttemptKept) refreshFees()
 
             const error = toFriendlyError(e)
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, {
@@ -846,6 +917,7 @@ export function useBridgeOfframpFlow() {
                 setError({ showError: true, errorMessage: error })
             }
         } finally {
+            if (!isAttemptKept) setAttempt(null)
             pendingSend.release()
             setIsLoading(false)
         }
@@ -900,29 +972,42 @@ export function useBridgeOfframpFlow() {
             isMinReady &&
             (!isPayoutQuoted || isQuoteCurrent) &&
             isSpeedReady &&
+            isUsdPriced &&
+            !limitsValidation.isBlocking &&
             !pendingSend.isPending,
+        limitsValidation,
         payoutCompleted,
         bankIntentId,
+        // The receipt shows the confirmed deposit amount, even before the bank payout completes.
         executedAmountUsd,
         executedPayout,
         amountToWithdraw,
         // the balance the gate and the submit check read (displayed total); the balance offer reads it too
         spendableBalance: balance,
-        // "Withdraw $<balance>" on a short balance (TASK-25467): a USD amount in place of the one asked
+        // the sum typed for a dollar account fits the balance; the total with the fee does not
+        isOnlyFeeShort: !!balanceErrorMessage && !!usdBankSum && isAmountWithinBalance(usdBankSum, balance),
+        // "Withdraw $<balance>" on a short balance (TASK-25467): a USD total in place of the amount asked
         setAmountUsd: (usd: string) => {
             void setUrlAmount(usd)
             void setDestinationAmountParam(null)
         },
         payout,
-        isRateLoading: !!accountCurrency && !bankQuote.quote && bankQuote.isFetching,
+        // a small payout in another currency pays a flat fee on top of its price (usd-payout-fee.ts in the API)
+        convertedFeeUsd: accountCurrency && Number(quote?.feeUsd) > 0 ? quote!.feeUsd! : null,
+        isRateLoading: !!accountCurrency && !quote && bankQuote.isFetching,
         // a quote that failed: the review offers a retry, and the confirm waits for a current one
-        retryQuote: accountCurrency && bankQuote.isError ? () => void bankQuote.refetch() : undefined,
+        retryQuote:
+            accountCurrency && bankQuote.isError && !held?.quote
+                ? () => void bankQuote.refetch()
+                : isUsdPayout && areSpeedsRead && !usdQuote
+                  ? refreshFees
+                  : undefined,
         // bank amount typed in its currency (TASK-23054): null on the USD path
         bankAmount: bankCurrency
             ? {
                   currency: bankCurrency,
                   destinationAmount,
-                  quote: bankQuote.quote,
+                  quote,
                   quoteFailed: bankQuote.isError,
                   refetchQuote: bankQuote.refetch,
               }
@@ -932,7 +1017,14 @@ export function useBridgeOfframpFlow() {
         countryFromPath,
         fromSendFlow,
         user,
-        error,
+        // the notice names the fee on screen now: a later read can change it again
+        error:
+            isFeeChange && error.showError && speedFeeUsd !== null
+                ? {
+                      ...error,
+                      errorMessage: t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
+                  }
+                : error,
         isLoading: isLoading || pendingSend.isRecovering,
         isPaymentStatusUnknown,
         sentTxHash,
@@ -951,17 +1043,14 @@ export function useBridgeOfframpFlow() {
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
                       setSubmitted(null)
+                      endAttempt()
                       void setAskedSpeed(next)
                   },
-                  feeUsd: speedFeeUsd,
+                  quote: usdQuote,
                   isFeeLoading: !isSpeedReady,
                   hasPayoutFee: !!speedOption?.hasPayoutFee,
                   // read after the held fee, so the two can disagree
-                  monthlyAllowance: speedOption === heldOption ? null : monthlyAllowance,
-                  receivedUsd:
-                      speedFeeUsd === null
-                          ? null
-                          : (speedOption?.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd)),
+                  monthlyAllowance: heldOption && speedOption === heldOption ? null : monthlyAllowance,
               }
             : null,
         pointsData,
@@ -971,7 +1060,7 @@ export function useBridgeOfframpFlow() {
         // Set while the refused amount stands. The error stays up until the amount step reads the amount again:
         // cleared here, it would put Withdraw under a second tap.
         onChangeAmount:
-            error.showError && refusedAmount?.amount === typedAmount
+            error.showError && refusedAmount?.amountId === typedAmountId
                 ? () => {
                       // a reload keeps the account (it is in the URL) and loses the method, which the amount step needs
                       if (!selectedMethod) setSelectedMethod({ type: 'bridge', countryPath: country, title: 'To Bank' })
@@ -980,9 +1069,11 @@ export function useBridgeOfframpFlow() {
                       router.replace(
                           withdrawAmountStepUrl({
                               method: fromSendFlow ? 'bank' : null,
-                              amount: urlAmount,
-                              destinationAmount,
+                              // the amount step of a dollar account has one dollar field
+                              amount: isUsdPayout ? destinationAmount || urlAmount : urlAmount,
+                              destinationAmount: isUsdPayout ? null : destinationAmount,
                               amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+                              isTotal: isUsdPayout && !destinationAmount,
                           })
                       )
                   }

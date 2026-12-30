@@ -121,7 +121,7 @@ export async function fixtureRespond(path: string, options?: RequestInit): Promi
     }
     // demo-api already answers every route the app calls, with a shape-aware
     // fallback for the rest. A fixture only says what differs from that.
-    const override = fixture.responses?.[key]
+    const override = fixture.responses?.[`${method} ${path}`] ?? fixture.responses?.[key]
     // This new endpoint has no demo response yet; a named fixture provides its complete response.
     if (
         override !== undefined &&
