@@ -261,16 +261,21 @@ const tapAgain = () => fireEvent.click(screen.getByRole('button', { name: 'conti
 const created = () => mockCreateOnramp.mock.calls.map(([args]) => args.amount)
 
 // the change is on the server only: the page learns it by reading the quote again
-it.each([
-    ['fee', { peanutFee: 0.003 }, 'onramp-deposit-fee'],
-    ['rate', { netRate: 1.2 }, 'onramp-new-rate'],
-])('reads the quote again after terms and stops when the %s moved', async (_, change, testId) => {
-    mockQuote.refetch = jest.fn(async () => void Object.assign(mockQuote, change))
+it('reads the quote again after terms and stops when the fee moved', async () => {
+    mockQuote.refetch = jest.fn(async () => void (mockQuote.peanutFee = 0.003))
     await acceptTerms()
 
-    expect(await screen.findByTestId(testId)).toBeInTheDocument()
+    expect(await screen.findByTestId('onramp-deposit-fee')).toBeInTheDocument()
     expect(mockCreateOnramp).not.toHaveBeenCalled()
     tapAgain()
+    await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
+})
+
+// a bank deposit converts at the rate when the money arrives
+it('does not ask for another tap when only the rate moved', async () => {
+    mockQuote.refetch = jest.fn(async () => void (mockQuote.netRate = 1.2))
+    await acceptTerms()
+
     await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
 })
 

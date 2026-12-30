@@ -90,12 +90,10 @@ export function BridgeBankOnrampView() {
     const [resume, setResume] = useState<{
         amount: string
         fee: number
-        rate: number
         acceptedKey?: string
         quoteRead: boolean
     } | null>(null)
-    const [tapBeforeTos, setTapBeforeTos] = useState<{ amount: string; fee: number; rate: number } | null>(null)
-    const [isRateMoved, setIsRateMoved] = useState(false)
+    const [tapBeforeTos, setTapBeforeTos] = useState<{ amount: string; fee: number } | null>(null)
     const acceptedKeys = useAcceptedBridgeTosKeys(user?.user?.userId)
     const [signedTerms, setSignedTerms] = useState<string | undefined>(undefined)
     // Peanut's fee on this currency, from the same quote the API charges with;
@@ -104,7 +102,6 @@ export function BridgeBankOnrampView() {
     // a fee the user never saw.
     const {
         peanutFee,
-        netRate,
         isLoading: isFeeQuoteLoading,
         isError: isFeeQuoteError,
         refetch: refetchFeeQuote,
@@ -137,10 +134,9 @@ export function BridgeBankOnrampView() {
         // The account can still list the signed terms while Bridge updates it.
         const sameTerms = gate.kind === 'accept-tos' && resume.acceptedKey && resume.acceptedKey === tosActionKey
         if (gate.kind !== 'ready' && !sameTerms) return
-        const rateMoved = resume.rate !== netRate
-        // the screen shows the new values, and the next tap agrees to them
-        setIsRateMoved(rateMoved)
-        if (amountBlocked || rateMoved || resume.amount !== rawTokenAmount || resume.fee !== peanutFee) return
+        // The fee row shows the new fee, and the next tap agrees to it. The rate is
+        // not compared: a bank deposit converts when the money arrives.
+        if (amountBlocked || resume.amount !== rawTokenAmount || resume.fee !== peanutFee) return
         void handleWarningConfirm()
     }, [resume]) // eslint-disable-line react-hooks/exhaustive-deps -- decides once, on the render after the quote read
 
@@ -227,7 +223,7 @@ export function BridgeBankOnrampView() {
                     void handleWarningConfirm()
                     return
                 }
-                setTapBeforeTos({ amount: rawTokenAmount, fee: peanutFee, rate: netRate })
+                setTapBeforeTos({ amount: rawTokenAmount, fee: peanutFee })
             }
             handleAmountContinue()
         }
@@ -297,12 +293,6 @@ export function BridgeBankOnrampView() {
                                       fee: formatDepositFee(parseFloat(rawTokenAmount), localCurrency, peanutFee),
                                   })
                                 : t('eurDepositFee', { percent: formatDepositFee(null, localCurrency, peanutFee) })}
-                        </p>
-                    )}
-
-                    {isRateMoved && netRate > 0 && (
-                        <p className="text-body-s text-foreground-secondary" data-testid="onramp-new-rate">
-                            {`1 ${localCurrency} = ${netRate.toFixed(4)} USD`}
                         </p>
                     )}
 
