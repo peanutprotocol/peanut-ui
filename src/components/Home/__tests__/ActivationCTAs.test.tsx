@@ -295,6 +295,12 @@ describe('ActivationCTAs — the Verify row starts the ID check in place', () =>
 describe('ActivationCTAs — an ID check that ended on a final decision', () => {
     const FAILED: OnboardingState = { ...NEW_USER, verify: 'failed', firstPaymentRoute: 'none' }
 
+    it('shows the red stop sign, not the country card’s globe', () => {
+        const { container } = render(<ActivationCTAs onboarding={FAILED} />)
+        expect(container.querySelector('.lucide-ban')).toBeInTheDocument()
+        expect(container.querySelector('.bg-background-icon-bubble-red')).toBeInTheDocument()
+    })
+
     it('replaces the checklist with the one card: the documents were not accepted', () => {
         render(<ActivationCTAs onboarding={FAILED} />)
         expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()

@@ -127,7 +127,7 @@ export default function ActivationCTAs({
         // misclassification). Region refusals are handled above.
         if (hasIdentityFailure) {
             return {
-                bubble: { icon: 'globe-lock', color: 'blue' },
+                bubble: { icon: 'ban', color: 'red' },
                 title: tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never),
                 description: tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never),
                 ctaLabel: tCommon('contactSupport'),
