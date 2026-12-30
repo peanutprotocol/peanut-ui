@@ -17,10 +17,11 @@ import {
     formatMoneyFee,
     getMonthlyFreeUsd,
     getPctFee,
+    getSmallPayout,
+    payoutFeesInTotal,
     parseLocaleAmount,
     type RatesDirection,
     usdPayoutFees,
-    usdPayoutPctFee,
 } from './rates-fees.utils'
 import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
@@ -82,16 +83,20 @@ export function RateConverterCard({
             : 0
     // Peanut's percentage comes off the amount typed: euros coming in, dollars going out
     const pctFee = getPctFee(feeSchedule, currency, direction)
-    const pctFeeLocal = !pctFee
-        ? 0
-        : isUsd && !isAdd
-          ? usdPayoutPctFee(parsedAmount, pctFee, monthlyFreeUsd)
-          : parsedAmount * pctFee
+    const smallPayout = getSmallPayout(feeSchedule, currency, direction)
+    const payoutFees = payoutFeesInTotal(parsedAmount, {
+        pctFee: isUsdWithdrawal ? (pctFee ?? 0) : 0,
+        monthlyFreeUsd,
+        flatFeeUsd: isUsdWithdrawal ? flatFeeLocal : 0,
+        small: smallPayout,
+    })
+    const pctFeeLocal = !pctFee ? 0 : isUsdWithdrawal ? (payoutFees?.pctUsd ?? 0) : parsedAmount * pctFee
 
     const convertedAmount =
-        activeRate && activeRate > 0
+        activeRate && activeRate > 0 && payoutFees
             ? convertCurrencyAmount({
-                  amount: parsedAmount,
+                  // the part of a small withdrawal is in dollars, before the rate
+                  amount: parsedAmount - payoutFees.smallUsd,
                   rate: activeRate,
                   direction,
                   flatFeeLocal: flatFeeLocal + pctFeeLocal,
@@ -227,12 +232,28 @@ export function RateConverterCard({
                         label={tCommon('peanutFee')}
                         value={
                             pctFee === null
-                                ? usdFees.ach
+                                ? // the free month waives the flat part too
+                                  monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd
+                                    ? formatBankAmount(0, currency)
+                                    : usdFees.ach
                                 : monthlyFreeUsd > 0
                                   ? formatBankAmount(pctFeeLocal, currency)
-                                  : formatDepositFee(parsedAmount, currency, pctFee)
+                                  : isUsdWithdrawal && parsedAmount > 0
+                                    ? `${formatFeePercent(pctFee * 100)} (${formatBankAmount(pctFeeLocal, currency)})`
+                                    : formatDepositFee(parsedAmount, currency, pctFee)
                         }
                         moreInfoText={usdFeeInfo || undefined}
+                    />
+                </div>
+            )}
+
+            {smallPayout && payoutFees && payoutFees.smallUsd > 0 && (
+                <div className="border-t border-dashed border-border-default">
+                    <DataRow
+                        label={t('fees.rows.smallPayout', {
+                            amount: formatMoneyFee(String(smallPayout.belowUsd), '$', locale),
+                        })}
+                        value={`+${formatBankAmount(payoutFees.smallUsd, 'USD')}`}
                     />
                 </div>
             )}

@@ -255,10 +255,59 @@ export function getMonthlyFreeUsd(
     return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
 }
 
-/** The percentage fee on a USD withdrawal in dollars, rounded to the cent as the API does before it takes it off. */
-export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUsd: number): number {
-    const chargedCents = Math.max(0, Math.round((amountUsd - monthlyFreeUsd) * 100))
-    return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
+/** What a withdrawal that brings the bank less than `belowUsd` pays on top, by the public table; null for none. */
+export function getSmallPayout(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): { feeUsd: number; belowUsd: number } | null {
+    if (direction !== 'withdraw') return null
+    const small = schedule.bankTransfers.find(
+        (row) => row.currency === currency && row.withdrawSmallPayout
+    )?.withdrawSmallPayout
+    return small ? { feeUsd: Number(small.feeUsd), belowUsd: Number(small.belowUsd) } : null
+}
+
+/**
+ * The fees inside a withdrawal of `totalUsd`, in dollars, as the API counts them: on what the bank gets, to the
+ * cent, for the largest sum whose own total fits. `flatFeeUsd` is known before and only takes its room. A total
+ * under its fee brings the bank nothing and still names that fee. Null for a total too large to count in cents.
+ */
+export function payoutFeesInTotal(
+    totalUsd: number,
+    {
+        pctFee = 0,
+        monthlyFreeUsd = 0,
+        flatFeeUsd = 0,
+        small = null,
+    }: {
+        pctFee?: number
+        monthlyFreeUsd?: number
+        flatFeeUsd?: number
+        small?: { feeUsd: number; belowUsd: number } | null
+    }
+): { pctUsd: number; smallUsd: number } | null {
+    const toCents = (usd: number) => Math.round(usd * 100)
+    const bps = Math.round(pctFee * 10_000)
+    const freeCents = toCents(monthlyFreeUsd)
+    const belowCents = small ? toCents(small.belowUsd) : 0
+    const pct = (bank: number) => Math.round((Math.max(0, bank - freeCents) * bps) / 10_000)
+    const smallFee = (bank: number) =>
+        !small || bank >= belowCents || (freeCents > 0 && bank <= freeCents)
+            ? 0
+            : Math.min(toCents(small.feeUsd), belowCents + pct(belowCents) - bank - pct(bank))
+    const available = Math.max(0, toCents(totalUsd - flatFeeUsd))
+    // above it the search never ends: the midpoint of two sums rounds back to one of them
+    if (available * 10_000 > Number.MAX_SAFE_INTEGER) return null
+    let bank = 0
+    let tooMuch = available + 1
+    while (tooMuch - bank > 1) {
+        const middle = Math.floor((bank + tooMuch) / 2)
+        if (middle + pct(middle) + smallFee(middle) <= available) bank = middle
+        else tooMuch = middle
+    }
+    const smallCents = available > 0 ? smallFee(Math.max(bank, 1)) : 0
+    return { pctUsd: bank > 0 && bps > 0 ? (available - bank - smallCents) / 100 : 0, smallUsd: smallCents / 100 }
 }
 
 /** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */

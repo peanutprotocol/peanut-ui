@@ -2,7 +2,7 @@ import { hashKey, hydrate, type Query, type QueryClient } from '@tanstack/react-
 import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/query-persist-client-core'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import Cookies from 'js-cookie'
-import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER, WRAPPED_FACTS } from '@/constants/query.consts'
 import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
 import type { HistoryResponse } from '@/hooks/useTransactionHistory'
 import { AccountType, type Account, type IUserProfile } from '@/interfaces/interfaces'
@@ -16,6 +16,8 @@ import { tokenUserId } from '@/utils/token-user-id'
 /**
  * Saves the profile, the Home history page and the friend offer card Home last
  * showed to the device so a cold start paints Home before /users/me answers.
+ * Saves the Wrapped recap too (counts, weeks and country codes), so it opens
+ * without reading the whole year again.
  * The balance is never saved: Home shows it only from a live read. Bank details
  * are never saved either (`profileForDevice`, `historyForDevice`): screens that
  * read saved accounts wait for this session's live /users/me and treat a failed
@@ -33,13 +35,14 @@ const isProfileKey = (key: readonly unknown[]) => key.length === 1 && key[0] ===
 const isHomeHistoryKey = (key: readonly unknown[]) =>
     key[0] === TRANSACTIONS && key[1] === 'latest' && isRecord(key[2]) && key[2].targetUsername === undefined
 
+const ACCOUNT_KEYS: readonly unknown[] = [SAVED_FRIEND_OFFER, WRAPPED_FACTS]
 // the second key part is the account id, which restore checks against the profile
-const isSavedFriendOfferKey = (key: readonly unknown[]) =>
-    key.length === 2 && key[0] === SAVED_FRIEND_OFFER && typeof key[1] === 'string'
+const isAccountKey = (key: readonly unknown[]) =>
+    key.length === 2 && ACCOUNT_KEYS.includes(key[0]) && typeof key[1] === 'string'
 
 /** The allowlist. A key not matched here never reaches the device. */
 export function isPersistedQueryKey(key: readonly unknown[]): boolean {
-    return isProfileKey(key) || isHomeHistoryKey(key) || isSavedFriendOfferKey(key)
+    return isProfileKey(key) || isHomeHistoryKey(key) || isAccountKey(key)
 }
 
 const shouldPersistQuery = (query: Query) =>
@@ -118,7 +121,8 @@ const profileForDevice = (profile: IUserProfile) => ({
 type HistoryEntry = HistoryResponse['entries'][number]
 
 // The Activity row names a bank withdrawal or deposit by its method ("Bank Account", "Pix"), so the
-// account numbers are kept out. A Pix send to another person shows that person's key: it stays.
+// account numbers are kept out. A Pix send that the API marks as another person's (`pixPayout`)
+// shows that person's key: it stays.
 // A withdrawal's flag reads the country off the account (an IBAN's first two letters, or its type),
 // so the saved account keeps that country in its own field, which only the Activity row reads. The
 // identifier stays empty: the receipt and "Withdraw again" read an empty account as no account.
@@ -128,6 +132,12 @@ const withoutAccountNumber = (entry: HistoryEntry): HistoryEntry['recipientAccou
         identifier && type ? getBankAccountCountryCode(entry.recipientAccount, entry.currency?.code) : null
     return { ...entry.recipientAccount, identifier: '', ...(countryCode ? { countryCode } : {}) }
 }
+
+// A Pix key the payer looked up is the only QR payment party with an owner's name: the payee of the
+// payment, the payer of its refund. Nothing on the row says whether the key is the user's own, so it
+// is kept out for every looked-up key. The owner's name stays and names the row.
+const withoutLookedUpKey = <T extends { identifier: string; fullName?: string }>(party: T): T =>
+    party.fullName ? { ...party, identifier: '' } : party
 
 const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     const extraData = entry.extraData && {
@@ -141,13 +151,18 @@ const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
                 ? { ...entry.extraData.pixPayout, pixKey: null }
                 : entry.extraData.pixPayout,
     }
-    const kind = entry.extraData?.kind
-    return {
-        ...entry,
-        extraData,
-        recipientAccount: kind === 'OFFRAMP' ? withoutAccountNumber(entry) : entry.recipientAccount,
-        senderAccount:
-            kind === 'ONRAMP' && entry.senderAccount ? { ...entry.senderAccount, identifier: '' } : entry.senderAccount,
+    const saved = { ...entry, extraData }
+    switch (entry.extraData?.kind) {
+        case 'OFFRAMP':
+            return { ...saved, recipientAccount: withoutAccountNumber(entry) }
+        case 'ONRAMP':
+            return { ...saved, senderAccount: entry.senderAccount && { ...entry.senderAccount, identifier: '' } }
+        case 'QR_PAY':
+            return { ...saved, recipientAccount: entry.recipientAccount && withoutLookedUpKey(entry.recipientAccount) }
+        case 'REFUND':
+            return { ...saved, senderAccount: entry.senderAccount && withoutLookedUpKey(entry.senderAccount) }
+        default:
+            return saved
     }
 }
 
@@ -212,9 +227,9 @@ export function clearPersistedQueries(): void {
  */
 export function setupQueryPersistence(queryClient: QueryClient): void {
     if (!isBrowser) return
-    // off Home nothing observes the saved offer card; the default 5 min would drop it from memory and so
-    // from the device. Set before hydrate, which applies the default to the restored query
-    queryClient.setQueryDefaults([SAVED_FRIEND_OFFER], { gcTime: Infinity })
+    // off their own screen nothing observes the offer card or the recap; the default 5 min would drop them from
+    // memory and so from the device. Set before hydrate, which applies the default to the restored query
+    for (const key of ACCOUNT_KEYS) queryClient.setQueryDefaults([key], { gcTime: Infinity })
     try {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {
@@ -226,7 +241,7 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
                 const owner = savedOwner(saved)
                 const queries = saved.clientState.queries
                     .filter((query) => isPersistedQueryKey(query.queryKey))
-                    .filter((query) => !isSavedFriendOfferKey(query.queryKey) || query.queryKey[1] === owner)
+                    .filter((query) => !isAccountKey(query.queryKey) || query.queryKey[1] === owner)
                     .filter((query) => isFresh(query.state.dataUpdatedAt))
                     // the cache files a query under its stored hash, so the hash comes from the checked key
                     .map((query) => ({
@@ -234,7 +249,7 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
                         queryHash: hashKey(query.queryKey),
                         state: { ...query.state, isInvalidated: true },
                     }))
-                // without its profile the history and the offer card have no owner, so they stay out too
+                // without its profile the rest has no owner, so they stay out too
                 const profile = queries.find((query) => isProfileKey(query.queryKey))
                 if (profile) {
                     restoredProfileUpdatedAt = profile.state.dataUpdatedAt

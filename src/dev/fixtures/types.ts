@@ -49,6 +49,7 @@ export type Fixture = {
      * Overrides on top of the demo-api response, keyed `METHOD /path`.
      * Deep-merged: objects merge key by key, arrays and primitives replace.
      * So an empty state is `{ entries: [] }` and a renamed user is one line.
+     * A key with its query (`GET /path?amount=1`) answers that request alone, before the plain one.
      */
     responses?: Record<string, unknown>
     /**

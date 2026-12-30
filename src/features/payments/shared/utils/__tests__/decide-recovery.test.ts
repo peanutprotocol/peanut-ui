@@ -378,6 +378,16 @@ const rows: Row[] = [
         { action: 'Wait' },
     ],
     [
+        'checkout keeps the mined hash while polling for its entry after recording',
+        { send: send({ txHash: SENT, paidUsdAtSend: 4 }), order: { state: 'unbooked' }, recordTried: true },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'an unresolved unlock operation still holds after a day',
+        { send: send({ paidUsdAtSend: 4 }), order: null, outcomes: ['unknown'], now: STARTED + DAY_MS + 1 },
+        { action: 'RecoverTimeout', outcome: 'in-flight' },
+    ],
+    [
         'no proof, one day and 1 ms old',
         { send: send(), order: { state: 'unbooked' }, outcomes: ['not-found'], now: STARTED + DAY_MS + 1 },
         { action: 'ReleaseWarned' },

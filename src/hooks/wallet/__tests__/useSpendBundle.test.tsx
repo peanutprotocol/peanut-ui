@@ -11,6 +11,7 @@
  *     with the response lost); the backend's probe-verified TTL sweep owns
  *     cleanup.
  */
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -40,6 +41,8 @@ jest.mock('@/constants/zerodev.consts', () => ({
     PEANUT_WALLET_TOKEN: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
     PEANUT_WALLET_TOKEN_DECIMALS: 6,
 }))
+const mockBind = jest.fn()
+jest.mock('@/services/unlock-payment', () => ({ bindUnlockOperation: (...args: unknown[]) => mockBind(...args) }))
 const mockSignTypedData = jest.fn()
 jest.mock('@/context/kernelClient.context', () => ({
     useKernelClient: () => ({
@@ -1237,6 +1240,41 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
             mockResolveSpendStrategy.mockResolvedValue({ strategy: 'smart-only', smartBalance: 200_000_000n })
         })
 
+        it('saves the exact signed unlock operation before binding, even when the reply is lost', async () => {
+            const signed = { sender: ACCOUNT, signature: '0x1234', nonce: '0x7' }
+            const onBroadcast = jest.fn()
+            const transport = jest.fn()
+            mockBind.mockImplementationOnce(async () => {
+                expect(onBroadcast).toHaveBeenCalledWith({
+                    via: 'wallet',
+                    userOp: { ...OP, unlock: { holdId: 'hold', signed } },
+                })
+                throw new Error('lost bind reply')
+            })
+            mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
+                await opts.onBroadcastAttempt(OP, () => signed)
+                transport()
+            })
+            const error = await run({ chargeId: 'refund', unlockHoldId: 'hold', onBroadcast })
+            expect(error).toMatchObject({ message: 'lost bind reply' })
+            expect(mockBind).toHaveBeenCalledWith('refund', 'hold', OP.userOpHash)
+            expect(spendMayHaveBroadcast(error)).toBe(true)
+            expect(transport).not.toHaveBeenCalled()
+        })
+
+        it('an unlock operation the API refuses to keep was never sent, so the payment is not in doubt', async () => {
+            const transport = jest.fn()
+            mockBind.mockRejectedValueOnce(new UnlockBindRefusedError())
+            mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
+                await opts.onBroadcastAttempt(OP, () => ({ sender: ACCOUNT, signature: '0x1234', nonce: '0x7' }))
+                transport()
+            })
+            const error = await run({ chargeId: 'refund', unlockHoldId: 'hold', onBroadcast: jest.fn() })
+            expect(error).toBeInstanceOf(UnlockBindRefusedError)
+            expect(spendMayHaveBroadcast(error)).toBe(false)
+            expect(transport).not.toHaveBeenCalled()
+        })
+
         it('reports the signed op, then tags a transport failure after it as may-have-broadcast', async () => {
             const onBroadcast = jest.fn()
             const timeout = Object.assign(new Error('The request took too long to respond.'), { name: 'TimeoutError' })
@@ -1273,7 +1311,7 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
             const notHeld = new Error('This payment is no longer held on this device')
             const transport = jest.fn()
             mockHandleSendUserOpEncoded.mockImplementationOnce(async (_calls, _chain, opts) => {
-                opts?.onBroadcastAttempt?.(OP)
+                await opts?.onBroadcastAttempt?.(OP)
                 transport()
                 return { userOpHash: OP.userOpHash, receipt: null }
             })

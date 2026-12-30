@@ -838,6 +838,14 @@ describe('AddWithdrawCountriesList — a refused account added again keeps the a
         lastFormProps().onExistingAccount(iban)
         expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&amount=50&amountCurrency=usd')
     })
+
+    it('the total refused for a dollar account stays a total (TASK-26382)', () => {
+        mockRefusedBankAccount = { id: 'acct-refused', type: 'us' }
+        mockUrlAmount = '50'
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+        lastFormProps().onExistingAccount({ id: 'acct-new', bridgeAccountId: 'ext-new', type: 'us' })
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&amount=50&isTotal=true')
+    })
 })
 
 describe('restart cooldown in add and withdraw flows', () => {

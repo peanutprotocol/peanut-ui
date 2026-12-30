@@ -138,6 +138,20 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
         expect(marker).not.toHaveBeenCalled()
     })
 
+    it('waits for the operation reservation and stops on refusal', async () => {
+        const send = jest.fn()
+        wireClient({ send })
+        const { result } = renderHook(() => useZeroDev())
+        await expect(
+            result.current.handleSendUserOpEncoded(calls, '42161', {
+                onBroadcastAttempt: async () => {
+                    throw new Error('hold lost')
+                },
+            })
+        ).rejects.toThrow('hold lost')
+        expect(send).not.toHaveBeenCalled()
+    })
+
     it('a transport rejection observes the marker exactly once, fired before the send', async () => {
         const marker = jest.fn()
         const send = jest.fn(async () => {

@@ -1456,6 +1456,19 @@ describe('QR_PAY to a looked-up PIX key', () => {
         expect(result.nameDetail).toBe('123.456.789-09')
     })
 
+    it('names the owner alone when the row saved on the device has no key (TASK-26348)', () => {
+        const mapped = mapTransactionDataForDrawer(
+            pixEntry({
+                recipientAccount: { identifier: '', fullName: 'MARIA DA SILVA', type: 'BANK_CBU', isUser: false },
+            })
+        )
+
+        expect(mapped.transactionCardType).toBe('send')
+        expect(mapped.transactionDetails.userName).toBe('Maria Da Silva')
+        expect(mapped.transactionDetails.nameKey).toBeUndefined()
+        expect(mapped.transactionDetails.nameDetail).toBeUndefined()
+    })
+
     it('reads as a send, not a payment (TASK-24054)', () => {
         const mapped = mapTransactionDataForDrawer(pixEntry())
 

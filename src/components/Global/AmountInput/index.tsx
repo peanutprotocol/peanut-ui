@@ -20,8 +20,10 @@ interface AmountInputProps {
     className?: string
     initialAmount?: string
     initialDenomination?: string
+    /** The denomination `initialAmount` is in, when it is not the one the field shows. */
+    initialAmountDenomination?: string
     onSubmit?: () => void
-    setPrimaryAmount: (value: string) => void
+    setPrimaryAmount?: (value: string) => void
     setSecondaryAmount?: (value: string) => void
     setDisplayedAmount?: (value: string) => void
     onBlur?: () => void
@@ -40,14 +42,20 @@ interface AmountInputProps {
     setCurrentDenomination?: (denomination: string) => void
     walletBalance?: string
     /**
-     * Exact amount, in the primary denomination, that tapping the balance row
-     * fills in. Omit to keep the balance row plain text.
+     * Exact amount that tapping the balance row fills in, in the primary
+     * denomination unless `balanceFillDenomination` names the other one. Omit
+     * to keep the balance row plain text.
      */
     balanceFillAmount?: number
+    balanceFillDenomination?: string
     /** Called with the amount actually filled when the balance row is tapped. */
     onBalanceFilled?: (value: string) => void
     /** A new value fills the balance as a tap on the balance row does (withdraw's "Withdraw $X", TASK-25467). */
     fillBalanceRequest?: number
+    /** What the entered amount comes to in the other currency, when a fee makes it another amount than the rate gives. */
+    pricedConversion?: string
+    /** Called with the amount as entered (typed, filled or initial) and its denomination. A currency toggle does not change them. */
+    onAmountEntered?: (value: string, denomination: string) => void
     /** Called with the denomination symbol the user types in; a balance fill,
      *  a currency toggle or an `initialAmount` sync does not call it. */
     onAmountTyped?: (denomination: string) => void
@@ -71,6 +79,7 @@ const AmountInput = ({
     className,
     initialAmount,
     initialDenomination,
+    initialAmountDenomination,
     onSubmit,
     setPrimaryAmount,
     setSecondaryAmount,
@@ -84,8 +93,11 @@ const AmountInput = ({
     setCurrentDenomination,
     walletBalance,
     balanceFillAmount,
+    balanceFillDenomination = primaryDenomination.symbol,
     onBalanceFilled,
     fillBalanceRequest,
+    pricedConversion,
+    onAmountEntered,
     onAmountTyped,
     hideCurrencyToggle,
     hideBalance,
@@ -121,7 +133,7 @@ const AmountInput = ({
     // Anchor intent in the denomination last edited by the payer. A toggle is
     // presentation, not a new source amount: repeating rates cannot be stored
     // as a finite decimal and converted back without losing a minor unit.
-    const [exactSymbol, setExactSymbol] = useState(initialSymbol)
+    const [exactSymbol, setExactSymbol] = useState(initialAmountDenomination ?? initialSymbol)
     // Use initialDenomination if provided and valid, otherwise default to primaryDenomination
     const [displaySymbol, setDisplaySymbol] = useState<string>(() => {
         if (initialDenomination) {
@@ -155,7 +167,7 @@ const AmountInput = ({
             setDisplayValue(rawAmount)
             setDecimalMark(',')
             setExactAmount(rawAmount)
-            setExactSymbol(displaySymbol)
+            setExactSymbol(initialAmountDenomination ?? displaySymbol)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialAmount])
@@ -219,13 +231,15 @@ const AmountInput = ({
     const shownValue =
         displaySymbol === exactSymbol
             ? displayValue
-            : (convertDecimalAmount(
+            : ((hasValue ? pricedConversion : undefined) ??
+              convertDecimalAmount(
                   exactAmount || '0',
                   denominations[displaySymbol]?.price,
                   denominations[exactSymbol]?.price,
                   denominations[displaySymbol]?.decimals ?? 6,
                   roundSecondaryUp && displaySymbol === secondaryDenomination?.symbol
-              ) ?? '')
+              ) ??
+              '')
 
     // no decimals (COP): the field can hold a separator while the user types, the amount never does
     const wholeUnits = denominations[displaySymbol]?.decimals === 0
@@ -248,11 +262,13 @@ const AmountInput = ({
 
     // A cent-denominated line reads like every other amount: "0.10", "11", never
     // "0.1" (design.md, copy). A finer denomination keeps its own digits.
+    const statedAlternativeAmount =
+        (alternativeDisplaySymbol === exactSymbol ? undefined : pricedConversion) ?? rawAlternativeAmount
     const conversionLabel =
         denominations[alternativeDisplaySymbol]?.decimals === 2
-            ? rawAlternativeAmount === null
+            ? statedAlternativeAmount === null
                 ? '—'
-                : formatAmountNumber(rawAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
+                : formatAmountNumber(statedAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
             : alternativeDisplayValue
 
     // primaryDenomination.symbol is included: it decides which consumer gets the
@@ -275,10 +291,10 @@ const AmountInput = ({
         setDisplayedAmount?.(rawDisplayValue)
 
         if (isPrimaryDenomination) {
-            setPrimaryAmount(rawDisplayValue)
+            setPrimaryAmount?.(rawDisplayValue)
             setSecondaryAmount?.(rawAlternativeValue)
         } else {
-            setPrimaryAmount(rawAlternativeValue)
+            setPrimaryAmount?.(rawAlternativeValue)
             setSecondaryAmount?.(rawDisplayValue)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,6 +309,12 @@ const AmountInput = ({
         hasValue,
         primaryDenomination.symbol,
     ])
+
+    // keyed on the entered amount alone: a rate refresh or a toggle is not a new amount
+    useEffect(() => {
+        onAmountEntered?.(exactAmount, exactSymbol)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [exactAmount, exactSymbol])
 
     const hasOwnSlider = !!sliderProps
     const onSliderValueChange = useCallback(
@@ -375,19 +397,18 @@ const AmountInput = ({
     // finer than a cent stays behind on purpose (TASK-21899).
     const fillValue = useMemo(() => {
         if (disabled || !balanceFillAmount || balanceFillAmount <= 0) return undefined
-        // The amount is denominated in the primary unit, so it must not be
-        // filled into a field the user toggled to the secondary one.
+        // A field the user toggled to the secondary denomination takes no fill.
         if (displaySymbol !== primaryDenomination.symbol) return undefined
         // A denomination coarser than cents still wins — filling 10.12 into a
         // whole-number field would show an amount it can't hold.
-        const decimals = Math.min(2, denominations[displaySymbol]?.decimals ?? 2)
+        const decimals = Math.min(2, denominations[balanceFillDenomination]?.decimals ?? 2)
         // forInput slices the fraction instead of rounding it, so this floors.
         const formatted = formatTokenAmount(String(balanceFillAmount), decimals, true)
         // Anything the field can't express — a balance under a cent, or a
         // magnitude String() writes in exponential notation — formats to "0"/"".
         // Leave the row inert rather than offering an amount that can't be used.
         return formatted && Number(formatted) ? formatted : undefined
-    }, [disabled, balanceFillAmount, displaySymbol, primaryDenomination.symbol, denominations])
+    }, [disabled, balanceFillAmount, balanceFillDenomination, displaySymbol, primaryDenomination.symbol, denominations])
 
     const fillBalance = useCallback(() => {
         if (!fillValue) return
@@ -396,12 +417,12 @@ const AmountInput = ({
         setDisplayValue(fillValue)
         setDecimalMark(',')
         setExactAmount(fillValue)
-        setExactSymbol(displaySymbol)
+        setExactSymbol(balanceFillDenomination)
         // Reported separately from setPrimaryAmount, which cannot tell a filled
         // amount from a typed one — the withdraw screen needs that distinction
         // to know the user asked for "everything".
         onBalanceFilled?.(fillValue)
-    }, [fillValue, onBalanceFilled, displaySymbol])
+    }, [fillValue, onBalanceFilled, balanceFillDenomination])
     // keyed on the request alone: a fill runs once per tap, never again when the balance moves, and a
     // field mounted after a tap (back from the review) keeps the amount it is given
     const handledFillRequest = useRef(fillBalanceRequest)

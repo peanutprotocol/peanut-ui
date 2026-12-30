@@ -9,7 +9,7 @@ import { formatAmountNumber } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { FeesSection } from './FeesSection'
-import { formatMoneyFee, getMonthlyFreeUsd, getPctFee, usdPayoutFees } from './rates-fees.utils'
+import { formatMoneyFee, getMonthlyFreeUsd, getPctFee, getSmallPayout, usdPayoutFees } from './rates-fees.utils'
 
 /** The local rails the list groups on one $0 row, in this order. */
 const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as const
@@ -69,6 +69,7 @@ export function FeesScheduleView({ schedule, source }: FeesScheduleViewProps) {
     const usdFees = usdPayoutFees(schedule, locale)
     const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
     const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
+    const smallPayout = getSmallPayout(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
     const localRows = FREE_LOCAL_ROW_IDS.flatMap((id) => {
         const row = byId.get(id)
@@ -140,6 +141,15 @@ export function FeesScheduleView({ schedule, source }: FeesScheduleViewProps) {
                 )}
                 {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
                 <DataRow wrapLabel label={t('rows.brlPixBr')} value={pixBrFee} />
+                {smallPayout && (
+                    <DataRow
+                        wrapLabel
+                        label={t('rows.smallPayoutBanks', {
+                            amount: formatMoneyFee(String(smallPayout.belowUsd), '$', locale),
+                        })}
+                        value={`+${formatMoneyFee(String(smallPayout.feeUsd), '$', locale)}`}
+                    />
+                )}
             </FeesSection>
 
             <FeesSection title={t('sections.card')} info={cardInfo}>

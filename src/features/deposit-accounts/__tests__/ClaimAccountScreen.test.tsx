@@ -87,9 +87,19 @@ describe('the claim screen when the backend refuses to open an account', () => {
         const onClaim = jest.fn()
         claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z', reopens: true }, onClaim })
 
+        expect(screen.getAllByText('Reopen EUR account')).toHaveLength(2)
         expect(screen.getByText('It closed on January 28 because you weren’t using it.')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Reopen EUR account' }))
         expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        [{ reopens: true as const }, 'Reopen EUR account **** 0174'],
+        // the number belongs to the closed account, so a new one is not named by it
+        [{}, 'Get paid in EUR'],
+    ])('names the closed account by its last digits only when it reopens: %j', (offer, title) => {
+        claim({ terms: { ...CLAIMABLE_EUR, ...offer, closedAccountLast4: '0174' } })
+        expect(screen.getByText(title)).toBeInTheDocument()
     })
 
     it('switches only after the user confirmed what it closes, and offers the transfer that closes nothing', () => {

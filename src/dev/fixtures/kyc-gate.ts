@@ -97,7 +97,19 @@ const CHOICE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
                     ...BASE.responses,
                     [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
                     'POST /users/kyc-gate/unlock-payment': { chargeId: PAYMENT_CHARGE },
+                    [`GET /request-charges/${PAYMENT_CHARGE}`]: {
+                        uuid: PAYMENT_CHARGE,
+                        status: id === 'choice-confirming' ? 'PROCESSING' : 'PENDING',
+                        tokenAmount: '10',
+                        settledAmount: null,
+                        payments: [],
+                        requestLink: { recipientAddress: DEMO_ADDRESS },
+                    },
                 },
+                // the screen is the wait itself: its loader ends when the payment is booked
+                ...(id === 'choice-confirming'
+                    ? { isLoadingState: true as const, waitFor: '[data-testid="kyc-gate-confirming"]' }
+                    : {}),
             },
         ])
 )

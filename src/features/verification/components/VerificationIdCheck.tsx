@@ -14,6 +14,7 @@ import {
     formatGateUsd,
     gatePaymentLeft,
     gateUsdLeft,
+    isGatePaymentConfirming,
     kycGateMode,
     offersPayment,
 } from '@/features/paperwork-verification/kycGate'
@@ -101,6 +102,7 @@ export function VerificationIdCheck() {
                         ctas={[{ label: tRoot('common.contactSupport'), onClick: refusal.contactSupport }]}
                     >
                         {tRoot(refusalLineKey(refusal.rejection, 'verification.screen.notAccepted') as never)}
+                        {refusal.refundLine && ` ${refusal.refundLine}`}
                     </Callout>
                 )
             case 'not_started':
@@ -118,15 +120,17 @@ export function VerificationIdCheck() {
                     gated && gate
                         ? {
                               key: 'kyc-gate',
-                              label: offersPayment(gate.choice)
-                                  ? tRoot('home.gettingStarted.verifyIdentityUnlockFirst')
-                                  : kycGateMode(gate) === 'payment'
-                                    ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
-                                          amount: formatGateUsd(gatePaymentLeft(gate)),
-                                      })
-                                    : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
-                                          amount: formatGateUsd(gateUsdLeft(gate)),
-                                      }),
+                              label: isGatePaymentConfirming(gate)
+                                  ? tRoot('home.gettingStarted.verifyIdentityPaymentConfirming')
+                                  : offersPayment(gate.choice)
+                                    ? tRoot('home.gettingStarted.verifyIdentityUnlockFirst')
+                                    : kycGateMode(gate) === 'payment'
+                                      ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
+                                            amount: formatGateUsd(gatePaymentLeft(gate)),
+                                        })
+                                      : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
+                                            amount: formatGateUsd(gateUsdLeft(gate)),
+                                        }),
                               state: 'current',
                           }
                         : null

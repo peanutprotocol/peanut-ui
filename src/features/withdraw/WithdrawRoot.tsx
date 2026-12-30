@@ -10,8 +10,8 @@ import { WithdrawMethodView } from './views/WithdrawMethodView'
  * Root /withdraw flow: method → amount, both as named screen ids in the URL
  * (`?step=amount`). State machine lives in useWithdrawRootFlow; the views are
  * dumb. Downstream routes (/withdraw/crypto, /withdraw/manteca,
- * /withdraw/[country]/bank) receive the amount via `?amount=`, or the typed
- * bank amount via `?destinationAmount=` (EUR, GBP, MXN, COP accounts).
+ * /withdraw/[country]/bank) receive the amount via `?amount=`, or what the bank
+ * must get via `?destinationAmount=`.
  */
 export default function WithdrawRoot() {
     const t = useTranslations('withdraw')
@@ -48,20 +48,23 @@ export default function WithdrawRoot() {
                 onBack={flow.handleAmountBack}
                 onContinue={flow.handleAmountContinue}
                 continueDisabled={flow.continueDisabled}
+                isLoading={flow.isPricePending}
                 error={flow.error}
                 isCryptoWithdraw={flow.isCryptoWithdraw}
                 limitsValidation={flow.limitsValidation}
                 shortfall={flow.shortfall}
                 fillBalanceRequest={flow.fillBalanceRequest}
+                isUsdBank={flow.isUsdBank}
+                cost={flow.bankCost}
                 bankAmount={
                     bankAmount?.rate
                         ? {
                               currency: bankAmount.currency.toUpperCase(),
                               rate: Number(bankAmount.rate),
-                              // back or refresh restores the field in the currency it was typed in
-                              initialAmount: bankAmount.isInUsd ? flow.rawTokenAmount : bankAmount.destinationAmount,
+                              // back or refresh restores the sum as entered, in the currency the field showed
+                              entered: bankAmount.entered,
                               initialDenomination: bankAmount.isInUsd ? 'USD' : bankAmount.currency.toUpperCase(),
-                              onAmountChange: bankAmount.onDestinationAmountChange,
+                              onAmountEntered: bankAmount.onAmountEntered,
                               onDenominationChange: bankAmount.onDenominationChange,
                           }
                         : undefined

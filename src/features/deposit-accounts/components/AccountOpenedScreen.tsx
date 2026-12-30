@@ -16,6 +16,7 @@ import { StepTimeline } from '@/features/paperwork-verification/components/StepT
 import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
+import { accountLast4, maskedDigits } from '../accountDigits'
 import { trackIbanCopied } from '../analytics'
 import { EXAMPLE_AMOUNT, firstTransfer, ownerLivesAbroad } from '../firstTransfer'
 import { payersSubheadingKey } from '../payersSubheading'
@@ -53,7 +54,10 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     }, [])
 
     // with new details it can be a new account: the provider did not reopen the old one
-    const heading = t(reopened === 'same-details' ? 'opened.reopened' : 'opened.heading', { currency })
+    const reopenedLast4 = reopened === 'same-details' ? accountLast4(account.instructions) : undefined
+    const heading = reopenedLast4
+        ? t('opened.reopenedWithDigits', { currency, digits: maskedDigits(reopenedLast4) })
+        : t(reopened === 'same-details' ? 'opened.reopened' : 'opened.heading', { currency })
     // whoever paid into the old account has its details: whether they still work comes before anything else
     const body = reopened
         ? t(reopened === 'same-details' ? 'opened.sameDetails' : 'opened.newDetails')
@@ -115,7 +119,11 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                         />
                         <TitleBlock
                             size="s"
-                            title={<h1 data-testid="account-opened">{heading}</h1>}
+                            title={
+                                <h1 data-testid="account-opened" className="text-balance">
+                                    {heading}
+                                </h1>
+                            }
                             description={body}
                         />
                     </>

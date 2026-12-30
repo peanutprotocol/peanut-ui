@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "Conta em {currency} pronta · Copie os dados",
             "addMoneyOpenAccounts": "Contas prontas · Copie os dados",
-            "verifyIdentityUnlockFirst": "Pague ou adicione dinheiro primeiro"
+            "verifyIdentityUnlockFirst": "Pague ou adicione dinheiro primeiro",
+            "verifyIdentityPaymentConfirming": "Pagamento a caminho"
         },
         "fundingSetup": {
             "updateTitle": "Atualização dos pagamentos com cartão",
@@ -1096,7 +1097,9 @@
                 "cryptoL2Withdrawals": "Outras L2s e redes",
                 "cryptoL2Quoted": "Na cotação",
                 "eurSepaIn": "EUR · SEPA (entrada)",
-                "eurSepaOut": "EUR · SEPA (saída)"
+                "eurSepaOut": "EUR · SEPA (saída)",
+                "smallPayout": "Saques abaixo de {amount}",
+                "smallPayoutBanks": "Saques abaixo de {amount} em USD, EUR, GBP, MXN, COP"
             },
             "notes": {
                 "bankTransfers": "Quando uma transferência troca de moeda, o custo já está na taxa de câmbio.",
@@ -1580,12 +1583,13 @@
                 "cta": "Pagar ao Peanut"
             },
             "unlocked": {
-                "title": "Conta desbloqueada",
+                "title": "Dinheiro recebido",
                 "depositBody": "Os {amount} estão no seu saldo e continuam sendo seus.",
                 "paymentBody": "Pagamento de {amount} ao Peanut concluído.",
                 "next": "Próximo passo: verificação única de identidade."
             },
             "checkout": {
+                "showAddress": "Mostrar endereço de depósito",
                 "title": "Pagar {amount} ao Peanut",
                 "payee": "Peanut",
                 "fromBalance": "Pagar {amount} com o saldo",
@@ -1601,13 +1605,13 @@
             "notNow": "Agora não",
             "choice": {
                 "title": "Escolha como começar",
-                "sub": "Depois, verifique sua identidade (3 min).",
+                "sub": "Com cripto. Depois, verifique sua identidade (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar mais {amount}",
-                "payBody": "Uma única vez. Devolvemos se não pudermos oferecer o que você pediu no cadastro.",
+                "payBody": "Taxa única. Peça reembolso se não pudermos oferecer o que você pediu no cadastro.",
                 "deposit": "Adicionar {amount}",
                 "depositMore": "Adicionar mais {amount}",
-                "depositBody": "Continua sendo seu. Gaste ou envie quando quiser.",
+                "depositBody": "Continua sendo seu.",
                 "reviewTitle": "Pagamento em análise",
                 "reviewBody": "Falar com o suporte",
                 "arrived": "{amount} já chegaram.",
@@ -2850,7 +2854,7 @@
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
             "speedSameDayBelowMinimum": "O mínimo é {amount}.",
-            "acceptUpdatedTerms": "Ao confirmar, você aceita nossos <terms>termos atualizados</terms>.",
+            "acceptUpdatedTerms": "Ao confirmar, você aceita os <terms>Termos de Serviço</terms> atualizados do Peanut.",
             "feeChanged": "A taxa agora é {fee}. Confira e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
             "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
@@ -2870,7 +2874,9 @@
             "payoutSenderWire": "O pagamento chega da Bridge, não em seu nome.",
             "bankAccount": "Conta bancária",
             "transferProcessing": "Transferência em processamento",
-            "confirmPending": "Sua transferência está sendo processada. Os fundos foram enviados on-chain com sucesso: a confirmação pode levar alguns minutos. Se você não vir o saque na sua atividade em até 30 minutos, fale com o suporte."
+            "confirmPending": "Sua transferência está sendo processada. Os fundos foram enviados on-chain com sucesso: a confirmação pode levar alguns minutos. Se você não vir o saque na sua atividade em até 30 minutos, fale com o suporte.",
+            "feeUnavailable": "Não conseguimos ler a taxa.",
+            "total": "Total"
         },
         "manteca": {
             "youJustWithdrew": "Sacado",
@@ -3002,7 +3008,8 @@
             "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata.",
             "refusedCurrency": "A moeda do saque não corresponde a esta conta. O dinheiro está voltando para o seu saldo.",
             "refusedTaxId": "Você só pode sacar para contas no seu nome. O dinheiro está voltando para o seu saldo.",
-            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo."
+            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo.",
+            "totalAboveBalance": "Com a taxa, custa {total}, mais do que o seu saldo."
         },
         "resolvesTo": "resolve para",
         "withdrawToBank": "Adicionar nova conta bancária",
@@ -3226,7 +3233,8 @@
             "converted": "Convertido",
             "bank": "Banco",
             "pixTransactionId": "ID da transação Pix",
-            "pixPayerNote": "Enviado via Pix por {legalName} ({taxId}), pelo banco {bank}."
+            "pixPayerNote": "Enviado via Pix por {legalName} ({taxId}), pelo banco {bank}.",
+            "total": "Total"
         },
         "returnedReason": "O banco devolveu este pagamento.",
         "returnedReasonThirdParty": "Esta conta não aceita transferências da conta de outra pessoa.",
@@ -3539,6 +3547,7 @@
         "retryVerification": "Tentar verificação novamente",
         "rejectLabelsFallbackDescription": "Precisamos de mais algumas informações para confirmar seu documento. Envie os dados solicitados para continuar.",
         "terminalDescription": "Precisamos analisar sua conta antes de uma nova verificação. Seus fundos continuam na sua conta.",
+        "unlockRefund": "Você pagou {amount} ao Peanut. Peça o reembolso ao suporte.",
         "failedTitleTerminal": "Sua conta precisa de uma revisão",
         "failedTitleRetry": "Vamos tentar de novo",
         "failedDescriptionRetry": "Não conseguimos confirmar seu documento. Você pode tentar mais uma vez.",
@@ -5442,6 +5451,7 @@
             "copyIban": "Copiar IBAN",
             "cta": "Ver dados bancários",
             "reopened": "Conta em {currency} reaberta",
+            "reopenedWithDigits": "Conta em {currency} {digits} reaberta",
             "sameDetails": "Seus dados bancários são os mesmos.",
             "newDetails": "Seus dados bancários são novos. Envie-os para quem paga você."
         },
@@ -5511,6 +5521,7 @@
             "swapTopUpBody": "Adicione {currency} uma única vez. A conta em {from} continua aberta.",
             "closesIfUnusedBody": "Avisamos por e-mail 30 dias antes.",
             "reopenTitle": "Reabrir conta em {currency}",
+            "reopenTitleWithDigits": "Reabrir conta em {currency} {digits}",
             "closedUnusedReopen": "Ela foi fechada em {day} porque você não estava usando.",
             "notReopenedYet": "Ainda não foi reaberta",
             "notOpenedYet": "Ainda não foi aberta",
