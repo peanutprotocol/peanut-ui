@@ -73,7 +73,11 @@ export function DepositAccountDetailsBody({
                     {/* Everything a holder reads once and a payer never needs
                         stays one tap away, so the numbers are the screen. */}
                     <Accordion type="single" collapsible>
-                        <DepositLimitsAccordionItem rail={rail} rules={rules} withArrival />
+                        <DepositLimitsAccordionItem
+                            rail={rail}
+                            rules={rules}
+                            paymentRails={account.instructions?.paymentRails ?? []}
+                        />
                     </Accordion>
                 </>
             )}

@@ -292,8 +292,8 @@ describe('the details screen, collapsed and open', () => {
 
         for (const line of secondary) expect(screen.getByText(line)).toBeInTheDocument()
         expect(screen.getByTestId('deposit-fee-rates')).toBeInTheDocument()
-        // an inline link: no expanded hit area reaching into the lines around it (A27)
-        expect(screen.getByTestId('deposit-fee-rates').className).not.toMatch(/after:/)
+        // alone in a 44px row, so the whole height of the row is the tap area
+        expect(screen.getByTestId('deposit-fee-rates')).toHaveClass('after:absolute', 'after:-inset-y-3')
     })
 
     // The capped line, as the API words EUR once Bridge enables individuals
@@ -376,15 +376,25 @@ describe('the details heading names the rails the account takes', () => {
         instructions: { accountHolderName: 'Ana Pérez', accountNumber: '9600', routingNumber: '0210', paymentRails },
     })
 
-    it('keeps the wire day and the push-only rule behind the arrival (i) on a USD account', () => {
-        details(usd(['ach_push', 'wire']))
-        expect(screen.queryByText(messages.depositAccounts.details.achPushOnly)).not.toBeInTheDocument()
+    const { arrivalRow, arrivalRowFaster, arrivalByRail } = messages.depositAccounts.corridors.ACH_US
+    it.each([
+        [['ach_push'], arrivalRow, [arrivalByRail.ach]],
+        [['ach_push', 'wire'], arrivalRowFaster, [arrivalByRail.ach, arrivalByRail.wire]],
+        [
+            ['ach_push', 'fednow', 'wire'],
+            arrivalRowFaster,
+            [arrivalByRail.ach, arrivalByRail.wire, arrivalByRail.instant],
+        ],
+    ])('says when money arrives on the rails this account takes: %s', (paymentRails, value, sentences) => {
+        const { arrives, achPushOnly } = messages.depositAccounts.details
+        details(usd(paymentRails))
         openTerms()
-        const { corridors, details: copy } = messages.depositAccounts
-        const row = screen.getByText(copy.arrives).closest<HTMLElement>('.ds-data-row')!
-        expect(row).toHaveTextContent(corridors.ACH_US.arrivalRow)
+        const row = screen.getByText(arrives).closest<HTMLElement>('.ds-data-row')!
+        expect(row).toHaveTextContent(value)
+        // the apps that cannot pay in are named behind the (i), not as small print
+        expect(screen.queryByText(achPushOnly, { exact: false })).not.toBeInTheDocument()
         fireEvent.click(within(row).getByRole('button'))
-        expect(screen.getByText(`${corridors.ACH_US.arrivalDetail} ${copy.achPushOnly}`)).toBeInTheDocument()
+        expect(screen.getByText([...sentences, achPushOnly].join(' '))).toBeInTheDocument()
     })
 
     it.each(['SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX'] as const)('omits ACH guidance for %s', (corridor) => {

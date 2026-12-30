@@ -5593,7 +5593,13 @@
                 "arrivalDetail": "O ACH chega de um a três dias úteis. Uma transferência wire chega no mesmo dia.",
                 "arrivalShort": "De 1 a 3 dias úteis por ACH, no mesmo dia por wire",
                 "railName": "ACH, FedNow, RTP ou wire",
-                "arrivalRow": "1 a 3 dias úteis"
+                "arrivalRow": "1 a 3 dias úteis",
+                "arrivalRowFaster": "Até 3 dias úteis",
+                "arrivalByRail": {
+                    "ach": "O ACH chega de um a três dias úteis.",
+                    "wire": "Uma transferência wire chega no mesmo dia.",
+                    "instant": "FedNow e RTP chegam em minutos."
+                }
             },
             "SPEI_MX": {
                 "arrivalDetail": "As transferências SPEI costumam chegar em minutos.",
