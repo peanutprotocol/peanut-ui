@@ -30,7 +30,7 @@ export function FixtureBanner() {
     const exit = () => {
         window.location.href = `?${FIXTURE_PARAM}=off`
     }
-    if (isMotionFixture(name)) {
+    if (isMotionFixture(name) || name === 'motion-tour') {
         return (
             <div
                 data-fixture-banner=""

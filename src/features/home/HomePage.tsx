@@ -1,6 +1,7 @@
 'use client'
 
-import { lazy, Suspense, useRef } from 'react'
+import MotionReplay from '@/dev/fixtures/MotionReplay'
+import { useRef } from 'react'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { isMotionFixture, peekActiveFixture } from '@/dev/fixtures/active'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
@@ -17,8 +18,6 @@ import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
 import { useBankReadyReminder } from '@/features/add-money/verified/useBankReadyReminder'
-
-const MotionReplay = DEV_TOOLS_ENABLED ? lazy(() => import('@/dev/fixtures/MotionReplay')) : null
 
 /**
  * home page (figma board 17830:75689): top nav (menu / rewards), balance
@@ -66,7 +65,8 @@ export function HomePage() {
         return <Loading variant="mascot" coverFullScreen />
     }
 
-    const home = (
+    const fixture = peekActiveFixture()
+    return (
         <PageContainer>
             <div className="flex h-full w-full flex-col gap-6">
                 <HomeTopNav showRewards={isActivated} />
@@ -93,17 +93,9 @@ export function HomePage() {
                     />
                 </div>
             </div>
+            {DEV_TOOLS_ENABLED && isMotionFixture(fixture) && <MotionReplay name={fixture} />}
             <HomeModals />
             <HomeActionDrawers addMoney={addMoney} />
         </PageContainer>
-    )
-    const fixture = peekActiveFixture()
-    if (!MotionReplay || !isMotionFixture(fixture)) return home
-    return (
-        <Suspense fallback={<Loading variant="mascot" coverFullScreen />}>
-            <MotionReplay key={fixture} name={fixture}>
-                {home}
-            </MotionReplay>
-        </Suspense>
     )
 }

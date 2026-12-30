@@ -58,7 +58,20 @@ type Screen = { path: string; step: string | null }
 
 // Most links follow the URL tree. Some menu items live under a different root.
 function opensMenu(from: string, to: string) {
-    if (from === '/home') return to === '/settings' || to === '/profile' || to === '/rewards'
+    if (from === '/home') {
+        return [
+            '/settings',
+            '/profile',
+            '/rewards',
+            '/history',
+            '/profile/backup',
+            '/profile/accounts/additional',
+            '/settings/verification',
+            '/settings/verification/request',
+        ].includes(to)
+    }
+    if (from === '/history') return to === '/profile/statements'
+    if (from === '/card') return ['/card/pin', '/card/limit', '/card/add-to-wallet'].includes(to)
     if (from === '/settings' || from === '/profile') {
         return (
             (to.startsWith('/profile/') && to !== '/profile/view') ||

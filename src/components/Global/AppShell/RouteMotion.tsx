@@ -5,15 +5,22 @@ import { parseAsString, useQueryStates } from 'nuqs'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { canAnimate, entrance, motionStyles, selectMotion, timing } from './motion'
 
-const screenParams = { step: parseAsString, view: parseAsString, method: parseAsString, motion: parseAsString }
+const screenParams = {
+    step: parseAsString,
+    view: parseAsString,
+    method: parseAsString,
+    card_step: parseAsString,
+    mode: parseAsString,
+    motion: parseAsString,
+}
 
 // A sibling observer keeps URL reads under Suspense without remounting the page.
 // Only animate the committed content. Next owns the stack and every Back event.
 export function RouteMotion({ target }: { target: RefObject<HTMLDivElement | null> }) {
     // Native static routes include a trailing slash.
     const path = usePathname()?.replace(/\/+$/, '') ?? ''
-    const [{ step: stage, view, method, motion: selected }] = useQueryStates(screenParams)
-    const step = stage ?? view ?? method
+    const [{ step: stage, view, method, card_step, mode, motion: selected }] = useQueryStates(screenParams)
+    const step = path === '/card' ? card_step : path === '/card/pin' ? mode : (stage ?? view ?? method)
     const last = useRef({ path, step })
     const preset = useRef<{ menu: number; options: ReturnType<typeof timing> } | null>(null)
     useLayoutEffect(() => {

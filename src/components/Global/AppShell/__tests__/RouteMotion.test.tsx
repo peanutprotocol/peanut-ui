@@ -56,6 +56,15 @@ it('cancels a menu entrance on immediate Back and on another tap without duplica
 })
 
 it.each([
+    ['/home', '/history'],
+    ['/history', '/profile/statements'],
+    ['/home', '/profile/backup'],
+    ['/home', '/settings/verification'],
+    ['/home', '/settings/verification/request'],
+    ['/home', '/profile/accounts/additional'],
+    ['/card', '/card/pin'],
+    ['/card', '/card/limit'],
+    ['/card', '/card/add-to-wallet'],
     ['/settings', '/badges'],
     ['/settings', '/home/wrapped'],
     ['/settings', '/profile/exchange-rate'],

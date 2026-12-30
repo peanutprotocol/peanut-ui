@@ -1,49 +1,35 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { createSerializer, parseAsStringLiteral } from 'nuqs'
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
-import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { TRANSACTIONS } from '@/constants/query.consts'
-import PaymentSuccessView from '@/features/payments/shared/components/PaymentSuccessView'
-import { personFrom } from '@/lib/person/person'
-import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
-import { MOTION_EVENTS } from './registry'
-import { hasPlayedMotion, settleMotion } from './respond'
+import { peekActiveFixture } from './active'
+import type { MOTION_EVENTS } from './registry'
 
-export default function MotionReplay({ name, children }: { name: keyof typeof MOTION_EVENTS; children: ReactNode }) {
-    const [receipt, showReceipt] = useState(false)
+const receipt = createSerializer({ view: parseAsStringLiteral(['motion-payment'] as const) })
+
+export default function MotionReplay({ name }: { name: keyof typeof MOTION_EVENTS }) {
     const client = useQueryClient()
-
+    const router = useRouter()
     useEffect(() => {
-        if (hasPlayedMotion(name)) return
-        const timer = window.setTimeout(() => {
+        let active = true
+        const timer = window.setTimeout(async () => {
+            // Reuse the same lazy fixture answers as apiFetch. Only Send needs the receipt.
+            const { hasPlayedMotion, settleMotion } = await import('./respond')
+            if (!active || peekActiveFixture() !== name || hasPlayedMotion(name)) return
             if (name === 'motion-payment') {
-                showReceipt(true)
+                router.push(receipt('/send', { view: name }))
             } else {
                 settleMotion(name)
                 void client.invalidateQueries({ queryKey: [TRANSACTIONS] })
             }
         }, 1800)
-        return () => window.clearTimeout(timer)
-    }, [client, name])
-
-    // Debit only after Home unmounts. PaymentSuccessView invalidates history itself.
-    useLayoutEffect(() => {
-        if (!receipt) return
-        settleMotion(name)
-        return acquireBottomNavHide()
-    }, [receipt, name])
-
-    if (!receipt) return children
-    const { entry } = MOTION_EVENTS['motion-payment']
-    return (
-        <PaymentSuccessView
-            type="SEND"
-            recipientType="USERNAME"
-            recipient={personFrom(entry.recipientAccount)}
-            usdAmount={entry.amount}
-            transactionDetails={mapTransactionDataForDrawer(entry).transactionDetails}
-            onComplete={() => showReceipt(false)}
-        />
-    )
+        return () => {
+            active = false
+            window.clearTimeout(timer)
+        }
+    }, [client, name, router])
+    return null
 }

@@ -1,4 +1,7 @@
 'use client'
+import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
+import { peekActiveFixture } from '@/dev/fixtures/active'
+import { MotionReceipt } from '@/dev/fixtures/MotionReceipt'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import { useRouter, useSearchParams } from 'next/navigation'
 import LinkSendFlowManager from '../link/LinkSendFlowManager'
@@ -161,6 +164,14 @@ export const SendRouterView = () => {
 
         return [peanutContactsOption, ...sendActionMethods]
     }, [sendActionMethods, t])
+
+    if (
+        DEV_TOOLS_ENABLED &&
+        searchParams.get('view') === 'motion-payment' &&
+        peekActiveFixture() === 'motion-payment'
+    ) {
+        return <MotionReceipt />
+    }
 
     // direct send to a specific recipient (native app uses /send?recipient=...).
     // Mirrors the web [...recipient] dispatch: an EVM address / ENS / a recipient

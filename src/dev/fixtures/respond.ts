@@ -22,10 +22,13 @@ export function hasPlayedMotion(name: keyof typeof MOTION_EVENTS) {
     return settledMotion === name
 }
 
-export function settleMotion(name: keyof typeof MOTION_EVENTS) {
+export function settleMotion<T extends keyof typeof MOTION_EVENTS>(
+    name: T
+): (typeof MOTION_EVENTS)[T]['entry'] | undefined {
     if (ensureActiveFixture() !== name) return
     settledMotion = name
     setFixtureBalanceUnits(parseUnits(MOTION_EVENTS[name].balance, PEANUT_WALLET_TOKEN_DECIMALS))
+    return MOTION_EVENTS[name].entry
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' }

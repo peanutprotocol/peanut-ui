@@ -4147,6 +4147,12 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
         responses: QUIET_HOME_RESPONSES,
     },
+    'motion-tour': {
+        route: '/home',
+        about: 'Explore menus, drawers and payment steps without a timed event.',
+        balance: '186.75',
+        responses: QUIET_HOME_RESPONSES,
+    },
     'motion-deposit': {
         route: '/home',
         about: 'A bank deposit arrives while Home is open. Reload to replay.',
