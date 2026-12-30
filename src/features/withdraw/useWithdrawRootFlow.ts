@@ -244,7 +244,8 @@ export function useWithdrawRootFlow() {
     // note: crypto withdrawals don't have fiat limits
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
-        amount: rawTokenAmount,
+        // the total, once priced: the fee counts toward the limit
+        amount: usdCost ?? rawTokenAmount,
         currency: 'USD',
     })
 
@@ -657,7 +658,11 @@ export function useWithdrawRootFlow() {
                   addMoney.openAddMoney()
               },
               balanceUsd: balanceOfferUsd,
-              onWithdrawBalance: () => setFillBalanceRequest((n) => n + 1),
+              onWithdrawBalance: () => {
+                  // the field can hold this number already, then no change clears the error that blocks Continue
+                  setError({ showError: false, errorMessage: '' })
+                  setFillBalanceRequest((n) => n + 1)
+              },
               bankSent: addMoney.bankSent,
               isFromSendFlow,
               drawer: addMoney.drawer,

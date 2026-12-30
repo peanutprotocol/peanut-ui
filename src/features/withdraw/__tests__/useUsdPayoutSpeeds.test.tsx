@@ -13,6 +13,7 @@ jest.mock('@/app/actions/offramp', () => ({
 }))
 
 import { useUsdPayoutSpeeds } from '../useUsdPayoutSpeeds'
+import { sameDayExtraText } from '../fee-text'
 
 const FEES = {
     currency: 'USD',
@@ -91,12 +92,10 @@ describe('useUsdPayoutSpeeds', () => {
         await waitFor(() => expect(view.result.current.isReady).toBe(true), { timeout: 4000 })
         expect(view.result.current.options).toEqual([expect.objectContaining({ speed: 'ach' })])
         expect(view.result.current.options[0].quote).toBeUndefined()
-        expect(view.result.current.isFeeReadFailed).toBe(true)
 
         mockGetFees.mockResolvedValue({ data: FEES })
         act(() => view.result.current.refreshFees())
         await waitFor(() => expect(view.result.current.options[0].quote).toBeDefined())
-        expect(view.result.current.isFeeReadFailed).toBe(false)
     })
 
     it('a malformed fee answer leaves standard ACH alone, with no crash (PEANUT-UI-V2F)', async () => {
@@ -139,6 +138,22 @@ describe('useUsdPayoutSpeeds', () => {
         expect(view.result.current.isReady).toBe(true)
         expect(mockGetFees).toHaveBeenCalledTimes(2)
     })
+
+    it.each(['ach', 'ach_same_day'] as const)(
+        'after a refused %s and a failed re-read, says nothing about what same day adds',
+        async (speed) => {
+            const rails = FEES.rails.map((rail) =>
+                rail.rail === 'ach_same_day' ? { ...rail, railFeeUsd: '5.00', ...fresh('5.00') } : rail
+            )
+            mockGetFees.mockResolvedValue({ data: { ...FEES, rails } })
+            const view = render()
+            const extra = () => sameDayExtraText(view.result.current.options[0], view.result.current.options[1])
+            await waitFor(() => expect(extra()).toBe('+$5'))
+            mockGetFees.mockResolvedValue({ error: 'down' })
+            act(() => view.result.current.applyFreshFee(speed, fresh('0.00')))
+            await waitFor(() => expect(extra()).toBeNull())
+        }
+    )
 
     it('says nothing about the free month after a refusal, also when the re-read fails', async () => {
         const schedule = {

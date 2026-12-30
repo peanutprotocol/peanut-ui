@@ -1506,6 +1506,35 @@ describe('GROUP 7b: the fee of a dollar bank withdrawal', () => {
         )
     })
 
+    test('"Withdraw $100" with 100 in the field already clears the error that would block Continue', async () => {
+        mockUseRealAmountInput = true
+        mockSetIsMaxWithdrawal.mockImplementation((isMax: boolean) => {
+            mockWithdrawFlow.isMaxWithdrawal = isMax
+        })
+        mockSetError.mockImplementation((next: typeof mockWithdrawFlow.error) => {
+            mockWithdrawFlow.error = next
+        })
+        try {
+            const view = renderWithdraw({ step: 'amount', amount: '100' })
+            await waitFor(() => expect(mockWithdrawFlow.error.showError).toBe(true))
+            fireEvent.click(screen.getByTestId('withdraw-balance'))
+            // the mocked flow context does not render by itself
+            view.rerender(withdrawTree({ step: 'amount', amount: '100' }, createQueryClient()))
+            await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
+            expect(mockRouterPush.mock.calls[0][0]).toContain('&amount=100')
+        } finally {
+            mockUseRealAmountInput = false
+            mockSetError.mockReset()
+            mockWithdrawFlow.error = { showError: false, errorMessage: '' }
+        }
+    })
+
+    test('the limit is checked against the total, the fee included', () => {
+        renderWithdraw({ step: 'amount' })
+        type('50')
+        expect(mockUseLimitsValidation).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 50.3 }))
+    })
+
     test('a fee that cannot be read does not hold Continue: the review does', () => {
         mockAchFeeUsd = null
         renderWithdraw({ step: 'amount' })

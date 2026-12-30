@@ -150,12 +150,17 @@ jest.mock('../useUsdPayoutSpeeds', () => ({
                       ...(feeUsd !== null && sum && { quote: mockQuoteFor(feeUsd, sum) }),
                   })),
             isReady: !enabled || mockSpeedsReady,
-            isFeeReadFailed: enabled && mockSpeedOptions === UNREAD_SPEEDS,
             applyFreshFee: mockApplyFreshFee,
             refreshFees: mockRefreshFees,
             monthlyAllowance: null,
         }
     },
+}))
+
+// the user's per-transaction limit, in USD
+let mockLimitUsd = Infinity
+jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
+    useLimitsValidation: ({ amount }: { amount: string }) => ({ isBlocking: Number(amount) > mockLimitUsd }),
 }))
 
 jest.mock('@/utils/regions.utils', () => ({
@@ -388,6 +393,7 @@ beforeEach(() => {
     mockBalance = 100n * 10n ** 6n
     mockCountryId = 'US'
     mockOfframpConfig = { currency: 'usd', paymentRail: 'ach' }
+    mockLimitUsd = Infinity
     mockSpeedOptions = DEFAULT_SPEEDS
     mockSpeedsReady = true
     mockPointsCalls.length = 0
@@ -767,6 +773,29 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
             expectSameRequest('70')
         })
 
+        it('and after a reload, a refusal for a new fee keeps the reference in the form', async () => {
+            armHappyOfframp()
+            mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+            const before = renderFlow(wire)
+            act(() => before.result.current.setReference('Rent 7'))
+            await confirm(before)
+            before.unmount()
+
+            const staleFee = { feeUsd: '25.00', bankReceivesUsd: '50.00', totalUsd: '75.00' }
+            mockCreateOfframp.mockResolvedValueOnce({ error: 'x', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
+            const view = renderFlow(wire)
+            await confirm(view)
+            expect(view.result.current.reference).toBe('Rent 7')
+            mockSpeedOptions = [{ speed: 'wire', feeUsd: '25.00', minimumUsd: '26.00', block: null }]
+            view.rerender()
+            await confirm(view)
+            expect(mockCreateOfframp.mock.calls[2][0]).toMatchObject({
+                quotedFeeUsd: '25.00',
+                destination: { wireMessage: 'Rent 7' },
+            })
+            expect(keys()[2]).not.toBe(keys()[1])
+        })
+
         it('after a dismissed passkey and a fee that can no longer be read', async () => {
             armHappyOfframp()
             mockSendMoney.mockRejectedValueOnce(new Error('NotAllowedError'))
@@ -975,6 +1004,28 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
             await confirm(view)
             expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ amount: now })
         })
+
+        it.each([
+            ['89.00', false],
+            ['90.00', true],
+        ])(
+            '$100 that paid €90 at the tap and pays €%s after it: goes out without a new tap is %s',
+            async (now, goes) => {
+                armHappyOfframp()
+                mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+                mockBalance = 3000n * 10n ** 6n
+                mockQuote = { rate: '0.90', sourceAmount: '100.00', destinationAmount: '90.00' }
+                mockGateKind = 'accept-tos'
+                const view = renderFlow({ amount: '100', step: 'review' })
+                await confirm(view)
+                mockGateKind = 'ready'
+                mockQuote = { rate: '0.90', sourceAmount: '100.00', destinationAmount: now }
+                view.rerender()
+                await resume(view)
+                expect(mockCreateOfframp).toHaveBeenCalledTimes(goes ? 1 : 0)
+                expect(view.result.current.isFeeChange).toBe(!goes)
+            }
+        )
 
         it('compares with the last tap, not with one whose terms step was dismissed', async () => {
             const view = await tapAt('5.00')
@@ -2059,6 +2110,15 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
 
             expect(view.result.current.balanceErrorMessage).toBe('errors.notEnoughBalanceAddFunds')
             expect(mockCreateOfframp).not.toHaveBeenCalled()
+        })
+
+        it('a wire whose fee brings the total over the limit is not sent; ACH still can be', async () => {
+            mockLimitUsd = 110
+            const view = await submit({ destinationAmount: '100', step: 'review', speed: 'wire' })
+            expect(view.result.current.isSubmitReady).toBe(false)
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+            act(() => view.result.current.usdSpeed!.onSelect('ach'))
+            expect(view.result.current.isSubmitReady).toBe(true)
         })
 
         it('changing a refused amount opens the amount step with the dollars typed', async () => {

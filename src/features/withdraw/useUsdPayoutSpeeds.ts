@@ -44,8 +44,6 @@ export function useUsdPayoutSpeeds({
 }): {
     options: UsdPayoutSpeedOption[]
     isReady: boolean
-    /** The fees could not be read and none are on screen. */
-    isFeeReadFailed: boolean
     /** The backend refused the fee on screen: show the one it answered with. */
     applyFreshFee: (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => void
     /** Set while the payout fee is on and part of each month is free of it. */
@@ -94,16 +92,20 @@ export function useUsdPayoutSpeeds({
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, sumKey]
-            // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
+            // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read,
+            // and nothing about what same day adds, which the refusal does not state
             queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
                 currency: 'USD',
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
                 rails: [
-                    ...(table?.rails.filter(({ rail }) => rail !== speed) ?? []),
+                    ...(table?.rails.filter(({ rail }) => rail !== speed) ?? []).map((other) =>
+                        other.rail === 'ach_same_day' ? { ...other, railFeeUsd: '0.00' } : other
+                    ),
                     {
                         railFeeUsd: '0.00',
                         minimumUsd: '1.00',
                         ...table?.rails.find(({ rail }) => rail === speed),
+                        ...(speed === 'ach_same_day' && { railFeeUsd: '0.00' }),
                         rail: speed,
                         ...fresh,
                     },
@@ -132,7 +134,6 @@ export function useUsdPayoutSpeeds({
         refreshFees,
         monthlyAllowance,
         options,
-        isFeeReadFailed: enabled && fees.isError && !fees.data,
         isReady: !enabled || (!fees.isLoading && !accountRails.isLoading),
     }
 }
