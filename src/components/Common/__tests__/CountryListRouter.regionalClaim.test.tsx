@@ -13,7 +13,10 @@ import { renderWithIntl } from '@/test-utils/intl'
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/hooks/useRecipientDisplay', () => ({ useRecipientDisplay: () => ({ displayName: 'alice' }) }))
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
+jest.mock('@/hooks/useSavedAccounts', () => ({
+    __esModule: true,
+    default: () => ({ status: 'ready', accounts: [] }),
+}))
 
 jest.mock('@/components/Common/CountryList', () => ({
     CountryList: ({ onCountryClick }: { onCountryClick: (country: { id: string; path: string }) => void }) => (

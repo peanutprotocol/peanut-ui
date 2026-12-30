@@ -60,6 +60,10 @@ jest.mock('@/components/Global/NavHeader', () => ({
     ),
 }))
 jest.mock('@/components/Global/Loading', () => ({ __esModule: true, default: () => <div data-testid="loading" /> }))
+jest.mock('@/components/Global/BackendErrorScreen', () => ({
+    __esModule: true,
+    default: () => <div data-testid="profile-error" />,
+}))
 
 // SavedAccountsView: expose the callbacks the view wires up
 jest.mock('@/components/Common/SavedAccountsView', () => ({
@@ -265,8 +269,13 @@ const BANK_ACCOUNTS = [MANTECA_ACCOUNT, IBAN_ACCOUNT]
 let mockUserAccounts: unknown[] = BANK_ACCOUNTS
 // the user's routes, for whether a Pix-key send goes through the withdraw route (`usePixKeySend`)
 let mockRoutes: unknown[] | undefined
+// 'restored': only the profile saved on the device (wallet row only); 'live': /users/me answered;
+// 'failed': /users/me failed, so the saved profile is all there is
+let mockProfileRead: 'restored' | 'live' | 'failed' = 'live'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockProfileRead !== 'restored',
+        isUserLive: mockProfileRead === 'live',
         user: {
             accounts: mockUserAccounts,
             user: { userId: 'u-saved' },
@@ -320,11 +329,52 @@ beforeEach(() => {
     mockUserAccounts = BANK_ACCOUNTS
     mockRoutes = undefined
     mockSavedAddresses = [mockSavedBaseAddress]
+    mockProfileRead = 'live'
 })
 
 // ---------- tests ----------
 
 import { stashScannedDestination, takeScannedDestination } from '@/features/withdraw/destination'
+
+describe('WithdrawMethodView — before the live profile (the saved copy holds no bank accounts)', () => {
+    const WALLET_ROW = { type: 'peanut-wallet', identifier: '0xwallet' }
+
+    it('shows the loader, not the currency list, until /users/me answers, then the saved accounts', () => {
+        mockSavedAddresses = []
+        mockProfileRead = 'restored'
+        mockUserAccounts = [WALLET_ROW]
+        const { rerender } = renderView()
+        expect(screen.getByTestId('loading')).toBeInTheDocument()
+        expect(screen.queryByTestId('currency-list')).not.toBeInTheDocument()
+
+        mockProfileRead = 'live'
+        mockUserAccounts = [WALLET_ROW, ...BANK_ACCOUNTS]
+        rerender(
+            <NuqsTestingAdapter searchParams={{}}>
+                <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
+            </NuqsTestingAdapter>
+        )
+        expect(screen.queryByTestId('loading')).not.toBeInTheDocument()
+        expect(screen.getByTestId(`account-${IBAN_ACCOUNT.identifier}`)).toBeInTheDocument()
+    })
+
+    it('a user with really no saved destinations gets the currency list after the live answer', () => {
+        mockSavedAddresses = []
+        mockUserAccounts = [WALLET_ROW]
+        renderView()
+        expect(screen.getByTestId('currency-list')).toBeInTheDocument()
+    })
+
+    it('a failed live read shows the profile error screen, not a loader that never ends', () => {
+        mockSavedAddresses = []
+        mockProfileRead = 'failed'
+        mockUserAccounts = [WALLET_ROW]
+        renderView()
+        expect(screen.getByTestId('profile-error')).toBeInTheDocument()
+        expect(screen.queryByTestId('loading')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('currency-list')).not.toBeInTheDocument()
+    })
+})
 
 describe('WithdrawMethodView — destination state and routing (Chip review round 7)', () => {
     it('a saved Manteca account forwards its id, not its CBU, into /withdraw/manteca', () => {

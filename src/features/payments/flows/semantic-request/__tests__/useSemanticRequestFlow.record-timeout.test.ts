@@ -133,6 +133,12 @@ jest.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({ invalidateQueries: jest.fn(), refetchQueries: jest.fn() }),
 }))
 jest.mock('@/constants/query.consts', () => ({ TRANSACTIONS: 'transactions' }))
+const mockRefundHold = jest.fn()
+const mockRelease = jest.fn().mockResolvedValue(undefined)
+jest.mock('@/services/unlock-payment', () => ({
+    holdUnlockPayment: (...args: unknown[]) => mockRefundHold(...args),
+    releaseUnlockPayment: (...args: unknown[]) => mockRelease(...args),
+}))
 const mockSetChargeAmount = jest.fn()
 jest.mock('@/services/charges', () => ({
     chargesApi: { setAmount: (...args: unknown[]) => mockSetChargeAmount(...args) },
@@ -216,6 +222,76 @@ beforeEach(() => {
 afterEach(() => {
     jest.clearAllTimers()
     jest.useRealTimers()
+})
+
+it('does not sign a refund already reserved by another company device', async () => {
+    Object.assign(ctx.charge!, { companyCharge: 'unlock_refund', unlockHoldSupported: true })
+    Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'device' })
+    mockRefundHold.mockResolvedValue(null)
+    const { done } = await startPayment()
+    await finishPayment(done)
+    expect(mockRefundHold).toHaveBeenCalledWith('charge-1', 'device')
+    expect(mockSendMoney).not.toHaveBeenCalled()
+})
+
+describe('unlock refunds', () => {
+    const key = `peanut:pendingChargeSend:u1:request:${originalCharge.requestLink.recipientAddress}`
+    beforeEach(() => {
+        Object.assign(ctx.charge!, { companyCharge: 'unlock_refund', unlockHoldSupported: true })
+        Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'device' })
+        mockRefundHold.mockResolvedValue({ amountUsd: '10' })
+    })
+
+    it.each(['INITIAL', 'CONFIRM'])('keeps a recorded refund from %s until its own payment books', async (view) => {
+        ctx.currentView = view
+        mockRecordPayment.mockResolvedValue({ uuid: 'p1' })
+        mockFetchCharge.mockResolvedValue({
+            ...ctx.charge,
+            status: 'COMPLETED',
+            payments: [{ status: 'SUCCESSFUL', payerTransactionHash: '0xother' }],
+        })
+        const first = renderHookWithIntl(() => useSemanticRequestFlow())
+        await act(async () => {
+            if (view === 'INITIAL') await first.result.current.handlePayment(false, false)
+            else await first.result.current.executePayment()
+        })
+        expect(mockRecordPayment).toHaveBeenCalledTimes(1)
+        expect(ctx.setIsSuccess).not.toHaveBeenCalledWith(true)
+        expect(unknownSetter).toHaveBeenLastCalledWith(true)
+        expect(window.localStorage.getItem(key)).not.toBeNull()
+        expect(mockRelease).not.toHaveBeenCalled()
+        first.unmount()
+        mockFetchCharge.mockResolvedValue({
+            ...ctx.charge,
+            status: 'COMPLETED',
+            payments: [{ status: 'SUCCESSFUL', payerTransactionHash: '0xspent-once' }],
+        })
+        renderHookWithIntl(() => useSemanticRequestFlow())
+        await finishPayment(undefined, 0)
+        expect(ctx.setIsSuccess).toHaveBeenLastCalledWith(true)
+        expect(window.localStorage.getItem(key)).toBeNull()
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('an unresolved backend send still blocks a second refund on a reload after a day', async () => {
+        mockSendMoney.mockImplementationOnce(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'backend' })
+            throw new Error('connection lost')
+        })
+        const first = await startPayment()
+        await finishPayment(first.done)
+        expect(mockRelease).not.toHaveBeenCalled()
+        first.unmount()
+        jest.advanceTimersByTime(24 * 60 * 60 * 1000)
+        const second = renderHookWithIntl(() => useSemanticRequestFlow())
+        await finishPayment(undefined)
+        expect(window.localStorage.getItem(key)).not.toBeNull()
+        await act(async () => {
+            await second.result.current.executePayment()
+        })
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(mockRelease).not.toHaveBeenCalled()
+    })
 })
 
 it('shows confirming while record-payment outcome is unknown, then accepts authoritative completion', async () => {

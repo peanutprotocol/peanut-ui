@@ -1,5 +1,5 @@
-import type { WrappedFacts } from '../facts'
-import { collect, countryOptions, duration, identity, isMoment, story, sticker } from '../story'
+import type { WrappedFacts, WrappedProfile } from '../facts'
+import { badgeTitle, collect, countryArt, countryOptions, duration, identity, isMoment, story, sticker } from '../story'
 import { quiet } from '../testFixtures'
 
 it.each<[string, Partial<WrappedFacts>]>([
@@ -10,6 +10,8 @@ it.each<[string, Partial<WrappedFacts>]>([
     ['tap', { cards: 4, purchaseDays: 3 }],
     ['qr', { qr: 4, purchaseDays: 3 }],
     ['debut', { qr: 1 }],
+    // one purchase in a year of transfers is not the story
+    ['routes', { cards: 1, total: 60, bankIn: 30, bankOut: 29 }],
     ['routes', { bankIn: 1, bankOut: 1, total: 2 }],
     ['move', { total: 1 }],
     ['guest', { invited: true }],
@@ -108,4 +110,22 @@ it('requires distinct regular days and enough deposits for onchain copy', () => 
     expect(identity({ ...quiet, repeatVisits: 6, total: 6 })).toBe('regular')
     expect(story({ ...quiet, cryptoIn: 5, total: 50 })).not.toContain('crypto')
     expect(identity({ ...quiet, cryptoIn: 12, total: 36 })).toBe('crypto')
+})
+it('shows a flag for a country without a sticker but never collects it', () => {
+    expect(countryArt('AR')).toBe('/residence-stickers/ar-mate.webp')
+    expect(countryArt('IS')).toBe('/flags/is.svg')
+    // QZ is a private code that card payments can carry. It has no flag file.
+    expect(countryArt('QZ')).toBeNull()
+    const facts = { ...quiet, total: 4, cards: 4, purchaseDays: 4, countries: ['AR', 'BR', 'IS'] }
+    expect(collect(story(facts), facts.countries).some((item) => item.src.includes('/flags/'))).toBe(false)
+})
+
+it.each([
+    [[{ code: 'BETA_TESTER' }, { code: 'WRAPPED_2026_HOST' }], 'host'],
+    [[{ code: 'WRAPPED_2026_HOST', isVisible: false }], undefined],
+    [[{ code: 'WRAPPED_2026_UNKNOWN' }], undefined],
+    [[{ code: 'BETA_TESTER' }], undefined],
+    [undefined, undefined],
+])('reads the title of the Wrapped badge on the profile from %j', (badges, title) => {
+    expect(badgeTitle(badges as WrappedProfile['user']['badges'])).toBe(title)
 })

@@ -24,7 +24,7 @@ jest.mock('../useDepositAccountCopy', () => ({
 jest.mock('../components/ClaimAccountScreen', () => ({
     ClaimAccountScreen: ({ onClaim, onBack }: { onClaim: () => void; onBack: () => void }) => (
         <div>
-            <button onClick={onClaim}>Open account</button>
+            <button onClick={() => onClaim()}>Open account</button>
             <button onClick={onBack}>Back from claim</button>
         </div>
     ),
@@ -37,10 +37,14 @@ jest.mock('../components/DepositAccountDetailsScreen', () => ({
         </div>
     ),
 }))
+jest.mock('../components/AccountPaymentScreen', () => ({
+    AccountPaymentScreen: () => <div>Account payment</div>,
+}))
 jest.mock('../components/DepositAccountsListScreen', () => ({
-    DepositAccountsListScreen: ({ onOpen }: { onOpen: (corridor: string) => void }) => (
+    DepositAccountsListScreen: ({ onOpen }: { onOpen: (corridor: string, step?: 'pay') => void }) => (
         <div>
             Account list
+            <button onClick={() => onOpen('SEPA_EU', 'pay')}>Payment in review</button>
             <button onClick={() => onOpen('SEPA_EU')}>Open SEPA</button>
         </div>
     ),
@@ -84,6 +88,24 @@ beforeEach(() => {
     mockInitialStep = 'claim'
 })
 
+it('opens the payment for a held account under review after the offer is gone', () => {
+    mockInitialStep = 'list'
+    const flow = props(active)
+    flow.payments = [
+        {
+            method: 'SEPA_EU',
+            currency: 'EUR',
+            status: 'review',
+            chargeId: 'renewal',
+            amountUsd: 10,
+            depositAccountId: active.id,
+        },
+    ]
+    render(<DepositAccountsFlow {...flow} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Payment in review' }))
+    expect(screen.getByText('Account payment')).toBeInTheDocument()
+})
+
 describe('account opening celebration', () => {
     it('opens the normal claim screen for not_started instead of a missing-rail gate', () => {
         const initial = props()
@@ -101,13 +123,13 @@ describe('account opening celebration', () => {
         }
         render(<DepositAccountsFlow {...initial} />)
         fireEvent.click(screen.getByRole('button', { name: 'Open account' }))
-        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU')
+        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU', undefined)
     })
     it('waits for active instructions and a ready gate, then dismisses into details', () => {
         const initial = props()
         const { rerender } = render(<DepositAccountsFlow {...initial} />)
         fireEvent.click(screen.getByRole('button', { name: 'Open account' }))
-        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU')
+        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU', undefined)
         expect(screen.queryByText('Account opened')).not.toBeInTheDocument()
 
         rerender(<DepositAccountsFlow {...props({ ...active, status: 'provisioning' })} />)

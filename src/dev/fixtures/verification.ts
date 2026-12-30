@@ -5,7 +5,11 @@
 //
 // Every person here is invented; no identifier is real (peanut-ui is a public repo).
 
-import { DEPOSIT_RAIL_POLICY } from '@/features/deposit-accounts/__fixtures__/railPolicy'
+import {
+    CLAIMABLE_EUR,
+    CLAIMABLE_USD_PREVIEW,
+    DEPOSIT_RAIL_POLICY,
+} from '@/features/deposit-accounts/__fixtures__/railPolicy'
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import type { Fixture } from './types'
@@ -24,6 +28,8 @@ const LONG_AGO = '2026-01-05T00:00:00.000Z'
 const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const DUPLICATE: Entry = { state: 'refused', reason: 'duplicate_account' }
+const BLOCKED: Entry = { state: 'refused', reason: 'verification_blocked' }
+const ID_COUNTRY: Entry = { state: 'refused', reason: 'document_country_unsupported' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -97,6 +103,8 @@ export interface State {
     mantecaAtLimit?: boolean
     /** the corridors `GET /users/deposit-accounts` withholds, and why */
     unavailable?: Record<string, unknown>[]
+    /** more of `GET /users/deposit-accounts`: the limit, the price of one more account, a paused one */
+    accounts?: Record<string, unknown>
 }
 
 /** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
@@ -240,6 +248,7 @@ export function responses(state: State): Record<string, unknown> {
             claimable: [],
             ...(state.unavailable && { unavailable: state.unavailable }),
             accountLimit: 2,
+            ...state.accounts,
         },
         // a provider shows limits only where the user holds an account
         'GET /users/limits': {
@@ -318,6 +327,65 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
             card: ON,
         }
     ),
+    'verification-accounts-paid': fixture(
+        'accounts',
+        'One free account is open: each of the others names its price, and Set up goes on to the payment.',
+        {
+            residence: 'DE',
+            bank: { EUR: ON, USD: ON },
+            held: [eurAccount],
+            accounts: {
+                accountLimit: 1,
+                accountsHeld: 1,
+                extraAccounts: { offer: { priceUsd: 10, months: 6, left: 4 }, payments: [] },
+                unavailable: [
+                    {
+                        railId: 'bridge.bank_transfer_co',
+                        method: 'BANK_TRANSFER_CO',
+                        country: 'CO',
+                        currency: 'COP',
+                        reason: 'not-offered',
+                        cause: 'paused',
+                    },
+                ],
+                claimable: [
+                    CLAIMABLE_USD_PREVIEW,
+                    { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.faster_payments_gb', currency: 'GBP' },
+                    { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.spei_mx', currency: 'MXN' },
+                ].map((terms) => ({ ...terms, blockedBy: 'account-limit', extra: true })),
+            },
+        }
+    ),
+    'verification-accounts-paused': fixture(
+        'accounts',
+        'The EUR account was not used, so it is paused: its row offers Switch it on.',
+        {
+            residence: 'DE',
+            bank: { EUR: ON },
+            accounts: {
+                accountLimit: 1,
+                accountsHeld: 0,
+                unavailable: [
+                    {
+                        railId: 'bridge.bank_transfer_co',
+                        method: 'BANK_TRANSFER_CO',
+                        country: 'CO',
+                        currency: 'COP',
+                        reason: 'not-offered',
+                        cause: 'paused',
+                    },
+                ],
+                claimable: [
+                    {
+                        ...CLAIMABLE_EUR,
+                        reopens: true,
+                        paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
+                        closedUnusedAt: '2026-08-01T14:05:00.000Z',
+                    },
+                ],
+            },
+        }
+    ),
     'verification-accounts-nothing-set-up': fixture(
         'accounts',
         'Mock "Approved, QR only": nothing set up; every currency of the list offers Set up.',
@@ -367,6 +435,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'USD and EUR refused because the person has another Peanut account: the duplicate line, not the provider one.',
         { residence: 'DE', bank: { USD: DUPLICATE, EUR: DUPLICATE } }
+    ),
+    'verification-accounts-support-refusal': fixture(
+        'accounts',
+        'USD blocked and EUR refused for the ID country: one support line for both, not "Verification issue" or "Verify again".',
+        { residence: 'DE', bank: { USD: BLOCKED, EUR: ID_COUNTRY } }
     ),
     'verification-accounts-ars-step': fixture(
         'accounts',

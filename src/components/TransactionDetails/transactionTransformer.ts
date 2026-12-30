@@ -436,6 +436,8 @@ export interface TransactionDetails {
          *  `hasPublicReceipt`: it is the one gate for the receipt link, its
          *  share and the anonymous PDF. */
         publicReceipt?: boolean
+        /** The account unlock payment or its refund, seen by the person who paid: the other side is Peanut. */
+        isPeanutCharge?: boolean
         /** A Pix deposit whose code can still be paid: the receipt opens it again. */
         pixCodePayable?: boolean
         /** Moved by Pix (`isPixEntry`): the Activity row and the receipt lead with the Pix logo. */
@@ -484,6 +486,8 @@ export interface TransactionDetails {
         /** The exact amount the bank sent ("$0.07", "€0.05"), shown instead
          *  of the converted USD amount on those kinds. */
         depositAmountDisplay?: string
+        /** The currency of `depositAmountDisplay` ("EUR"). */
+        depositCurrency?: string
         /** `below_minimum` only: the rail minimum, e.g. "€1". */
         minimumAmountDisplay?: string
         /** The reference we sent out on a fiat payout — the user's own text
@@ -583,6 +587,8 @@ export interface TransactionDetails {
         identifier: string
         type: string
     }
+    /** The flag country of a row restored from the device, which has no account number (queryPersistence). */
+    savedBankCountryCode?: string
     claimedAt?: string | Date
     createdAt?: string | Date
     completedAt?: string | Date
@@ -847,7 +853,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             const isCardKind =
                 kind === 'CARD_SPEND_AUTH' || kind === 'CARD_SPEND_CLEAR' || kind === 'CARD_AUTH_REVERSAL'
             const isCardEntry = isCardKind || !!entry.extraData?.parentRainTxId
-            if (isCardEntry) return undefined
+            // the API's memo repeats the row's own title, in English
+            if (isCardEntry || entry.extraData?.companyCharge) return undefined
             return entry.memo?.trim()
         })(),
         attachmentUrl: entry.attachmentUrl,
@@ -868,6 +875,12 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             refundOf: out.refundOf,
             bridgeFlow: entry.extraData?.bridgeFlow,
             publicReceipt: entry.extraData?.publicReceipt || undefined,
+            isPeanutCharge:
+                nameKey === TRANSACTION_NAME_KEYS.accountUnlock ||
+                nameKey === TRANSACTION_NAME_KEYS.accountUnlockRefund ||
+                nameKey === TRANSACTION_NAME_KEYS.bankAccountPayment ||
+                nameKey === TRANSACTION_NAME_KEYS.bankAccountRefund ||
+                undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
             isPix: isPixEntry(entry) || undefined,
             pixPayout: entry.extraData?.pixPayout,
@@ -893,6 +906,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                     : undefined,
             depositKind,
             depositAmountDisplay,
+            depositCurrency: depositAmountDisplay ? depositCurrency : undefined,
             minimumAmountDisplay,
             paymentReference: entry.extraData?.paymentReference?.trim() || undefined,
             bankInstructionsShared: entry.extraData?.bankInstructionsShared || undefined,
@@ -1011,6 +1025,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                       type: entry.recipientAccount.type,
                   }
                 : undefined,
+        savedBankCountryCode: entry.recipientAccount?.countryCode,
         claimedAt: entry.claimedAt,
         createdAt: entry.createdAt,
         completedAt: isAddedToNextDeposit ? entry.cancelledAt : entry.completedAt,

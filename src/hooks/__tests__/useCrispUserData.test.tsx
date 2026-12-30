@@ -18,6 +18,7 @@ import { useSupportClientContext } from '@/hooks/useSupportClientContext'
 import { useCrispUserData } from '@/hooks/useCrispUserData'
 import { RAIN_CARD_OVERVIEW_QUERY_KEY } from '@/hooks/useRainCardOverview'
 import { AccountType } from '@/interfaces/interfaces'
+import { supportSessionFields } from '@/utils/crisp'
 
 jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
 jest.mock('@/hooks/useSupportClientContext', () => ({ useSupportClientContext: jest.fn() }))
@@ -91,6 +92,25 @@ describe('useCrispUserData', () => {
         expect(result.current.sameEmailAccounts).toBe('holds_email')
     })
 
+    it('reports the linked accounts only from the live profile: the saved copy holds the wallet row alone', () => {
+        const authWith = (isUserLive: boolean, accounts: unknown[]) =>
+            mockUseAuth.mockReturnValue({
+                username: 'glorfindel',
+                userId: 'user-1',
+                isUserLive,
+                user: { user: { userId: 'user-1' }, accounts },
+            } as unknown as ReturnType<typeof useAuth>)
+        const wallet = { type: AccountType.PEANUT_WALLET, identifier: WALLET }
+
+        authWith(false, [wallet])
+        const { result, rerender } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+        expect(result.current.linkedAccounts).toBeUndefined()
+
+        authWith(true, [wallet, { type: AccountType.IBAN, identifier: 'DE89', details: { countryCode: 'DE' } }])
+        rerender()
+        expect(result.current.linkedAccounts).toBe('peanut-wallet · iban:DE')
+    })
+
     it('picks up a warm cache without touching the network', () => {
         client.setQueryData(['balance', WALLET], 100_000_000n)
         client.setQueryData([RAIN_CARD_OVERVIEW_QUERY_KEY, 'user-1'], {
@@ -123,6 +143,35 @@ describe('useCrispUserData', () => {
                 .findAll()
                 .every((query) => query.state.fetchStatus === 'idle')
         ).toBe(true)
+    })
+
+    it.each([
+        ['shows the id on the profile', { mantecaUserId: 'manteca-user-1' }, 'manteca-user-1'],
+        ['is empty when the profile holds null', { mantecaUserId: null }, ''],
+        ['is empty when the API sends no id', {}, ''],
+    ])('the Manteca user id row %s', (_name, profile, row) => {
+        mockUseAuth.mockReturnValue({
+            username: 'glorfindel',
+            userId: 'user-1',
+            user: { user: { userId: 'user-1', ...profile }, accounts: [] },
+        } as unknown as ReturnType<typeof useAuth>)
+
+        const { result } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+
+        expect(result.current.mantecaUserId).toBe(row || undefined)
+        expect(supportSessionFields(result.current)).toContainEqual(['manteca_user_id', row])
+    })
+
+    it('has no Manteca user id for a signed-out visitor', () => {
+        mockUseAuth.mockReturnValue({
+            username: undefined,
+            userId: undefined,
+            user: null,
+        } as unknown as ReturnType<typeof useAuth>)
+
+        const { result } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+
+        expect(result.current.mantecaUserId).toBeUndefined()
     })
 
     // The segment means "has a card application", held card or not, as before the served card state.

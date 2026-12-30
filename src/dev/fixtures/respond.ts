@@ -48,6 +48,9 @@ export async function fixtureRespond(path: string, options?: RequestInit): Promi
     // A spec that creates this list reads each call the page made from it.
     ;(window as Window & { __fixtureRequests?: string[] }).__fixtureRequests?.push(`${method} ${path}`)
 
+    const delay = fixture.delays?.[key]
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+
     if (fixture.fails?.includes(key)) {
         return new Response(JSON.stringify({ error: 'fixture failure' }), { status: 500, headers: JSON_HEADERS })
     }

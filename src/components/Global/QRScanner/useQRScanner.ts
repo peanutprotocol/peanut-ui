@@ -608,5 +608,7 @@ export function useQRScanner(onScan: QRScanHandler, onClose: (() => void) | unde
         // wrapped: callers wire this straight to onClick, and a MouseEvent
         // arriving as preferredCamera makes qr-scanner ask for deviceId {exact: [object MouseEvent]}
         retryCamera: () => startCamera(),
+        // one guard for camera, paste and photo reads, so only one code routes at a time
+        scanLockRef: processingQRRef,
     }
 }

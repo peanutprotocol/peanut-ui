@@ -179,6 +179,12 @@ function blockNotice(blockedBy: DepositBlock): DepositGateView {
     return { claimable: false, notice: { kind: blockedBy, message: null, action: ACTION_BY_BLOCK[blockedBy] } }
 }
 
+/** At the account limit this one still opens: for a price, or in exchange for the one unused account. */
+export function opensAtLimit(terms: ClaimableCorridor | undefined): boolean {
+    // the price lifts the limit only: a provider review comes before it
+    return !!terms?.swapFrom || (!!terms?.extra && (!terms.blockedBy || terms.blockedBy === 'account-limit'))
+}
+
 /**
  * `loading` blocks without shouting: a banner on first paint is noise, and the
  * rows come alive on their own a moment later.
@@ -192,6 +198,7 @@ export function depositGateView(gate: GateState, claimable?: ClaimableCorridor):
     if (gate.kind === 'loading') return { claimable: false }
     const supplementInReview = gate.kind === 'pending' && gate.reason?.code === 'requirements_in_review'
     if (gate.kind === 'ready' || (claimable && NO_RAIL_YET.has(gate.kind) && !supplementInReview)) {
+        if (opensAtLimit(claimable)) return { claimable: true }
         return claimable?.blockedBy ? blockNotice(claimable.blockedBy) : { claimable: true }
     }
 

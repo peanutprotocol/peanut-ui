@@ -13,6 +13,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import NavHeader from '@/components/Global/NavHeader'
 import { SoundPlayer } from '@/components/Global/SoundPlayer'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import PointsCard from '@/components/Common/PointsCard'
 import { TransactionDetailsDrawer } from '@/components/TransactionDetails/TransactionDetailsDrawer'
@@ -96,6 +97,7 @@ export function QrPaySuccessView() {
     return (
         <PageStack className={getShakeClass(isShaking, shakeIntensity)}>
             <SoundPlayer sound="success" />
+            <SuccessHaptic />
             <NavHeader title={tNav('pay')} />
             <PageStack.Center className="gap-4">
                 {/* Only show payment card if reward was not revealed */}

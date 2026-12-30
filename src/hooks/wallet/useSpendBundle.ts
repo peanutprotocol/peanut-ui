@@ -40,7 +40,13 @@ import {
     SessionKeyGrantRequiredError,
     type SpendStrategy,
 } from './spendPreflight'
-import { isDefinitiveSendRefusal, markSpendMayHaveBroadcast, type SpendBroadcast } from './spendBroadcast'
+import {
+    isDefinitiveSendRefusal,
+    markSpendMayHaveBroadcast,
+    type BroadcastAttempt,
+    type SpendBroadcast,
+} from './spendBroadcast'
+import { UnlockBindRefusedError } from '@/utils/unlock-bind-refused'
 import { answeredRead, readFromTap, type SpendWarmup } from './spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from './preparedUserOp'
 
@@ -71,6 +77,7 @@ export interface SpendBundleInput {
      *  (skipping it leaves the charge PENDING forever and the spend invisible
      *  in Activity). */
     chargeId?: string
+    unlockHoldId?: string
     /** The offramp intent this spend funds (a Bridge bank withdrawal). On the
      *  `collateral-only` strategy the backend links its collateral record to
      *  that intent, so Activity shows the withdrawal once. Ignored for
@@ -186,6 +193,7 @@ export const useSpendBundle = () => {
                 rainSpendingPower,
                 kind,
                 chargeId,
+                unlockHoldId,
                 fundsIntentId,
                 onStrategyDecided,
                 onGrantRequired,
@@ -249,6 +257,26 @@ export const useSpendBundle = () => {
             // owns cleanup.
             let livePreparationId: string | undefined
             let broadcastAttempted = false
+            let bindRefused: UnlockBindRefusedError | undefined
+            const beforeWalletBroadcast: BroadcastAttempt = async (userOp, signed) => {
+                if (unlockHoldId) {
+                    if (!chargeId || !userOp || !onBroadcast) throw new Error('Missing unlock operation')
+                    // Persist first. Even a lost bind answer must resume this signature, including after reload.
+                    onBroadcast({
+                        via: 'wallet',
+                        userOp: { ...userOp, unlock: { holdId: unlockHoldId, signed: signed() } },
+                    })
+                    broadcastAttempted = true
+                    const { bindUnlockOperation } = await import('@/services/unlock-payment')
+                    await bindUnlockOperation(chargeId, unlockHoldId, userOp.userOpHash).catch((e) => {
+                        if (e instanceof UnlockBindRefusedError) bindRefused = e
+                        throw e
+                    })
+                } else {
+                    onBroadcast?.({ via: 'wallet', userOp })
+                    broadcastAttempted = true
+                }
+            }
             // Sticky: an attempt that crossed the broadcast boundary and then
             // failed WITHOUT a ceremony rejection of its own (the session-key
             // attempt falls through to the passkey path). Once set, NOTHING
@@ -363,10 +391,7 @@ export const useSpendBundle = () => {
                     prepared: preparedOp,
                     gate,
                     refuseBeforePrompt,
-                    onBroadcastAttempt: (userOp) => {
-                        onBroadcast?.({ via: 'wallet', userOp })
-                        broadcastAttempted = true
-                    },
+                    onBroadcastAttempt: beforeWalletBroadcast,
                 })
                 posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
                 return { strategy, userOpHash, receipt }
@@ -430,6 +455,7 @@ export const useSpendBundle = () => {
                                 // recordPayment re-enters the same trusted-completion
                                 // path idempotently (see SpendBundleInput.chargeId).
                                 chargeId,
+                                unlockHoldId,
                                 fundsIntentId,
                             },
                             { suppressCooldownEvent: recoveringController }
@@ -465,7 +491,10 @@ export const useSpendBundle = () => {
                         // first: a marker that cannot be saved stops the send here
                         onBroadcast?.({ via: 'backend' })
                         broadcastAttempted = true
-                        const { txHash } = await rainApi.submitWithdrawal(toSubmitWithdrawalInput(prep, adminSignature))
+                        const { txHash } = await rainApi.submitWithdrawal({
+                            ...toSubmitWithdrawalInput(prep, adminSignature),
+                            unlockHoldId,
+                        })
                         posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
                         return { strategy, txHash: txHash as Hex, intentId: prep.preparationId }
                     }
@@ -574,9 +603,8 @@ export const useSpendBundle = () => {
                             // not escape as a failed spend after /prepare already ran.
                             const patchedSudoValidator = await getPatchedSudoValidator(peanutPublicClient)
                             attempt = await tryMixedEphemeralSpend({
-                                onBroadcastAttempt: (userOp) => {
-                                    onBroadcast?.({ via: 'wallet', userOp })
-                                    broadcastAttempted = true
+                                onBroadcastAttempt: async (userOp, signed) => {
+                                    await beforeWalletBroadcast(userOp, signed)
                                     ephemeralCrossed = true
                                     broadcastsAttempted += 1
                                 },
@@ -594,6 +622,9 @@ export const useSpendBundle = () => {
                         } finally {
                             modals?.setIsSecurityVerificationOpen?.(false)
                         }
+                        // A different signature cannot replace the operation saved for this reservation.
+                        if (!attempt.ok && unlockHoldId && broadcastAttempted)
+                            throw bindRefused ?? new Error(attempt.reason)
                         // A crossed-but-failed session-key attempt is ambiguous
                         // forever — the fallback passkey attempt reuses the SAME
                         // prep (only one can execute on-chain), so the draft must
@@ -692,9 +723,8 @@ export const useSpendBundle = () => {
                             ...subsequentCalls,
                         ]
                         const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
-                            onBroadcastAttempt: (userOp) => {
-                                onBroadcast?.({ via: 'wallet', userOp })
-                                broadcastAttempted = true
+                            onBroadcastAttempt: async (userOp, signed) => {
+                                await beforeWalletBroadcast(userOp, signed)
                                 broadcastsAttempted += 1
                             },
                         })
@@ -703,8 +733,9 @@ export const useSpendBundle = () => {
                         // right category (P2P_SEND, CRYPTO_WITHDRAW, etc). Non-blocking —
                         // a stamp failure leaves the intent PENDING, which only affects
                         // history labeling, not the spend itself.
-                        const mixedTxHash = resolveSettledTxHash({ receipt, userOpHash }, 'spend-bundle-stamp')
-                            .hash as Hex
+                        const mixedTxHash = unlockHoldId
+                            ? receipt?.transactionHash
+                            : (resolveSettledTxHash({ receipt, userOpHash }, 'spend-bundle-stamp').hash as Hex)
                         if (mixedTxHash) {
                             rainApi
                                 .stampWithdrawal({ preparationId: prep.preparationId, txHash: mixedTxHash })
@@ -737,7 +768,14 @@ export const useSpendBundle = () => {
                     const allSettled = broadcastsProvenReverted === broadcastsAttempted
                     // `unmountedRef`: the user left, so nothing new is prepared
                     // or signed. Anything already sent keeps its reconciliation.
-                    if (mixedRecovered || ceremonyRejected || !allSettled || unmountedRef.current) throw e
+                    if (
+                        (unlockHoldId && broadcastAttempted) ||
+                        mixedRecovered ||
+                        ceremonyRejected ||
+                        !allSettled ||
+                        unmountedRef.current
+                    )
+                        throw e
 
                     // The backend's own rotation code — from prepare, from
                     // verify, or from the direct endpoint after a proven

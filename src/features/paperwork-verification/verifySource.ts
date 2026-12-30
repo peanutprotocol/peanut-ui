@@ -12,6 +12,7 @@ export type VerifySource =
     | 'card'
     | 'card_decline'
     | 'kyc_gate'
+    | 'bank_account'
     | 'send'
     | 'send_link'
     | 'withdraw_bank'

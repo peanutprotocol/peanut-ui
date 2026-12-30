@@ -1,8 +1,11 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
+import type { ExtraAccountOffer } from '@/features/deposit-accounts/types'
+import { formatBankAmount } from '@/utils/currency'
 import type { AccountHolders } from '../accountsDrawerModel'
 
 /**
@@ -15,14 +18,24 @@ export function AccountLimitDrawer({
     onClose,
     onContactSupport,
     holders,
+    limit,
+    offer,
+    canSwitch = false,
 }: {
     open: boolean
     onClose: () => void
     onContactSupport: () => void
     holders: AccountHolders
+    /** how many accounts this user may hold: the API's answer, or the default on an old API */
+    limit: number
+    /** what one more account costs, so support is not the way to it */
+    offer?: ExtraAccountOffer
+    /** the one account can be switched to another currency: the list offers it, so support is not the way */
+    canSwitch?: boolean
 }) {
     const t = useTranslations('verification.drawers')
     const tCommon = useTranslations('common')
+    const tAccounts = useTranslations('depositAccounts')
     return (
         <Drawer nested open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={t('limitHelpLabel')} className="py-4">
@@ -39,11 +52,29 @@ export function AccountLimitDrawer({
                                 )}
                             </p>
                         )}
-                        <p>{t('limitBody')}</p>
+                        {offer ? (
+                            <p className="flex flex-col">
+                                <span>{tAccounts('claim.freeAccounts', { limit })}</span>
+                                <span>
+                                    {tAccounts('claim.moreCost', {
+                                        price: formatBankAmount(offer.priceUsd, 'USD'),
+                                        months: offer.months,
+                                    })}
+                                </span>
+                            </p>
+                        ) : (
+                            <p>{t(canSwitch ? 'limitBodySwitch' : 'limitBody', { limit })}</p>
+                        )}
                     </div>
-                    <Button variant="primary" className="w-full" onClick={onContactSupport}>
-                        {tCommon('contactSupport')}
-                    </Button>
+                    {canSwitch || offer ? (
+                        <div className="flex justify-center">
+                            <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
+                        </div>
+                    ) : (
+                        <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                            {tCommon('contactSupport')}
+                        </Button>
+                    )}
                 </div>
             </DrawerContent>
         </Drawer>

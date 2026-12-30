@@ -19,7 +19,11 @@ import { useSemanticRequestFlowContext } from './SemanticRequestFlowContext'
 import { useChargeManager } from '@/features/payments/shared/hooks/useChargeManager'
 import { readChargeUntilFinal } from '@/features/payments/shared/utils/charge-receipt.utils'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
-import { chargeOrderState, type PendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
+import {
+    chargeOrderState,
+    unlockOrderState,
+    type PendingChargeSend,
+} from '@/features/payments/shared/utils/pending-charge-send'
 import { usePaymentRecorder } from '@/features/payments/shared/hooks/usePaymentRecorder'
 import { useCrossChainTransfer } from '@/features/payments/shared/hooks/useCrossChainTransfer'
 import { isQuoteNearExpiry } from '@/services/rhino-bridge'
@@ -34,10 +38,21 @@ import { areEvmAddressesEqual } from '@/utils/general.utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
+import { holdUnlockPayment, releaseUnlockPayment } from '@/services/unlock-payment'
+import type { TRequestChargeResponse } from '@/services/services.types'
 import { chargesApi } from '@/services/charges'
 import { toApiAmount } from '@/components/Request/link/requestCurrency'
 import { isRequestToken, isUnpayableRequestCharge } from '@/utils/request-token.utils'
 import { requestPayTokenMeta } from './request-token-meta.utils'
+
+async function reserveRefund(charge: TRequestChargeResponse) {
+    if (!charge.companyCharge) return
+    if (charge.companyCharge !== 'unlock_refund' || !charge.unlockHoldSupported) throw new Error('Payment unavailable')
+    const id = crypto.randomUUID()
+    const held = await holdUnlockPayment(charge.uuid, id)
+    if (!held || held === 'unsupported') throw new Error('Payment unavailable')
+    return id
+}
 
 export function useSemanticRequestFlow() {
     const t = useTranslations('payment')
@@ -126,11 +141,16 @@ export function useSemanticRequestFlow() {
     // charge's own chain, token and symbol, which the live path books from the
     // selector set to them: a reload resets the selector.
     const recoveredChargeRef = useRef<Awaited<ReturnType<typeof fetchCharge>> | null>(null)
+    const recordedRefundHash = useRef<string | undefined>(undefined)
     const readCharge = useCallback(
-        async ({ chargeId }: PendingChargeSend) => {
+        async ({ chargeId, txHash, paidUsdAtSend }: PendingChargeSend) => {
             const found = await fetchCharge(chargeId)
             recoveredChargeRef.current = found
-            return { state: chargeOrderState(found.status), show: () => setCharge(found) }
+            const state =
+                paidUsdAtSend !== undefined
+                    ? unlockOrderState(found, txHash, recordedRefundHash.current)
+                    : chargeOrderState(found.status)
+            return { state, show: () => setCharge(found) }
         },
         [fetchCharge, setCharge]
     )
@@ -314,6 +334,7 @@ export function useSemanticRequestFlow() {
             setIsLoading(true)
             clearError()
 
+            let unlockHoldId: string | undefined
             try {
                 // step 1: use existing charge if available (from url), otherwise create new one
                 let chargeResult = charge // use existing charge if loaded from chargeIdFromUrl
@@ -370,28 +391,45 @@ export function useSemanticRequestFlow() {
                     return { success: true }
                 }
 
+                let success = true
                 // step 2: decide flow based on token/chain
                 // if same chain and same token (USDC on Arb) → pay directly (skip confirm)
                 // if cross-chain or different token → go to confirm view
                 if (isSameChainSameToken) {
                     // direct payment - same as old flow when isPeanutWallet && same token/chain
-                    pendingSend.begin(chargeResult.uuid)
-                    const txResult = await sendMoney(recipient.resolvedAddress, amountToSend, {
-                        kind: 'REQUEST_PAY',
-                        // Lets the backend settle the charge directly when the spend
-                        // routes through Rain card collateral (the on-chain validator
-                        // can't verify a collateral-contract tx). recordPayment below
-                        // is then routed through the same trusted-completion path.
-                        chargeId: chargeResult.uuid,
-                        onBroadcast: pendingSend.onBroadcast,
-                    })
+                    unlockHoldId = await reserveRefund(chargeResult)
+                    pendingSend.begin(
+                        chargeResult.uuid,
+                        undefined,
+                        unlockHoldId ? Number(chargeResult.settledAmount ?? 0) : undefined
+                    )
+                    const txResult = await sendMoney(
+                        unlockHoldId
+                            ? (chargeResult.requestLink.recipientAddress as Address)
+                            : recipient.resolvedAddress,
+                        unlockHoldId ? chargeResult.tokenAmount : amountToSend,
+                        {
+                            kind: 'REQUEST_PAY',
+                            // Lets the backend settle the charge directly when the spend
+                            // routes through Rain card collateral (the on-chain validator
+                            // can't verify a collateral-contract tx). recordPayment below
+                            // is then routed through the same trusted-completion path.
+                            chargeId: chargeResult.uuid,
+                            unlockHoldId,
+                            onBroadcast: pendingSend.onBroadcast,
+                        }
+                    )
+                    if (unlockHoldId) pendingSend.markPostSend()
                     // For the collateral-only strategy useSpendBundle returns only
                     // `txHash` (Rain coordinator submits the on-chain tx). Fall
                     // back to it so card-collateral users don't get an
                     // undefined hash here.
                     const { hash, source: txHashSource } = resolveSettledTxHash(txResult, 'semantic-request')
                     if (txHashSource !== 'userOpHash') pendingSend.markSent(hash)
-                    else pendingSend.markPostSend()
+                    else {
+                        if (unlockHoldId) throw new Error('Awaiting refund receipt')
+                        pendingSend.markPostSend()
+                    }
                     setTxHash(hash)
 
                     // record payment
@@ -403,10 +441,15 @@ export function useSemanticRequestFlow() {
                         payerAddress: walletAddress as Address,
                     })
 
-                    pendingSend.clear()
                     setPayment(paymentResult)
-                    setIsSuccess(true)
-                    setCurrentView('STATUS')
+                    if (unlockHoldId) {
+                        recordedRefundHash.current = hash
+                        success = (await pendingSend.recover()) === 'completed'
+                    } else {
+                        pendingSend.clear()
+                        setIsSuccess(true)
+                        setCurrentView('STATUS')
+                    }
 
                     // refetch history and balance to immediately show updated status
                     // invalidate first to mark as stale, then refetch to force immediate update
@@ -423,7 +466,7 @@ export function useSemanticRequestFlow() {
                     setCurrentView('CONFIRM')
                 }
                 setIsLoading(false)
-                return { success: true }
+                return { success }
             } catch (err) {
                 // After the send left the wallet, any failure may hide money
                 // that moved: recovery answers it, and paying stays off meanwhile.
@@ -433,6 +476,7 @@ export function useSemanticRequestFlow() {
                     return { success: outcome === 'completed' }
                 }
                 pendingSend.clear()
+                if (unlockHoldId) void releaseUnlockPayment(unlockHoldId).catch(() => undefined)
 
                 // Card re-approval dismissed, or the screen left, before
                 // anything was prepared or signed — control flow, not a failed
@@ -609,6 +653,7 @@ export function useSemanticRequestFlow() {
         setIsLoading(true)
         clearError()
 
+        let unlockHoldId: string | undefined
         try {
             let hash: Hash
             let txHashSource: 'receipt' | 'txHash' | 'userOpHash'
@@ -618,7 +663,9 @@ export function useSemanticRequestFlow() {
                 charge.chainId === PEANUT_WALLET_CHAIN.id.toString() &&
                 areEvmAddressesEqual(charge.tokenAddress, PEANUT_WALLET_TOKEN)
 
-            pendingSend.begin(charge.uuid)
+            if (charge.companyCharge && !isChargeSameChainToken) throw new Error('Payment unavailable')
+            unlockHoldId = await reserveRefund(charge)
+            pendingSend.begin(charge.uuid, undefined, unlockHoldId ? Number(charge.settledAmount ?? 0) : undefined)
             if (isChargeSameChainToken) {
                 // direct payment for same-chain same-token (e.g. direct requests)
                 const txResult = await sendMoney(charge.requestLink.recipientAddress as Address, charge.tokenAmount, {
@@ -628,8 +675,10 @@ export function useSemanticRequestFlow() {
                     // collateral; recordPayment below is routed through the same
                     // trusted-completion path.
                     chargeId: charge.uuid,
+                    unlockHoldId,
                     onBroadcast: pendingSend.onBroadcast,
                 })
+                if (unlockHoldId) pendingSend.markPostSend()
                 // collateral-only routes return `txHash` only — see
                 // sibling site at line ~293 for the same fallback.
                 const settled = resolveSettledTxHash(txResult, 'semantic-request-pay')
@@ -670,7 +719,10 @@ export function useSemanticRequestFlow() {
             }
 
             if (txHashSource !== 'userOpHash') pendingSend.markSent(hash)
-            else pendingSend.markPostSend()
+            else {
+                if (unlockHoldId) throw new Error('Awaiting refund receipt')
+                pendingSend.markPostSend()
+            }
             setTxHash(hash)
 
             // record payment to backend
@@ -689,10 +741,15 @@ export function useSemanticRequestFlow() {
                 sourceTokenSymbol: charge.tokenSymbol,
             })
 
-            pendingSend.clear()
             setPayment(paymentResult)
-            setIsSuccess(true)
-            setCurrentView('STATUS')
+            if (unlockHoldId) {
+                recordedRefundHash.current = hash
+                await pendingSend.recover()
+            } else {
+                pendingSend.clear()
+                setIsSuccess(true)
+                setCurrentView('STATUS')
+            }
 
             // refetch history and balance to immediately show updated status
             // invalidate first to mark as stale, then refetch to force immediate update
@@ -710,6 +767,7 @@ export function useSemanticRequestFlow() {
                 return
             }
             pendingSend.clear()
+            if (unlockHoldId) void releaseUnlockPayment(unlockHoldId).catch(() => undefined)
 
             // Card re-approval dismissed, or the screen left, before anything
             // was prepared or signed — control flow, not a failed payment.

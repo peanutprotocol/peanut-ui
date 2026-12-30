@@ -10,7 +10,14 @@ import { useOptionalAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
-import { formatGateAmount, gatePaymentLeft, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import {
+    formatGateAmount,
+    gatePaymentLeft,
+    gateUsdLeft,
+    isGatePaymentConfirming,
+    kycGateMode,
+    offersPayment,
+} from '@/features/paperwork-verification/kycGate'
 import { paperworkVerificationRestartPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
@@ -95,6 +102,7 @@ export function VerificationIdCheck() {
                         ctas={[{ label: tRoot('common.contactSupport'), onClick: refusal.contactSupport }]}
                     >
                         {tRoot(refusalLineKey(refusal.rejection, 'verification.screen.notAccepted') as never)}
+                        {refusal.refundLine && ` ${refusal.refundLine}`}
                     </Callout>
                 )
             case 'not_started':
@@ -112,8 +120,11 @@ export function VerificationIdCheck() {
                     gated && gate
                         ? {
                               key: 'kyc-gate',
-                              label:
-                                  kycGateMode(gate) === 'payment'
+                              label: isGatePaymentConfirming(gate)
+                                  ? tRoot('home.gettingStarted.verifyIdentityPaymentConfirming')
+                                  : offersPayment(gate.choice)
+                                    ? tRoot('home.gettingStarted.verifyIdentityUnlockFirst')
+                                    : kycGateMode(gate) === 'payment'
                                       ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
                                             amount: formatGateAmount(gate, gatePaymentLeft(gate)),
                                         })

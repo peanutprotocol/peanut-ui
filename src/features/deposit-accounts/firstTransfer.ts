@@ -5,6 +5,16 @@ import type { DepositAccountView } from './types'
 export const EXAMPLE_AMOUNT = 20
 
 /**
+ * ACH, wire, FedNow, Faster Payments, SPEI and Bre-B start only from a bank in the account's own country. An owner
+ * who lives elsewhere has no such bank as a rule, so the opened screen leads with sharing the details instead.
+ */
+export function ownerLivesAbroad({ railId }: DepositAccountView, residenceIso2s: string[]): boolean {
+    const corridor = corridorFromRailId(railId)
+    if (!corridor || corridor === 'SEPA_EU') return false
+    return !residenceIso2s.includes(DEPOSIT_RAILS[corridor].flagIso2.toUpperCase())
+}
+
+/**
  * Only SEPA and ACH offer an amount. For every other method we open the
  * actual details first, including the holder, limits and any reference.
  */

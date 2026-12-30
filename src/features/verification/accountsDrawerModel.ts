@@ -17,10 +17,17 @@ import {
     routeWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
+import { endKey } from '@/features/deposit-accounts/endKey'
 import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
-import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
+import type {
+    AccountPrice,
+    DepositAccountView,
+    DepositCorridor,
+    ExtraAccountOffer,
+    UnavailableCorridor,
+} from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
 import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { waitIsLate } from './waitIsLate'
@@ -48,6 +55,15 @@ export interface AccountRow {
     currency: string
     word: StatusWord
     link?: AccountLink
+    /** the set-up replaces the user's one unused account */
+    swap?: true
+    /** the held account closes, or is paused, that day */
+    closesAt?: string
+    endKey?: ReturnType<typeof endKey>
+    /** one more account costs money: the row names the price, and its tap goes on to it */
+    price?: AccountPrice
+    /** the account is paused, and the link switches it on again */
+    switchOn?: true
     /** the step is the proof of address (its own label and sentence) */
     addressStep?: boolean
     /** the step is the Bridge postal code correction (its own label and sentence) */
@@ -121,6 +137,9 @@ export interface AccountsDrawerModel {
      * review holds no slot until the user opens its account.
      */
     slotsLeft?: number
+    /** how many accounts the user may hold; with `offer`, how many of them are free */
+    limit: number
+    offer?: ExtraAccountOffer
 }
 
 export interface AccountsDrawerInput {
@@ -131,6 +150,15 @@ export interface AccountsDrawerInput {
     unavailable?: Partial<Record<DepositCorridor, UnavailableCorridor | undefined>>
     /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
     claimsEnabled: boolean
+    /** corridors the user's one unused account may be exchanged for, at the limit */
+    swappable?: ReadonlySet<DepositCorridor>
+    /** corridors that open for `offer`'s price, above the free accounts */
+    extra?: ReadonlySet<DepositCorridor>
+    /** corridors whose account is paused and can be switched on again */
+    paused?: ReadonlySet<DepositCorridor>
+    /** corridors whose account waits for the provider to reopen it: it holds its slot already, and a tap asks again */
+    reopening?: ReadonlySet<DepositCorridor>
+    offer?: ExtraAccountOffer
     slotsHeld: number
     /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
     readFailed: boolean
@@ -176,8 +204,22 @@ function stepLink(
     return {}
 }
 
+/**
+ * The row's pill. At the limit an account the user never opened gets none: it cannot be opened, whatever its
+ * word, and "Available" there looks like an open account. The tap explains the limit (TASK-26313).
+ */
+export function rowPill({ word, link, price }: Pick<AccountRow, 'word' | 'link' | 'price'>): StatusWord | null {
+    if (word === 'paused') return word
+    return link === 'ask-support' || price ? null : word
+}
+
 /** Refusals the provider itself decided: the drawers' own sentence says so, shorter than the catalog's. */
 const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejection', 'terminal_rejection'])
+/**
+ * Refusals whose catalog line says nothing the user can act on ("Verification issue"), or asks for a new ID
+ * check the drawers cannot start: the drawers send these to support, their one way out.
+ */
+const SUPPORT_REFUSALS: ReadonlySet<string> = new Set(['verification_blocked', 'document_country_unsupported'])
 
 /**
  * The line for a refusal that "Our provider did not approve this account." does not describe: a duplicate
@@ -185,6 +227,7 @@ const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejecti
  */
 export function refusalReasonKey(entry: FeatureReportEntry): string | undefined {
     if (entry.state !== 'refused' || PROVIDER_REFUSALS.has(entry.reason ?? '')) return undefined
+    if (SUPPORT_REFUSALS.has(entry.reason ?? '')) return 'verification.drawers.refusedSupportBody'
     const key = reasonCodeKey(entry.reason)
     if (key) return `identity.${key}`
     return entry.action === IDENTITY_ACTION ? 'verification.drawers.afterIdRefused' : undefined
@@ -233,7 +276,16 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const { currency } = DEPOSIT_RAILS[corridor]
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
-        if (word === 'available') return { corridor, currency, word, link: 'details' as const }
+        const { closing, paid } = accounts[corridor] ?? {}
+        const closesAt = closing?.closesAt ?? (paid?.renewal && paid.until)
+        if (word === 'available')
+            return {
+                corridor,
+                currency,
+                word,
+                link: 'details' as const,
+                ...(closesAt && { closesAt, endKey: endKey(closing ? closing.reason : 'unpaid') }),
+            }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
@@ -250,15 +302,35 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const entry = entryOf(report, currency)
         const word = offeredStatusWord(entry)
         if (!word) return null
+        const price = input.extra?.has(corridor) ? input.offer : undefined
+        const atLimit = full && !input.reopening?.has(corridor)
+        if (claimsEnabled && input.paused?.has(corridor))
+            return {
+                corridor,
+                currency,
+                word: 'paused',
+                ...(atLimit && !price ? { link: 'ask-support' } : { link: 'set-up', switchOn: true, price }),
+            }
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
-        if ((word === 'not_set_up' || word === 'available') && !locked) {
-            // at the limit the row keeps its pill and opens the limit drawer (ruling of 29 Nov, TASK-26181)
-            if (full) return { corridor, currency, word, link: 'ask-support' }
+        const unopened = word === 'not_set_up' || word === 'available'
+        const swaps = claimsEnabled && !locked && !!input.swappable?.has(corridor)
+        // at the limit the row opens the limit drawer, whatever the ID check says (ruling of 29 Nov, TASK-26181),
+        // unless a swap is offered; its pill is `rowPill`'s
+        if (unopened && claimsEnabled && !locked && price && !swaps)
+            return { corridor, currency, word, link: 'set-up', price }
+        if (unopened && atLimit && !swaps) return { corridor, currency, word, link: 'ask-support' }
+        if (unopened && !locked) {
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
             const withheld = unavailable?.[corridor]
             if (withheld && !withheldStillOpens(withheld)) return { corridor, currency, word }
-            return { corridor, currency, word, link: claimsEnabled ? 'set-up' : 'hub' }
+            return {
+                corridor,
+                currency,
+                word,
+                link: claimsEnabled ? 'set-up' : 'hub',
+                ...(atLimit && { swap: true as const }),
+            }
         }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     }
@@ -340,7 +412,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             sharedStepMultiple: isShared && actionMine.length > 1,
             ...(!isShared && { otherSteps: true }),
         }),
-        ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
+        limit,
+        offer: input.offer,
+        // with a limit of one the currency can change once (the free swap), so the notice does not hold
+        ...(!input.readFailed && !full && limit > 1 && mine.some((row) => row.link === 'set-up')
             ? { slotsLeft: limit - slotsHeld }
             : {}),
     }

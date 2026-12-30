@@ -50,6 +50,7 @@ jest.mock('@/hooks/useDetermineBankClaimType', () => ({
 }))
 
 const mockSetVerificationPromptReason = jest.fn()
+const mockSetFlowStep = jest.fn()
 const mockSetShowVerificationModal = jest.fn()
 jest.mock('@/context/ClaimBankFlowContext', () => ({
     ClaimBankFlowStep: {
@@ -60,14 +61,13 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
     },
     useClaimBankFlow: () => ({
         setClaimToExternalWallet: jest.fn(),
-        setFlowStep: jest.fn(),
+        setFlowStep: mockSetFlowStep,
         setShowVerificationModal: mockSetShowVerificationModal,
         setVerificationPromptReason: mockSetVerificationPromptReason,
         setHideTokenSelector: jest.fn(),
     }),
 }))
 
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
 const mockAddParamStep = jest.fn()
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
@@ -117,6 +117,16 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockClaimType = 'guest-kyc-needed'
     mockSenderCanReceiveBankOfframp = null
+})
+
+// the methods show only to guests, who have no saved accounts: the list never reads the profile
+describe('a guest bank claim', () => {
+    test('opens the country list', () => {
+        mockClaimType = 'guest-bank-claim'
+        renderList()
+        fireEvent.click(screen.getByText('Bank transfer'))
+        expect(mockSetFlowStep).toHaveBeenLastCalledWith('bank-country-list')
+    })
 })
 
 describe('guest-verification prompt reason', () => {

@@ -54,7 +54,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Peanut uses Face ID to sign in with your passkey and to unlock your session.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Peanut needs photo access to upload identity documents during verification.</string>
+	<string>Peanut uses the photos you choose to read a QR code or to upload an identity document.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Peanut saves receipts and images you choose to your photo library.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

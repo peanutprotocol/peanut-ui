@@ -250,6 +250,7 @@ export const TransactionDetailsReceipt = ({
                 transactionType={transaction.extraDataForDrawer?.transactionCardType}
                 refundOf={transaction.extraDataForDrawer?.refundOf}
                 avatarUrl={avatarUrl ?? getAvatarUrl(transaction)}
+                isPeanut={transaction.extraDataForDrawer?.isPeanutCharge}
                 merchantLogo={
                     isCardPaymentEntry(transaction) ? transaction.extraDataForDrawer?.cardPayment?.merchantLogo : null
                 }

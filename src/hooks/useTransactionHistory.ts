@@ -32,6 +32,8 @@ export type HistoryResponse = {
 // Hook options
 type UseTransactionHistoryOptions = {
     cacheScope?: string
+    /** ISO date-time: only entries created since then. Give the query its own `cacheScope`. */
+    from?: string
     mode?: 'infinite' | 'latest'
     limit?: number
     enabled?: boolean
@@ -244,6 +246,7 @@ export function useTransactionHistory(options: {
 export function useTransactionHistory(options: {
     mode?: 'infinite'
     cacheScope?: string
+    from?: string
     limit?: number
     enabled?: boolean
 }): InfiniteHistoryResult
@@ -256,6 +259,7 @@ export function useTransactionHistory(options: {
 export function useTransactionHistory({
     mode = 'infinite',
     cacheScope,
+    from,
     limit,
     enabled = true,
     username,
@@ -291,6 +295,7 @@ export function useTransactionHistory({
         const queryParams = new URLSearchParams()
         if (cursor) queryParams.append('cursor', cursor)
         if (limit) queryParams.append('limit', limit.toString())
+        if (from) queryParams.append('from', from)
         // append targetUsername to the query params if filterMutualTxs is true and username is provided
         if (filterMutualTxs && username) queryParams.append('targetUsername', username)
 
@@ -334,7 +339,8 @@ export function useTransactionHistory({
     // Latest transactions (home page). Follows the cursor inside the queryFn
     // until `limit` unique rows are available (see collectLatestEntries) —
     // one page suffices for typical feeds, so this rarely refetches.
-    // Cached only in TQ memory (30s stale); the HTTP response is no-store end to end.
+    // Cached in TQ memory (30s stale) and saved on the device by queryPersistence;
+    // the HTTP response is no-store end to end.
     const latestQuery = useQuery({
         queryKey: [
             TRANSACTIONS,

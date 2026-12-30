@@ -4,6 +4,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import CancelSendLinkDrawer from '@/components/Global/CancelSendLinkDrawer'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import ShareButton from '@/components/Global/ShareButton'
 import { SuccessViewDetailsCard } from '@/components/Global/SuccessViewComponents/SuccessViewDetailsCard'
@@ -69,6 +70,7 @@ const LinkSendSuccessView = () => {
                 christmasActive && '[@media_screen_and_(max-height:740px)]:gap-4'
             )}
         >
+            <SuccessHaptic />
             <NavHeader
                 icon="cancel"
                 title={tNav('send')}

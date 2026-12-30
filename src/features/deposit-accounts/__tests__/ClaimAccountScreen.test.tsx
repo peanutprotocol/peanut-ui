@@ -5,14 +5,26 @@ import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { ClaimAccountContent as ClaimAccountScreen } from '../components/ClaimAccountContent'
 import { CLAIMABLE_COP, CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW } from '../__fixtures__/railPolicy'
 import { DEPOSIT_RAILS } from '../rails'
-import type { ClaimableCorridor, DepositRail } from '../types'
+import type { ClaimableCorridor, DepositRail, ExtraAccountOffer } from '../types'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const openWhoCanPay = () =>
-    fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.claim.whoCanPay }))
+const openWhoCanPay = () => fireEvent.click(screen.getByRole('button', { name: /^Limits and fees/ }))
 
-type ClaimProps = { error?: string; isUnavailable?: boolean; rail?: DepositRail; terms?: ClaimableCorridor }
+type ClaimProps = {
+    onTopUp?: () => void
+    onRefresh?: () => void
+    onClaim?: () => void
+    error?: string
+    isWaiting?: boolean
+    onContactSupport?: () => void
+    isUnavailable?: boolean
+    rail?: DepositRail
+    terms?: ClaimableCorridor
+    freeAccounts?: number
+    offer?: ExtraAccountOffer
+    onKeepBoth?: () => void
+}
 
 const claim = ({ rail = DEPOSIT_RAILS.SEPA_EU, ...props }: ClaimProps = {}) =>
     render(
@@ -52,6 +64,156 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.getByText(messages.depositAccounts.claim.errorTitle)).toBeInTheDocument()
         expect(screen.getByText('Could not open the account')).toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.gate.notYetTitle)).not.toBeInTheDocument()
+    })
+
+    it.each([
+        [true, 'Not reopened yet'],
+        [undefined, 'Not opened yet'],
+    ] as const)('does not call it a failure while the provider has not answered (reopens: %s)', (reopens, title) => {
+        const text = messages.depositAccounts.errors.refused
+        claim({ terms: { ...CLAIMABLE_EUR, reopens }, error: text, isWaiting: true, onContactSupport: () => {} })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(text)).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.claim.errorTitle)).toBeNull()
+        expect(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta })).toBeInTheDocument()
+    })
+
+    it('says why the last account closed before it offers a new one', () => {
+        claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z' } })
+
+        expect(
+            screen.getByText('Your old EUR account closed because you weren’t using it. This one has new bank details.')
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
+    })
+
+    it('offers the closed account back, and promises nothing about its bank details', () => {
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z', reopens: true }, onClaim })
+
+        expect(screen.getByText('It closed on January 28 because you weren’t using it.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Reopen EUR account' }))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it('switches only after the user confirmed what it closes, and offers the transfer that closes nothing', () => {
+        const onTopUp = jest.fn()
+        const onClaim = jest.fn()
+        const swap = { ...CLAIMABLE_EUR, blockedBy: 'account-limit' as const, swapFrom: { id: 'usd', currency: 'USD' } }
+        claim({ terms: swap, onTopUp, onClaim })
+
+        expect(screen.getByText('Your USD account closes')).toBeInTheDocument()
+        expect(screen.getByText('Money sent to it goes back to the sender.')).toBeInTheDocument()
+
+        const open = () => fireEvent.click(screen.getByTestId('claim-account'))
+        open()
+        expect(onClaim).not.toHaveBeenCalled()
+        expect(screen.getByText('Switch to EUR?')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Keep USD account' }))
+        expect(onClaim).not.toHaveBeenCalled()
+        open()
+        fireEvent.click(screen.getByTestId('claim-swap-confirm'))
+        expect(onClaim.mock.calls).toEqual([[swap.swapFrom]])
+
+        expect(screen.getByText('Add EUR once. The USD account stays open.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'One-time EUR transfer' }))
+        expect(onTopUp).toHaveBeenCalled()
+    })
+
+    it('opens an ordinary account on the first tap', () => {
+        const onClaim = jest.fn()
+        claim({ terms: CLAIMABLE_EUR, onClaim })
+        fireEvent.click(screen.getByTestId('claim-account'))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it('says an unused account closes only when the API says the rule is on', () => {
+        const line = 'Closes if you don’t use it'
+        const { unmount } = claim({ terms: CLAIMABLE_EUR })
+        expect(screen.queryByText(line)).not.toBeInTheDocument()
+        unmount()
+        claim({ terms: { ...CLAIMABLE_EUR, closesIfUnused: true } })
+        expect(screen.getByText(line)).toBeInTheDocument()
+    })
+
+    it.each([
+        [{ closesIfUnused: true }, 'Closes if you don’t use it', 'We email you 30 days before.'],
+        [
+            { pausesIfIdle: true },
+            'May pause if you don’t use it for 3 months',
+            'We email you 30 days before. You can switch it on again.',
+        ],
+        [
+            { pausesIfIdle: true, closesIfUnused: true },
+            'May pause if you don’t use it for 3 months',
+            'A new one closes sooner. We email you 30 days before.',
+        ],
+    ] as const)('says in one row what happens to an account nobody uses: %j', (rule, title, body) => {
+        claim({ terms: { ...CLAIMABLE_EUR, ...rule } })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(body)).toBeInTheDocument()
+        expect(screen.queryAllByText(/if you don’t use it/)).toHaveLength(1)
+    })
+
+    const offer = { priceUsd: 10, months: 6, left: 4 }
+
+    it('says nothing of free or of a price while paid accounts are off', () => {
+        claim({ terms: CLAIMABLE_EUR, freeAccounts: 2 })
+        expect(screen.getByRole('button', { name: 'Open EUR account' })).toBeInTheDocument()
+        expect(screen.queryByText(/free|\$/i)).not.toBeInTheDocument()
+    })
+
+    it.each([
+        [1, 'You can have one free account'],
+        [2, 'You can have 2 free accounts'],
+    ])('says before the pick that %i cost nothing, as the API counts them, and what others cost', (limit, title) => {
+        claim({ terms: CLAIMABLE_EUR, freeAccounts: limit, offer })
+        expect(screen.getByRole('button', { name: 'Open free EUR account' })).toBeInTheDocument()
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText('Others cost $10 each for 6 months.')).toBeInTheDocument()
+    })
+
+    it('offers to pay for both accounts beside the free swap, which leads', () => {
+        const onKeepBoth = jest.fn()
+        const swapFrom = { id: 'usd', currency: 'USD' }
+        claim({ terms: { ...CLAIMABLE_EUR, blockedBy: 'account-limit', swapFrom, extra: true }, offer, onKeepBoth })
+        expect(screen.getByTestId('claim-account')).toHaveTextContent('Switch to EUR')
+        fireEvent.click(screen.getByRole('button', { name: 'Keep both: $10 for 6 months' }))
+        expect(onKeepBoth).toHaveBeenCalled()
+    })
+
+    it('switches a paused account on again, and says first that the balance is safe', () => {
+        const onClaim = jest.fn()
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const }
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused }, onClaim })
+        expect(screen.getByText('EUR account paused')).toBeInTheDocument()
+        for (const [label, value] of [
+            ['Peanut balance', 'Not affected'],
+            ['Payments to it', 'Back to the sender'],
+            ['Bank details', 'Can change'],
+            ['Price', 'Free'],
+        ])
+            expect(screen.getByText(label).closest('.ds-data-row')).toHaveTextContent(value)
+        expect(screen.queryByText(/closed/i)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Switch it on' }))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers a fresh read after the last switch-on poll', () => {
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const, switchingOn: true as const }
+        const onRefresh = jest.fn()
+        const onClaim = jest.fn()
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused, switchOnTimedOut: true }, onRefresh, onClaim })
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(onRefresh).toHaveBeenCalledTimes(1)
+        expect(onClaim).not.toHaveBeenCalled()
+    })
+
+    it('waits, with no button, while the switch-on has no answer', () => {
+        const paused = { since: '2027-04-28T14:05:00.000Z', reason: 'idle' as const, switchingOn: true as const }
+        claim({ terms: { ...CLAIMABLE_EUR, reopens: true, paused } })
+        expect(screen.getByText('Switching on the EUR account')).toBeInTheDocument()
+        expect(screen.queryByTestId('claim-account')).not.toBeInTheDocument()
     })
 
     it('keeps the conditions on screen when nothing has failed', () => {
@@ -104,37 +266,37 @@ describe('the claim screen when the backend previewed the terms', () => {
         openWhoCanPay()
 
         expect(screen.getAllByText(/Minimum/)).toHaveLength(1)
-        expect(screen.getByText('Minimum: €1')).toBeInTheDocument()
+        expect(screen.getByText('€1')).toBeInTheDocument()
     })
 
-    const ruleText = (key: keyof typeof messages.depositAccounts.rules) => messages.depositAccounts.rules[key].line
+    const { rules, payers } = messages.depositAccounts
 
     // TASK-23054: the terms sit behind one closed toggle, so the benefit rows are the screen
     it('keeps who may pay in behind a closed toggle', () => {
         claim({ rail: DEPOSIT_RAILS.ACH_US, terms: CLAIMABLE_USD_PREVIEW })
 
-        expect(screen.getByRole('button', { name: messages.depositAccounts.claim.whoCanPay })).toHaveAttribute(
-            'aria-expanded',
-            'false'
-        )
-        expect(screen.queryByText(ruleText('ownOrBusinessAny'))).not.toBeInTheDocument()
+        // other people may pay in here, so the closed row says nothing more
+        expect(screen.getByRole('button', { name: 'Limits and fees' })).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.queryByText(rules.ownOrBusinessAny.label)).not.toBeInTheDocument()
     })
 
     it('states who may pay in: the holder, a business, another person', () => {
         claim({ rail: DEPOSIT_RAILS.ACH_US, terms: CLAIMABLE_USD_PREVIEW })
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownOrBusinessAny'))).toBeInTheDocument()
-        expect(screen.getByText('Other people: Under $4,000 per transfer')).toBeInTheDocument()
+        expect(screen.getByText(rules.ownOrBusinessAny.label)).toBeInTheDocument()
+        expect(screen.getByText('Other people')).toBeInTheDocument()
+        expect(screen.getByText('Under $4,000 per transfer')).toBeInTheDocument()
     })
 
     it('states the Colombian terms in the lines the details screen uses', () => {
         claim({ rail: DEPOSIT_RAILS.BANK_TRANSFER_CO, terms: CLAIMABLE_COP })
+        // before the tap that opens anything
+        expect(screen.getByText(/^Only you and businesses, from .*100$/)).toBeInTheDocument()
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownAccount'))).toBeInTheDocument()
-        expect(screen.getByText(ruleText('businessAllowed'))).toBeInTheDocument()
-        expect(screen.getByText(ruleText('individualNotYet'))).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.label)).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.value)).toBeInTheDocument()
     })
 
     it('lists the reference rule in the conditions, with the terms on screen', () => {
@@ -154,51 +316,50 @@ describe('the claim screen when the backend previewed the terms', () => {
         claim({ terms: CLAIMABLE_EUR })
         openWhoCanPay()
 
-        expect(screen.getByText(ruleText('ownOrBusinessAny'))).toBeInTheDocument()
+        expect(screen.getByText(rules.youAndBusinesses.value)).toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
     })
 
     /** an API that predates the preview: no who-can-pay section, and no promise of rules to come (TASK-25708 B4) */
-    it('shows no who-can-pay section when none were previewed', () => {
+    it('says nothing about who can pay when none were previewed', () => {
         claim()
+        openWhoCanPay()
 
-        expect(screen.queryByText(messages.depositAccounts.claim.whoCanPay)).not.toBeInTheDocument()
+        expect(screen.queryByText(rules.youAndBusinesses.label)).not.toBeInTheDocument()
+        expect(screen.queryByText(payers.onlyYouAndBusinesses)).not.toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.claim.conditionNoReference)).toBeInTheDocument()
     })
 })
 
 /**
- * What the corridor costs, before the account is opened.
- *
- * One sentence for every corridor: Peanut charges nothing, and money that is
- * not already dollars arrives converted. The rate itself moves, so the line
- * links to the page that shows it rather than quoting a number.
+ * What the corridor costs, before the account is opened: a row in "Limits and
+ * fees". The rate itself moves, so the row links to the page that shows it.
  */
-describe('the fee line on the claim screen', () => {
-    it('says only "no fee" on a dollar account, which converts nothing', () => {
-        claim({ rail: DEPOSIT_RAILS.ACH_US })
+describe('the cost rows on the claim screen', () => {
+    const { fees, rules } = messages.depositAccounts
 
-        expect(screen.getByText(messages.depositAccounts.fees.noFee)).toBeInTheDocument()
+    it('says that a dollar account is free, and converts nothing', () => {
+        claim({ rail: DEPOSIT_RAILS.ACH_US })
+        openWhoCanPay()
+
+        expect(screen.getByText(rules.depositFee.label)).toBeInTheDocument()
+        expect(screen.getByText(fees.free)).toBeInTheDocument()
         expect(screen.queryByTestId('deposit-fee-rates')).not.toBeInTheDocument()
     })
 
-    it('names the conversion and links to the euro rate', () => {
-        claim({ rail: DEPOSIT_RAILS.SEPA_EU })
+    it.each([
+        ['EUR', DEPOSIT_RAILS.SEPA_EU],
+        ['MXN', DEPOSIT_RAILS.SPEI_MX],
+    ])('names the conversion, links to the %s rate, and never says free', (currency, rail) => {
+        claim({ rail })
+        openWhoCanPay()
 
-        expect(screen.getByText(messages.depositAccounts.fees.converted)).toBeInTheDocument()
+        expect(screen.getByText(fees.converted)).toBeInTheDocument()
+        expect(screen.queryByText(fees.free)).not.toBeInTheDocument()
         expect(screen.getByTestId('deposit-fee-rates')).toHaveAttribute(
             'href',
-            '/profile/exchange-rate?from=EUR&to=USD'
-        )
-    })
-
-    it('links each corridor to its own currency', () => {
-        claim({ rail: DEPOSIT_RAILS.SPEI_MX })
-
-        expect(screen.getByTestId('deposit-fee-rates')).toHaveAttribute(
-            'href',
-            '/profile/exchange-rate?from=MXN&to=USD'
+            `/profile/exchange-rate?from=${currency}&to=USD`
         )
     })
 })

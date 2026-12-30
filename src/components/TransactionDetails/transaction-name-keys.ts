@@ -32,6 +32,10 @@ export const TRANSACTION_NAME_KEYS = {
     transaction: 'name.transaction',
     failedQrPayment: 'name.failedQrPayment',
     verificationDeposit: 'name.verificationDeposit',
+    accountUnlock: 'name.accountUnlock',
+    accountUnlockRefund: 'name.accountUnlockRefund',
+    bankAccountPayment: 'name.bankAccountPayment',
+    bankAccountRefund: 'name.bankAccountRefund',
 } as const
 
 /**
@@ -82,6 +86,10 @@ export const SELF_DESCRIBING_NAME_KEYS: ReadonlySet<TransactionNameKey> = new Se
     TRANSACTION_NAME_KEYS.cardRefund,
     TRANSACTION_NAME_KEYS.refund,
     TRANSACTION_NAME_KEYS.request,
+    TRANSACTION_NAME_KEYS.accountUnlock,
+    TRANSACTION_NAME_KEYS.accountUnlockRefund,
+    TRANSACTION_NAME_KEYS.bankAccountPayment,
+    TRANSACTION_NAME_KEYS.bankAccountRefund,
 ])
 
 /**

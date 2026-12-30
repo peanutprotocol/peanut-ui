@@ -12,6 +12,8 @@ import { IntlWrapper } from '@/test-utils/intl'
 import type { AskId, JourneyState, LedgerEntry } from '../types'
 
 const mockCapture = jest.fn()
+// the saved friend offer card reads the query cache; these suites render no QueryClientProvider
+jest.mock('../surfaces/zone/savedFriendOffer', () => ({ useSavedFriendOffer: () => ({ saved: null, save: () => {} }) }))
 jest.mock('@/app/actions/users', () => ({ updateUserById: async () => ({}) }))
 jest.mock('../serverAttention', () => ({
     ...jest.requireActual('../serverAttention'),
@@ -71,7 +73,8 @@ import { ledgerActions, readLedger } from '../ledger'
 import { updateUserPreferences } from '@/utils/general.utils'
 
 const zoneModule = require('../AttentionZone')
-const AttentionZone: React.ComponentType = zoneModule.AttentionZone ?? zoneModule.default
+const AttentionZone: React.ComponentType<{ isUserConfirmed: boolean; isUserLive: boolean }> =
+    zoneModule.AttentionZone ?? zoneModule.default
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const NOW = Date.now()
@@ -197,7 +200,7 @@ const Tree = ({ strict = false }: { strict?: boolean }) => {
         <AttentionProvider>
             <div>app-shell</div>
             <Probe />
-            <AttentionZone />
+            <AttentionZone isUserConfirmed isUserLive />
         </AttentionProvider>
     )
     return strict ? <StrictMode>{tree}</StrictMode> : tree

@@ -18,12 +18,13 @@ export function useIdCheckGate(
     kycFlow: ReturnType<typeof useMultiPhaseKycFlow>,
     source: VerifySource,
     returnTo?: () => string | null
-): { gate: IdCheckGate | null; open: () => void; modals: ReactNode } {
+): { gate: IdCheckGate | null; open: () => void; openForQr: () => void; modals: ReactNode } {
     const { identity, isTerminalFailure } = useIdentityVerification()
     const identityCheck = useIdentityCheckStart(kycFlow, { source, returnTo })
     return {
         gate: idCheckGate(identity, isTerminalFailure),
         open: () => void identityCheck.start(),
+        openForQr: identityCheck.startForQr,
         modals: identityCheck.modals,
     }
 }

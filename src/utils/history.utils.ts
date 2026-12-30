@@ -127,6 +127,9 @@ export type PixRecoveryView = NonNullable<
     paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
 >['pixRecovery']
 
+/** What a payment to Peanut itself, or its refund, was for. */
+export type CompanyCharge = 'unlock' | 'unlock_refund' | 'bank_account' | 'bank_account_refund'
+
 /**
  * Wire-shape extra-data carried on every HistoryEntry. Pre-this-type,
  * the field was `Record<string, any>` — every consumer did an implicit
@@ -180,6 +183,8 @@ export interface HistoryEntryExtraData {
      *  on the feed and on `GET /history/:entryId`. Absent means no public
      *  receipt. */
     publicReceipt?: boolean
+    /** a payment to Peanut itself, or its refund: the account unlock, or a paid bank account */
+    companyCharge?: CompanyCharge
     // Request-pot rollup discriminator — single P2P_REQUEST_FULFILL entry
     // that summarises a request pot's contributors rather than an
     // individual fulfilment.
@@ -392,6 +397,9 @@ export type HistoryEntry = {
         showFullName?: boolean
         /** Counterparty's picked profile avatar (TASK-22625). */
         avatarKey?: string | null
+        /** Only in the copy saved on the device (queryPersistence): a withdrawal's flag country, kept
+         *  in place of the account number, which stays out. The Activity row's flag reads it. */
+        countryCode?: string
     }
     extraData?: HistoryEntryExtraData
     claimedAt?: string | Date

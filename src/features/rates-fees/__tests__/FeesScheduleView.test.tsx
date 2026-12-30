@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { FeesScheduleView } from '../FeesScheduleView'
@@ -15,6 +15,22 @@ const withRows = (patch: (row: FxFeeSchedule['bankTransfers'][number]) => object
     bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) => ({ ...row, ...patch(row) })),
 })
 
+const SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: [
+        ...FALLBACK_FEE_SCHEDULE.bankTransfers,
+        {
+            id: 'usd-ach-same-day-out',
+            currency: 'USD',
+            rails: ['ach_same_day'],
+            direction: 'withdraw',
+            flatFee: '5.00',
+            minAmount: '6.00',
+            payer: 'peanut',
+        },
+    ],
+}
+
 const renderFees = (schedule: FxFeeSchedule) =>
     render(<FeesScheduleView schedule={schedule} />, { wrapper: IntlWrapper })
 
@@ -25,18 +41,57 @@ describe('FeesScheduleView', () => {
         expect(screen.queryByText('Paused')).not.toBeInTheDocument()
     })
 
-    it('shows a paused rail as Paused, outside the $0 row (COP, Nov 2026)', () => {
+    it('leaves a paused rail out (COP, Nov 2026)', () => {
         renderFees(withRows((row) => (row.id === 'cop-local' ? { paused: true } : {})))
         expect(screen.getByText('GBP · MXN · ARS')).toBeInTheDocument()
-        expect(screen.getByText('COP')).toBeInTheDocument()
-        expect(screen.getByText('Paused')).toBeInTheDocument()
+        expect(screen.queryByText(/COP/)).toBeNull()
+    })
+
+    const usdRows = () =>
+        Array.from(
+            screen.getByText('To a US bank').closest('.ds-data-row-group')!.querySelectorAll('.ds-data-row'),
+            (row) => row.textContent
+        )
+
+    it('reads as free while no fee is set, with the wire on top', () => {
+        renderFees(FALLBACK_FEE_SCHEDULE)
+        expect(usdRows()).toEqual(['To a US bank$0', 'Wire+$20'])
+    })
+
+    it('groups same day and wire under the percentage they come on top of', () => {
+        renderFees({
+            ...SAME_DAY_FEE_SCHEDULE,
+            bankTransfers: SAME_DAY_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.currency === 'USD' && row.direction === 'withdraw' ? { ...row, withdrawPctFee: '0.003' } : row
+            ),
+        })
+        expect(usdRows()).toEqual(['To a US bank0.3%', 'Same day+$5', 'Wire+$20'])
     })
 
     it('reads the USD wire fee from the schedule, not a fixed $20', () => {
         renderFees(withRows((row) => (row.id === 'usd-wire-out' ? { flatFee: '25.00' } : {})))
-        expect(screen.getByText('$25')).toBeInTheDocument()
-        expect(screen.queryByText('$20')).not.toBeInTheDocument()
-        // ACH is a withdrawal rail here; FedNow only brings money in
-        expect(screen.getByText('USD · ACH')).toBeInTheDocument()
+        expect(usdRows()).toContain('Wire+$25')
+    })
+
+    it.each([
+        ['Bank transfers and Pix', /the cost is already in the rate\.$/],
+        ['Peanut Card (Visa)', /Visa may apply its own exchange rate/],
+        ['Crypto withdrawals', /Other tokens convert at market rate/],
+    ])('%s: the small print is one tap away, not under the table', (title, note) => {
+        renderFees(FALLBACK_FEE_SCHEDULE)
+        expect(screen.queryByText(note)).toBeNull()
+        const header = screen.getByRole('heading', { name: title }).parentElement!
+        fireEvent.click(within(header).getByRole('button', { name: 'More info' }))
+        expect(screen.getByRole('tooltip')).toHaveTextContent(note)
+    })
+
+    it('says in the same tooltip what is free each month', () => {
+        renderFees(
+            withRows((row) =>
+                row.id === 'usd-ach-out' ? { withdrawPctFee: '0.005', withdrawFreeMonthlyUsd: '1000.00' } : {}
+            )
+        )
+        fireEvent.click(screen.getAllByRole('button', { name: 'More info' })[0])
+        expect(screen.getByRole('tooltip')).toHaveTextContent('no 0.5% fee on the first $1,000 a month')
     })
 })

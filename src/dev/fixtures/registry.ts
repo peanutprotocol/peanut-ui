@@ -11,6 +11,7 @@
 
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
@@ -2392,15 +2393,237 @@ const VA_READY_RESPONSE = {
 
 const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
 
+// Accounts that cost money (TASK-26027): one is free, each one more costs OFFER. All of it is off until the API
+// sends `extraAccounts`.
+const OFFER = { priceUsd: 10, months: 6, left: 4 }
+const EXTRA = { blockedBy: 'account-limit', extra: true } as const
+const CLAIMABLE_MXN: ClaimableCorridor = {
+    ...DEPOSIT_ACCOUNT_MXN,
+    method: 'SPEI_MX',
+    matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender },
+}
+const CLAIMABLE_GBP: ClaimableCorridor = {
+    ...DEPOSIT_ACCOUNT_GBP,
+    method: 'FASTER_PAYMENTS_GB',
+    matching: { sender: DEPOSIT_ACCOUNT_GBP.matching.sender },
+}
+const BESIDE_EUR = [CLAIMABLE_USD_PREVIEW, CLAIMABLE_GBP, CLAIMABLE_MXN]
+const COP_PAUSED = [withheldCorridor('BANK_TRANSFER_CO', 'CO', 'COP', 'not-offered', 'paused')]
+const EXTRA_CLAIMABLE: ClaimableCorridor[] = BESIDE_EUR.map((offer) => ({
+    ...offer,
+    ...EXTRA,
+}))
+const PAID_CHARGE = '7d9f1f6a-1f0e-4a53-9c1b-0c9f3f2f6a10'
+const orderPayment = (status: string) => ({ chargeId: PAID_CHARGE, amountUsd: 10, months: 6, status })
+const listedPayment = (status: string) => ({
+    method: 'ACH_US',
+    currency: 'USD',
+    status,
+    amountUsd: 10,
+    chargeId: PAID_CHARGE,
+})
+const MARIA_EUR = {
+    ...DEPOSIT_ACCOUNT_EUR,
+    instructions: {
+        ...DEPOSIT_ACCOUNT_EUR.instructions,
+        accountHolderName: 'Maria Silva',
+        // the bank is Belgian
+        iban: 'BE68 5390 0754 7034',
+    },
+}
+/** One held EUR account at a limit of one, with everything else on sale. */
+const PAID_ACCOUNTS = {
+    depositAccounts: [MARIA_EUR],
+    accountLimit: 1,
+    accountsHeld: 1,
+    claimable: EXTRA_CLAIMABLE,
+    unavailable: COP_PAUSED,
+    extraAccounts: { offer: OFFER, payments: [] },
+}
+const paidAccounts = (
+    about: string,
+    route: string,
+    accounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    route,
+    about,
+    balance: '25',
+    ...extra,
+    responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': accounts, ...extra.responses },
+})
+const HUB = '/add-money?method=bank'
+const PAUSED_EUR: ClaimableCorridor = {
+    ...CLAIMABLE_EUR,
+    reopens: true,
+    paused: { since: '2026-08-01T14:05:00.000Z', reason: 'idle' },
+    closedUnusedAt: '2026-08-01T14:05:00.000Z',
+}
+const PAID_EUR = { ...MARIA_EUR, paid: { until: '2027-06-30T00:00:00.000Z' } }
+const RENEWABLE_EUR = {
+    ...MARIA_EUR,
+    paid: { until: '2027-06-30T00:00:00.000Z', renewal: { priceUsd: 10, months: 6 } },
+}
+const PAID_ACCOUNT_FIXTURES: Record<string, Fixture> = {
+    'bank-accounts-pick-free': paidAccounts('No account yet: one is free, and the title says so.', HUB, {
+        ...PAID_ACCOUNTS,
+        depositAccounts: [],
+        accountsHeld: 0,
+        claimable: [CLAIMABLE_EUR, ...BESIDE_EUR],
+    }),
+    'bank-accounts-open-free': paidAccounts(
+        'Opening the free account: it is the one, and its row says what others cost.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        {
+            ...PAID_ACCOUNTS,
+            depositAccounts: [],
+            accountsHeld: 0,
+            claimable: [{ ...CLAIMABLE_EUR, pausesIfIdle: true }],
+        },
+        { fullPage: true }
+    ),
+    'bank-accounts-add-another': paidAccounts(
+        'The free account is open: each of the others stands with its price.',
+        HUB,
+        PAID_ACCOUNTS,
+        {
+            capture: {
+                actions: [{ clickSelector: '[data-testid="open-accounts-toggle"]' }],
+                expectSelector: '[data-testid="deposit-account-ACH_US"]',
+            },
+        }
+    ),
+    'bank-account-pay': paidAccounts(
+        'One more account: the price, the period, its end and the refund stand with the one button.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS
+    ),
+    'bank-account-pay-short': paidAccounts(
+        'The same with $3 in the balance: the button adds what is missing.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS,
+        { balance: '3' }
+    ),
+    'bank-account-pay-swap': paidAccounts(
+        'The free account was never used: switching is free, and paying keeps both.',
+        `${HUB}&step=claim&corridor=ACH_US`,
+        {
+            ...PAID_ACCOUNTS,
+            claimable: [
+                { ...CLAIMABLE_USD_PREVIEW, ...EXTRA, swapFrom: { id: DEPOSIT_ACCOUNT_EUR.id, currency: 'EUR' } },
+            ],
+        },
+        { fullPage: true }
+    ),
+    'bank-account-pay-checking': paidAccounts(
+        'The payment is on its way: no button, and no word of a failure.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('confirming')] } },
+        {
+            responses: {
+                'POST /users/deposit-accounts': { outcome: 'payment_required', payment: orderPayment('confirming') },
+            },
+            completeResponses: ['POST /users/deposit-accounts'],
+        }
+    ),
+    'bank-account-pay-opening': paidAccounts(
+        'Paid: the account is being opened.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('opening')] } },
+        {
+            responses: { 'POST /users/deposit-accounts': { outcome: 'opening', payment: orderPayment('opening') } },
+            completeResponses: ['POST /users/deposit-accounts'],
+        }
+    ),
+    'bank-account-pay-review': paidAccounts(
+        'Nobody can say yet where the money is: support, and no pay button.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        { ...PAID_ACCOUNTS, extraAccounts: { offer: OFFER, payments: [listedPayment('review')] } }
+    ),
+    'bank-account-pay-refund': paidAccounts(
+        'It did not open after the payment: the $10 is on its way back.',
+        `${HUB}&step=pay&corridor=ACH_US`,
+        PAID_ACCOUNTS,
+        {
+            responses: {
+                'POST /users/deposit-accounts': { outcome: 'payment_refunded', payment: orderPayment('refund_owed') },
+            },
+            completeResponses: ['POST /users/deposit-accounts'],
+            capture: {
+                actions: [{ clickSelector: '[data-testid="account-payment-pay"]' }],
+                expectSelector: '[data-testid="account-wait"]',
+            },
+        }
+    ),
+    'bank-accounts-refunded': paidAccounts('The list after it: the $10 is back.', HUB, {
+        ...PAID_ACCOUNTS,
+        extraAccounts: { offer: OFFER, payments: [listedPayment('refunded')] },
+    }),
+    'bank-account-paid': paidAccounts(
+        'A paid account: until when, in one quiet line under its details.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [PAID_EUR] },
+        { fullPage: true }
+    ),
+    'bank-account-renewal': paidAccounts(
+        'Its last two weeks: the day it pauses, and the way to keep it.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [RENEWABLE_EUR] },
+        { fullPage: true }
+    ),
+    'bank-account-renew': paidAccounts(
+        'Six more months of the same account, on the same payment screen.',
+        `${HUB}&step=pay&corridor=SEPA_EU`,
+        { ...PAID_ACCOUNTS, depositAccounts: [RENEWABLE_EUR] }
+    ),
+    'bank-account-pauses': paidAccounts(
+        'Nobody paid in for three months: the day it pauses is the last line, with the way to keep it.',
+        `${HUB}&step=details&corridor=SEPA_EU`,
+        {
+            depositAccounts: [
+                {
+                    ...MARIA_EUR,
+                    closing: { closesAt: '2027-04-28T00:00:00.000Z', canKeep: true, kept: false, reason: 'idle' },
+                },
+            ],
+            accountLimit: 1,
+            accountsHeld: 1,
+        },
+        { fullPage: true }
+    ),
+    'bank-account-paused': paidAccounts(
+        'No money arrived, so the account is paused: what happens to payments, and Switch on.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        { depositAccounts: [], accountLimit: 1, accountsHeld: 0, claimable: [PAUSED_EUR] }
+    ),
+    'bank-account-paused-paid': paidAccounts(
+        'The paid time of the EUR account ended: switching it on costs the same $10.',
+        `${HUB}&step=claim&corridor=SEPA_EU`,
+        {
+            ...PAID_ACCOUNTS,
+            depositAccounts: [DEPOSIT_ACCOUNT_USD],
+            claimable: [
+                { ...PAUSED_EUR, ...EXTRA, paused: { since: '2026-08-01T14:05:00.000Z', reason: 'unpaid' as const } },
+            ],
+        }
+    ),
+}
+
 // The celebration only appears for a claim in this session. The first read
 // offers the account and the refetch after the claim returns its details.
-function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string): Fixture {
+// Where the owner lives decides what the screen leads with: a transfer from their own bank, or sharing the details.
+function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string, residence = 'DE'): Fixture {
     return {
         route: `/add-money?method=bank&step=claim&corridor=${offer.method}`,
         about,
         responses: {
             'GET /users/me': {
                 ...VA_READY_RESPONSE['GET /users/me'],
+                residence: {
+                    verified: { country: residence, status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
                 capabilities: offer.method === 'BANK_TRANSFER_CO' ? BRIDGE_CO_CAPABILITIES : VA_READY_CAPABILITIES,
             },
             'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: account },
@@ -3956,6 +4179,20 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         {},
         { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
     ),
+    // the provider refuses the create before any transfer exists: tap Withdraw to see each answer
+    ...Object.fromEntries(
+        (['BANK_PAYOUT_AMOUNT_REFUSED', 'BANK_PAYOUT_ACCOUNT_REFUSED'] as const).map((code) => [
+            `withdraw-bank-${code === 'BANK_PAYOUT_AMOUNT_REFUSED' ? 'amount' : 'account'}-refused`,
+            withdrawBankAddMoney(
+                `Withdraw $10 to a US bank with $50: tap Withdraw, the provider refuses (${code}), "No money moved".`,
+                {},
+                {
+                    balance: '50',
+                    rejects: { 'POST /bridge/offramp/create': { status: 422, body: { error: 'Refused', code } } },
+                }
+            ),
+        ])
+    ),
 }
 
 export const FIXTURES: Record<string, Fixture> = {
@@ -4647,6 +4884,27 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
+    'rewards-v3-loading': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards while /rewards loads: the grey info circle, amount, label, expiry line and button.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
+    'rewards-v3-friends-loading': {
+        route: '/rewards/friends',
+        about: 'Referral v3 People invited while /rewards loads: the grey info circle and a grey invite button, not a live one.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
+    'rewards-v3-circle-loading': {
+        route: '/rewards/friends/circle',
+        about: 'Referral v3 Your circle while /rewards loads: the grey info circle in the header.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
     'rewards-v3-load-failed': {
         route: '/rewards',
         about: 'Referral v3 Rewards when GET /rewards fails: the error state with Try again, and no circle.',
@@ -4799,6 +5057,34 @@ export const FIXTURES: Record<string, Fixture> = {
         },
         completeResponses: ['GET /rewards'],
     },
+    // the saved card of a cold start: open once, reload, shoot at once, after 2 s and after 5 s.
+    // /rewards answers before /users/me, the order that showed the grey cover
+    'rewards-v3-friend-offer-home-slow': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Home cold start with the friend offer card: /rewards answers after 1.5 s, /users/me after 4 s.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+        delays: { 'GET /rewards': 1500, 'GET /users/me': 4000 },
+    },
+    'rewards-v3-no-offer-home-slow': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Home cold start with no card: /rewards answers no offer after 1.5 s, /users/me after 4 s.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': { ...REWARDS_FRIEND_OFFER_PROGRESS, myFriendOffer: null },
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+        delays: { 'GET /rewards': 1500, 'GET /users/me': 4000 },
+    },
     'rewards-v3-friend-offer-home-locked': {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
@@ -4939,25 +5225,36 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'wrapped-pesos': {
         route: '/home/wrapped',
-        about: 'Wrapped 2026. A regular with 22 weeks of QR payments in pesos and card payments in dollars.',
+        about: 'Wrapped 2026. A regular with 42 weeks of QR payments in pesos and card payments in dollars, and the badge for it.',
         responses: {
             'GET /users/me': {
                 invitesSent: ['ana', 'dani', 'luz'].map((name) => ({ inviteeId: name, inviteeUsername: name })),
                 invitedBy: 'marce',
-                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog', badges: [] },
+                user: {
+                    createdAt: '2026-03-01T00:00:00Z',
+                    avatarKey: 'basic.frog',
+                    badges: [
+                        {
+                            code: 'WRAPPED_2026_DUAL',
+                            name: 'Wrapped 2026: Economy minister',
+                            earnedAt: '2026-12-30T12:00:00Z',
+                            isVisible: true,
+                        },
+                    ],
+                },
             },
             'GET /users/history': {
                 entries: [
-                    ...Array.from({ length: 22 }, (_, i) => [
-                        {
+                    ...Array.from({ length: 42 }, (_, i) => [
+                        ...[21, 23].map((day) => ({
                             ...PUBLIC_RECEIPT_QR_PAY_ENTRY,
-                            uuid: `wrapped-qr-${i}`,
-                            timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * i)),
-                        },
+                            uuid: `wrapped-qr-${i}-${day}`,
+                            timestamp: new Date(Date.UTC(2026, 11, day - 7 * i)),
+                        })),
                         {
                             ...CARD_SPEND_ENTRY,
                             uuid: `wrapped-card-${i}`,
-                            timestamp: new Date(Date.UTC(2026, 9, 27 - 7 * i)),
+                            timestamp: new Date(Date.UTC(2026, 11, 22 - 7 * i)),
                             extraData: {
                                 ...CARD_SPEND_ENTRY.extraData,
                                 merchantCountry: 'US',
@@ -4975,12 +5272,22 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'wrapped-first-payment': {
         route: '/home/wrapped',
-        about: 'Wrapped for a new member who paid once in Argentina.',
+        about: 'Wrapped for a new member who paid once in Argentina, and the badge for it.',
         responses: {
             'GET /users/me': {
                 invitesSent: [],
                 invitedBy: null,
-                user: { createdAt: '2026-12-01T00:00:00Z', badges: [] },
+                user: {
+                    createdAt: '2026-12-01T00:00:00Z',
+                    badges: [
+                        {
+                            code: 'WRAPPED_2026_DEBUT',
+                            name: 'Wrapped 2026: First bite',
+                            earnedAt: '2026-12-30T12:00:00Z',
+                            isVisible: true,
+                        },
+                    ],
+                },
             },
             'GET /users/history': {
                 entries: [
@@ -5004,6 +5311,20 @@ export const FIXTURES: Record<string, Fixture> = {
                 user: { createdAt: '2026-09-10T00:00:00Z', badges: [] },
             },
             'GET /users/history': { entries: [], hasMore: false },
+        },
+    },
+    'wrapped-too-long': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a history longer than the page limit: no Try again, only Back.',
+        responses: {
+            'GET /users/me': { invitesSent: [], invitedBy: null, user: { createdAt: '2026-03-01T00:00:00Z' } },
+        },
+        sequences: {
+            'GET /users/history': Array.from({ length: 60 }, (_, page) => ({
+                entries: [],
+                hasMore: true,
+                cursor: `2026-12-01T00:00:00.000Z::wrapped-page-${page}`,
+            })),
         },
     },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
@@ -5321,6 +5642,14 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Withdraw with two saved bank accounts (a Spanish IBAN and a US account).',
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
     },
+    // the profile saved on the device holds no bank accounts: open once, reload, shoot at once (the
+    // loader), then after 5 s (the saved accounts)
+    'withdraw-slow-profile': {
+        route: '/withdraw',
+        about: 'Withdraw cold start with two saved bank accounts: /users/me answers after 5 s.',
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+        delays: { 'GET /users/me': 5000 },
+    },
     'withdraw-crypto-destination': {
         route: '/withdraw/crypto',
         about: 'Crypto withdrawal: select the token, network and address before entering an amount.',
@@ -5420,6 +5749,60 @@ export const FIXTURES: Record<string, Fixture> = {
                     { rail: 'ach_same_day', feeUsd: '0.00' },
                     { rail: 'wire', feeUsd: '20.00' },
                 ],
+            },
+        },
+    },
+    // TASK-26216: the same review with the fee on, 0.30% on every rail and
+    // $5 more by same-day ACH, as the API states it for $100. The Fee row has the total of the picked speed.
+    'withdraw-usd-same-day-fee': {
+        route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
+        about: 'USD withdrawal review with the fee on: it is $0.30, $5.30 with same day and $20.30 by wire, and one line accepts the updated terms.',
+        balance: '500',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                currency: 'USD',
+                minimumAfterFeeUsd: '1.00',
+                rails: [
+                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'ach_same_day', feeUsd: '5.30', bankReceivesUsd: '94.70' },
+                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
+                ],
+                schedule: {
+                    active: true,
+                    effectiveFrom: '2027-01-01T00:00:00.000Z',
+                    bps: 30,
+                    flatUsd: '0.00',
+                    freeMonthlyUsd: '0.00',
+                    freeRemainingUsd: '0.00',
+                },
+            },
+        },
+    },
+    // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
+    // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
+    // The fee is off in production until the terms change.
+    'withdraw-usd-payout-fee': {
+        route: '/withdraw',
+        about: 'USD withdrawal review with the payout fee on: type 100, and the review shows the fee and what the bank receives, and the info icon at the fee how much of the free month is left.',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                currency: 'USD',
+                minimumAfterFeeUsd: '1.00',
+                rails: [
+                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'ach_same_day', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
+                ],
+                schedule: {
+                    active: true,
+                    effectiveFrom: '2026-01-01T00:00:00.000Z',
+                    bps: 50,
+                    flatUsd: '0.00',
+                    freeMonthlyUsd: '1000.00',
+                    freeRemainingUsd: '40.00',
+                },
             },
         },
     },
@@ -7095,6 +7478,16 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /rain/cards/funding': cardFunding('ready'),
         },
     },
+    'card-holder-balance-unavailable': {
+        route: '/card',
+        about: 'Holder whose card balance did not load: Couldn’t load your card balance, with Try again.',
+        responses: {
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': { ...CARD_HOLDER_OVERVIEW, balance: null, balanceUnavailable: true },
+            'GET /rain/cards/funding/access': cardAccess('managed', false),
+            'GET /rain/cards/funding': cardFunding('ready'),
+        },
+    },
     // Card balance on the existing card permission is what card payments use:
     // no note and no move, however much there is.
     'card-holder-collateral-legacy': {
@@ -7696,6 +8089,43 @@ export const FIXTURES: Record<string, Fixture> = {
             ]
         })
     ),
+    // Release 175 item 44: a card refund leads with the shop, any other refund says Refund once
+    'history-refund-rows': {
+        route: '/history',
+        about: 'Activity with a card spend, its refund (the shop, then Refund) and a refund with no shop (Refund once).',
+        waitFor: '[data-testid="transaction-card"]',
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    CARD_SPEND_ENTRY,
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        uuid: 'fixture-card-refund',
+                        userRole: 'RECIPIENT',
+                        senderAccount: { identifier: 'Corner Coffee', type: 'merchant', isUser: false },
+                        recipientAccount: CARD_SPEND_ENTRY.senderAccount,
+                        extraData: {
+                            kind: 'REFUND',
+                            provider: 'RAIN',
+                            usdAmount: '4.5',
+                            merchantName: 'Corner Coffee',
+                        },
+                    },
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        uuid: 'fixture-refund',
+                        amount: '25',
+                        userRole: 'RECIPIENT',
+                        senderAccount: { identifier: 'Refund', type: 'BANK_CBU', isUser: false },
+                        recipientAccount: CARD_SPEND_ENTRY.senderAccount,
+                        currency: { amount: '25.00', code: 'USD' },
+                        extraData: { kind: 'REFUND', provider: 'MANTECA', usdAmount: '25' },
+                    },
+                ],
+                hasMore: false,
+            },
+        },
+    },
     'history-receipt-attachment': {
         route: '/history',
         about: 'A completed request payment with an attachment. Open its receipt to check download states.',
@@ -8357,6 +8787,7 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'A link straight to the USD claim for a Bangladesh resident: the drawer says USD is not available where they live, with no ID check offered.',
         responses: PAPERWORK_BANGLADESH_RESPONSE,
     },
+    ...PAID_ACCOUNT_FIXTURES,
     'get-paid-claim': {
         route: '/add-money?method=bank&step=claim&corridor=ACH_US',
         // The payer terms sit under the benefit rows, below the fold at 375.
@@ -8398,17 +8829,25 @@ export const FIXTURES: Record<string, Fixture> = {
     'get-paid-opened-usd': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         DEPOSIT_ACCOUNT_USD,
-        'New USD account with an ACH example and a link to the routing and account numbers.'
+        'New USD account of a US resident, with an ACH example and a link to the routing and account numbers.',
+        'US'
+    ),
+    'get-paid-opened-usd-abroad': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        DEPOSIT_ACCOUNT_USD,
+        'New USD account of a resident of Germany, who has no US bank to send from: share the details with the payer.'
     ),
     'get-paid-opened-wire': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['wire'] } },
-        'USD account that only accepts wires. Check the fee before sending.'
+        'USD account that only accepts wires. Check the fee before sending.',
+        'US'
     ),
     'get-paid-opened-instant': accountOpened(
         CLAIMABLE_USD_PREVIEW,
         { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['fednow'] } },
-        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.'
+        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.',
+        'US'
     ),
     'get-paid-opened-gbp': accountOpened(
         {
@@ -8421,17 +8860,19 @@ export const FIXTURES: Record<string, Fixture> = {
             matching: { ...DEPOSIT_ACCOUNT_GBP.matching, nameOnAccount: 'provider' },
             instructions: { ...DEPOSIT_ACCOUNT_GBP.instructions, accountHolderName: 'Northwind Payments Ltd' },
         },
-        'New GBP account held by a partner. Check the payee, sort code and account number.'
+        'New GBP account of a resident of Germany, held by a partner: share the details with a business that pays.'
     ),
     'get-paid-opened-mxn': accountOpened(
         { ...DEPOSIT_ACCOUNT_MXN, method: 'SPEI_MX', matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender } },
         DEPOSIT_ACCOUNT_MXN,
-        'New MXN account with a CLABE and SPEI limits.'
+        'New MXN account with a CLABE and SPEI limits.',
+        'MX'
     ),
     'get-paid-opened-cop-key': accountOpened(
         CLAIMABLE_COP,
         { ...DEPOSIT_ACCOUNT_COP, rules: CLAIMABLE_COP.rules },
-        'New COP account that only requires the Bre-B key.'
+        'New COP account that only requires the Bre-B key.',
+        'CO'
     ),
     'get-paid-opened-cop': accountOpened(
         CLAIMABLE_COP,
@@ -8440,12 +8881,112 @@ export const FIXTURES: Record<string, Fixture> = {
             rules: CLAIMABLE_COP.rules,
             instructions: { ...DEPOSIT_ACCOUNT_COP.instructions, depositMessage: 'DEMO1234' },
         },
-        'New COP account that needs a payment reference. The full instructions come first.'
+        'New COP account that needs a payment reference. The full instructions come first.',
+        'CO'
     ),
     'get-paid-details-eur': {
         route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
         about: 'Euro details: businesses only until an individual volume is agreed, with a 1 EUR floor.',
         responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [DEPOSIT_ACCOUNT_EUR] } },
+    },
+    'get-paid-details-closing': {
+        route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
+        about: 'No money ever arrived in the account, so it closes on a date; one tap keeps it for 30 more days.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            [`POST /users/deposit-accounts/${DEPOSIT_ACCOUNT_EUR.id}/keep`]: { closesAt: '2027-02-27T00:00:00.000Z' },
+        },
+        completeResponses: [`POST /users/deposit-accounts/${DEPOSIT_ACCOUNT_EUR.id}/keep`],
+        // the read after the tap has the new day
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [
+                        {
+                            ...DEPOSIT_ACCOUNT_EUR,
+                            closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false },
+                        },
+                    ],
+                },
+                {
+                    depositAccounts: [
+                        {
+                            ...DEPOSIT_ACCOUNT_EUR,
+                            closing: { closesAt: '2027-02-27T00:00:00.000Z', canKeep: false, kept: true },
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    'get-paid-claim-closed-unused': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'The last euro account closed because it was not used: the step says so and offers a new one.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [],
+                claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z' }],
+            },
+        },
+    },
+    'get-paid-claim-reopen': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'The same closed euro account, offered back. Opening it answers with the same bank details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /users/deposit-accounts': {
+                outcome: 'opened',
+                depositAccount: { ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' },
+            },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [],
+                    claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z', reopens: true }],
+                },
+                { depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'same-details' }], claimable: [] },
+            ],
+        },
+    },
+    'get-paid-details-reopened-new': {
+        route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
+        about: 'A reopened euro account that came back with other bank details: its payers need the new ones.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [{ ...DEPOSIT_ACCOUNT_EUR, reopened: 'new-details' }],
+            },
+        },
+    },
+    'get-paid-claim-swap': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'A limit of one, and the dollar account never received money: it can be exchanged for a euro one, once.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: DEPOSIT_ACCOUNT_EUR },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [DEPOSIT_ACCOUNT_USD],
+                    accountLimit: 1,
+                    accountsHeld: 1,
+                    claimable: [
+                        {
+                            ...CLAIMABLE_EUR,
+                            blockedBy: 'account-limit',
+                            swapFrom: { id: DEPOSIT_ACCOUNT_USD.id, currency: 'USD' },
+                            closesIfUnused: true,
+                        },
+                    ],
+                },
+                { depositAccounts: [DEPOSIT_ACCOUNT_EUR], accountLimit: 1, accountsHeld: 1, claimable: [] },
+            ],
+        },
     },
     'get-paid-details-usd': {
         route: '/add-money?method=bank&step=details&corridor=ACH_US',
@@ -9439,6 +9980,16 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Activity fails to load while the rest of the app works.',
         fails: ['GET /users/history'],
     },
+    'error-home-history': {
+        route: '/home',
+        about: 'Home Activity fails to load: Couldn’t load activity, Try again in a moment, and Try again.',
+        fails: ['GET /users/history'],
+    },
+    'error-backend': {
+        route: '/home',
+        about: 'The profile does not load: the sad peanut with a full-width Try again, 24px above Log out.',
+        fails: ['GET /users/me'],
+    },
 
     ...PAPERWORK_VERIFICATION_FIXTURES,
     ...VERIFICATION_DRAWER_FIXTURES,
@@ -9516,6 +10067,38 @@ const EUR_FEE_SCHEDULE = {
     bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
         row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
     ),
+}
+// TASK-26216: 0.5% on dollar withdrawals above the first $1,000 a month, as the API states it once it is on
+const USD_PAYOUT_FEE_SCHEDULE = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+        row.id === 'usd-ach-out' || row.id === 'usd-wire-out'
+            ? { ...row, withdrawPctFee: '0.005', withdrawFreeMonthlyUsd: '1000.00' }
+            : row
+    ),
+}
+// TASK-26216: 0.30% on every US withdrawal and $5 more by same-day ACH, as the API states them
+const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: [
+        ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.id === 'usd-ach-out'
+                ? { ...row, rails: ['ach'], withdrawPctFee: '0.003', minAmount: '1.00' }
+                : row.id === 'usd-wire-out'
+                  ? { ...row, withdrawPctFee: '0.003', minAmount: '21.06' }
+                  : row
+        ),
+        {
+            id: 'usd-ach-same-day-out',
+            currency: 'USD',
+            rails: ['ach_same_day'],
+            direction: 'withdraw',
+            flatFee: '5.00',
+            withdrawPctFee: '0.003',
+            minAmount: '6.02',
+            payer: 'peanut',
+        },
+    ],
 }
 // €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
 const EUR_FEE_DEPOSIT_ENTRY = {
@@ -9612,6 +10195,32 @@ Object.assign(FIXTURES, {
         about: 'Rates & fees, fees tab, with the EUR deposit fee on: EUR · SEPA splits into in (0.3%) and out (€0).',
         responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-fees-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with the fee on: 0.3% to a US bank, with same day +$5 and wire +$20 on top.',
+        responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
+        about: 'Withdrawing dollars with the fee on: 0.3% comes off the estimate, and the info icon at the fee names all three prices.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
+    },
+    'profile-exchange-rate-fees-usd-payout-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with the USD payout fee on: 0.5% to a US bank, and the free $1,000 a month behind the info icon.',
+        responses: { 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-usd-payout-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
+        about: 'Withdrawing dollars with the payout fee on: type 2000 and the fee is $5, only on what is above $1,000.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
     'profile-exchange-rate-eur-add': {
         ...FIXTURES['profile-exchange-rate'],

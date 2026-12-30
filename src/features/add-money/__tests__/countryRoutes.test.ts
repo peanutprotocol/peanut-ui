@@ -100,6 +100,11 @@ describe('prefersStandingAccount', () => {
      * and the tap cannot produce one, so the standing account is not an answer
      * to "how do I add money" — the transfer is.
      */
+    it('prefers a corridor the one unused account can be swapped for', () => {
+        const swap = { ...terms('account-limit')!, swapFrom: { id: 'usd', currency: 'USD' } }
+        expect(prefersStandingAccount(undefined, swap)).toBe(true)
+    })
+
     it('does not prefer a corridor the backend offers but blocks', () => {
         expect(prefersStandingAccount(undefined, terms('account-limit'))).toBe(false)
         expect(prefersStandingAccount(undefined, terms('endorsement-required'))).toBe(false)

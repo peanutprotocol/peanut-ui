@@ -12,7 +12,10 @@ jest.mock('next/image', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/PeanutActionCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/QRCodeWrapper', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/Request/useRequestBack', () => ({ useRequestBack: () => jest.fn() }))
+jest.mock('@/components/Request/useRequestBack', () => ({
+    useRequestBack: () => jest.fn(),
+    useRequestOrigin: () => '/home',
+}))
 jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { IOS: 'ios', ANDROID: 'android', WEB: 'web' },
     useDeviceType: () => ({ deviceType: 'ios' }),

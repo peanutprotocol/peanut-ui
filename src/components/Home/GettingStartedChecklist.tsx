@@ -16,7 +16,13 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
-import { formatGateAmount, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import {
+    formatGateAmount,
+    gateUsdLeft,
+    isGatePaymentConfirming,
+    kycGateMode,
+    offersPayment,
+} from '@/features/paperwork-verification/kycGate'
 import { useKycGate } from '@/features/paperwork-verification/useKycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
@@ -50,12 +56,9 @@ interface ChecklistItem {
     onTap?: () => void
 }
 
-/** card or QR open: the row draws what the user said at signup they would pay with (older accounts never said) */
-const firstPaymentBubble = (
-    route: Exclude<OnboardingState['firstPaymentRoute'], 'none'>,
-    signupPaymentChannel: SignupPaymentChannel | null | undefined
-) =>
-    route === 'card' || (route !== 'qr' && signupPaymentChannel === 'card') ? CONCEPT_ICONS.card : CONCEPT_ICONS.qrPay
+/** card or QR open: the row leads with the QR only for a user who chose it at signup, and with the card otherwise */
+const firstPaymentBubble = (route: Exclude<OnboardingState['firstPaymentRoute'], 'none'>, choseQr: boolean) =>
+    route === 'qr' || (route !== 'card' && choseQr) ? CONCEPT_ICONS.qrPay : CONCEPT_ICONS.card
 
 const FIRST_PAYMENT_NOTE_KEY = {
     card_qr: 'firstPaymentCardNote',
@@ -169,7 +172,9 @@ const GettingStartedChecklist = ({
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
         const gated = gate !== null && idRow === 'start'
-        const gateMode = gate ? kycGateMode(gate) : null
+        // a person who chooses picks on the gate itself, so Home sends them there as it does for the payment
+        const gateChoice = offersPayment(gate?.choice)
+        const gateMode = gate ? (gateChoice ? 'payment' : kycGateMode(gate)) : null
         const gateAmount = gate ? formatGateAmount(gate, gate.requiredUsd) : ''
         const gateLeft = gate ? formatGateAmount(gate, gateUsdLeft(gate)) : ''
         const gatePartly = gated && gateMode === 'deposit' && gate.depositedUsd > 0
@@ -212,6 +217,8 @@ const GettingStartedChecklist = ({
             else if (verify === 'done' || verify === 'failed') openAddMoney()
             else openIdCheck()
         }
+        // a row that names the card's status is about the card, whatever the signup choice was
+        const choseQr = signupPaymentChannel === 'qr' && !cardWord
         const rows: ChecklistItem[] = [
             {
                 id: 'create-account',
@@ -225,11 +232,15 @@ const GettingStartedChecklist = ({
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
                 sub: gated
-                    ? gateMode === 'payment'
-                        ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
-                        : gatePartly
-                          ? t('verifyIdentityDepositMore', { left: gateLeft })
-                          : t('verifyIdentityDepositFirst', { amount: gateAmount })
+                    ? isGatePaymentConfirming(gate)
+                        ? t('verifyIdentityPaymentConfirming')
+                        : gateChoice
+                          ? t('verifyIdentityUnlockFirst')
+                          : gateMode === 'payment'
+                            ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
+                            : gatePartly
+                              ? t('verifyIdentityDepositMore', { left: gateLeft })
+                              : t('verifyIdentityDepositFirst', { amount: gateAmount })
                     : idRow === 'action_needed'
                       ? tKyc('actionNeeded')
                       : idRow === 'failed'
@@ -277,7 +288,7 @@ const GettingStartedChecklist = ({
         if (firstPaymentRoute === 'pending') {
             rows.push({
                 id: 'first-payment',
-                bubble: firstPaymentBubble('pending', signupPaymentChannel),
+                bubble: firstPaymentBubble('pending', choseQr),
                 label: t('firstPayment'),
                 sub: null,
                 done: false,
@@ -287,17 +298,17 @@ const GettingStartedChecklist = ({
             const route = firstPaymentRoute
             rows.push({
                 id: 'first-payment',
-                bubble: firstPaymentBubble(route, signupPaymentChannel),
+                bubble: firstPaymentBubble(route, choseQr),
                 label: t('firstPayment'),
                 sub: cardWord
                     ? t('rowStatus', { name: tRoot('card.entry.navTitle'), status: tRoot(STATUS_WORD_KEYS[cardWord]) })
                     : t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
-                    // The card's own flow funds its $10 in place, so with nothing in, a user the card is
-                    // open to goes to the card (Release 171 review round 2).
-                    if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
-                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    // With nothing in, the tap follows the row's icon. The card's own flow funds its $10 in
+                    // place (Release 171 review round 2); a QR needs money first.
+                    if (route === 'card' || (route === 'card_qr' && noMoney && !choseQr)) router.push('/card')
+                    else if (route === 'card_qr' && !noMoney) setIsChooserOpen(true)
                     else payByQr()
                 }),
             })

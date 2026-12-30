@@ -22,8 +22,9 @@ jest.mock('@/hooks/useSafeBack', () => ({
 }))
 
 const mockUseAuth = jest.fn()
+// /users/me answered in this session: the profile holds the saved accounts (profileAccountsStatus)
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => mockUseAuth(),
+    useAuth: () => ({ isUserConfirmed: true, isUserLive: true, ...mockUseAuth() }),
 }))
 
 const mockUseWallet = jest.fn()
@@ -311,8 +312,8 @@ describe('Rates & Fees tabs and sub-views', () => {
         mockQuery.tab = 'fees'
         renderPage()
 
-        expect(screen.getByText('USD · ACH')).toBeInTheDocument()
-        expect(screen.getByText('$20')).toBeInTheDocument()
+        expect(screen.getByText('To a US bank')).toBeInTheDocument()
+        expect(screen.getByText('+$20')).toBeInTheDocument()
         expect(screen.getByText('€0')).toBeInTheDocument()
         expect(screen.getByText('R$ 0.75')).toBeInTheDocument()
         expect(screen.getByText('0%')).toBeInTheDocument()

@@ -61,7 +61,8 @@ import {
 } from '@/features/setup/username-reservation'
 import { bindSignupDraft, discardSignupDraft, readSignupDraft } from '@/features/setup/signup-draft'
 import { AccountType } from '@/interfaces/interfaces'
-import { describeSignedUserOp, type BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
+import { formatUserOperationRequest, type UserOperation } from 'viem/account-abstraction'
+import { describeSignedUserOp, type BroadcastAttempt } from '@/hooks/wallet/spendBroadcast'
 import { readFromTap, takeWarmRead, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { prepareCallsOperation } from '@/hooks/wallet/smartSpendPreparation'
@@ -388,7 +389,7 @@ export const useZeroDev = () => {
                  *  proves pre-broadcast (an unsigned op cannot submit) — see
                  *  useSpendBundle's ceremony-rejection carve-out. Carries the
                  *  signed op, so a caller can find it on chain later. */
-                onBroadcastAttempt?: (userOp: BroadcastUserOp | null) => void
+                onBroadcastAttempt?: BroadcastAttempt
                 /** The Pay tap's warm-up: its nonce is used when it settled while the warm-up was
                  *  still usable for the client this send signs with (`takeWarmRead`). Pass it only for
                  *  the account's first op since the tap: an op sent in between spends that nonce. */
@@ -487,8 +488,14 @@ export const useZeroDev = () => {
                             throw refusal
                         }
                     }
-                    opts?.onBroadcastAttempt?.(
-                        describeSignedUserOp(client.account!, Number(chainId), preparedOp, signature)
+                    await opts?.onBroadcastAttempt?.(
+                        describeSignedUserOp(client.account!, Number(chainId), preparedOp, signature),
+                        () =>
+                            formatUserOperationRequest({
+                                ...preparedOp,
+                                sender: client.account!.address,
+                                signature,
+                            } as UserOperation)
                     )
                     return client.sendUserOperation({
                         ...preparedOp,

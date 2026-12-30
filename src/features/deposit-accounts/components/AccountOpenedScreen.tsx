@@ -17,20 +17,30 @@ import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
 import { trackIbanCopied } from '../analytics'
-import { EXAMPLE_AMOUNT, firstTransfer } from '../firstTransfer'
-import type { DepositAccountView } from '../types'
+import { EXAMPLE_AMOUNT, firstTransfer, ownerLivesAbroad } from '../firstTransfer'
+import { payersSubheadingKey } from '../payersSubheading'
+import type { DepositAccountView, DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { useResidenceIso2s } from '../useResidenceIso2s'
+
+/** The suggested first transfers, by the rail their step names: the line says when that transfer arrives. */
+const ARRIVAL_CORRIDOR: Partial<Record<string, DepositCorridor>> = { sepa: 'SEPA_EU', ach: 'ACH_US' }
 
 export function AccountOpenedScreen({ account, onContinue }: { account: DepositAccountView; onContinue: () => void }) {
-    const { t } = useDepositAccountCopy()
+    const { t, arrivalShort } = useDepositAccountCopy()
     const locale = useLocale()
     const common = useTranslations('common')
     const addMoney = useTranslations('addMoney')
     const celebrated = useRef(false)
     const [copied, setCopied] = useState(false)
-    const { currency, rules } = account
-    const transfer = firstTransfer(account)
+    const { currency, rules, reopened } = account
+    const abroad = ownerLivesAbroad(account, useResidenceIso2s())
+    const transfer = abroad || reopened ? undefined : firstTransfer(account)
     const iban = transfer?.iban
+    const corridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
+    // the USD line names wire, so an account that takes no wire gets no line
+    const arrivalCorridor =
+        corridor === 'ACH_US' && !account.instructions?.paymentRails.includes('wire') ? undefined : corridor
     const fee =
         transfer && rules?.feePercent
             ? addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })
@@ -42,7 +52,12 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
         shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.4 } })
     }, [])
 
-    const heading = t('opened.heading', { currency })
+    // with new details it can be a new account: the provider did not reopen the old one
+    const heading = t(reopened === 'same-details' ? 'opened.reopened' : 'opened.heading', { currency })
+    // whoever paid into the old account has its details: whether they still work comes before anything else
+    const body = reopened
+        ? t(reopened === 'same-details' ? 'opened.sameDetails' : 'opened.newDetails')
+        : t(abroad && rules ? payersSubheadingKey(rules) : 'opened.body')
     // A bare dollar sign can mean pesos in the Spanish locales.
     const amount = {
         amount:
@@ -86,6 +101,9 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                                 },
                             ]}
                         />
+                        {arrivalCorridor && (
+                            <p className="text-body-s text-foreground-secondary">{arrivalShort(arrivalCorridor)}</p>
+                        )}
                         {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
                     </div>
                 ) : (
@@ -98,7 +116,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                         <TitleBlock
                             size="s"
                             title={<h1 data-testid="account-opened">{heading}</h1>}
-                            description={t('opened.body')}
+                            description={body}
                         />
                     </>
                 )}

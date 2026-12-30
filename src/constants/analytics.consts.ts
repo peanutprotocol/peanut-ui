@@ -193,6 +193,10 @@ export const ANALYTICS_EVENTS = {
     // The funnel had a start and a failure and no success, so nothing could
     // answer "how many taps became an account".
     DEPOSIT_ACCOUNT_CLAIMED: 'deposit_account_claimed',
+    DEPOSIT_ACCOUNT_PAYMENT_VIEWED: 'deposit_account_payment_viewed',
+    DEPOSIT_ACCOUNT_PAYMENT_TAPPED: 'deposit_account_payment_tapped',
+    DEPOSIT_ACCOUNT_PAYMENT_SUBMITTED: 'deposit_account_payment_submitted',
+    DEPOSIT_ACCOUNT_PAYMENT_ENDED: 'deposit_account_payment_ended',
     // The provider review two corridors wait on: asked for, and granted.
     DEPOSIT_ACCOUNT_ENDORSEMENT_REQUESTED: 'deposit_account_endorsement_requested',
     DEPOSIT_ACCOUNT_ENDORSEMENT_APPROVED: 'deposit_account_endorsement_approved',
@@ -457,6 +461,13 @@ export const ANALYTICS_EVENTS = {
     REQUEST_PAY_ADD_MONEY_CAME_BACK_FUNDED: 'request_pay_add_money_came_back_funded',
     REQUEST_PAY_ADD_MONEY_METHOD_PICKED: 'request_pay_add_money_method_picked',
     // the same on Contribute to a pot's short balance (TASK-25467): the amount is the contribution
+    BANK_ACCOUNT_ADD_MONEY_DRAWER_OPENED: 'bank_account_add_money_drawer_opened',
+    BANK_ACCOUNT_ADD_MONEY_DRAWER_CLOSED: 'bank_account_add_money_drawer_closed',
+    BANK_ACCOUNT_ADD_MONEY_NETWORK_PICKED: 'bank_account_add_money_network_picked',
+    BANK_ACCOUNT_ADD_MONEY_RAIL_PICKED: 'bank_account_add_money_rail_picked',
+    BANK_ACCOUNT_ADD_MONEY_VERIFY_TAPPED: 'bank_account_add_money_verify_tapped',
+    BANK_ACCOUNT_ADD_MONEY_CAME_BACK_FUNDED: 'bank_account_add_money_came_back_funded',
+    BANK_ACCOUNT_ADD_MONEY_METHOD_PICKED: 'bank_account_add_money_method_picked',
     POT_ADD_MONEY_DRAWER_OPENED: 'pot_add_money_drawer_opened',
     POT_ADD_MONEY_DRAWER_CLOSED: 'pot_add_money_drawer_closed',
     POT_ADD_MONEY_NETWORK_PICKED: 'pot_add_money_network_picked',

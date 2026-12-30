@@ -1,7 +1,7 @@
 import { depositGateView } from './depositGate'
 import { isClaimable, isShareable } from './rails'
 import type { DepositAccountScreen } from './params'
-import type { ClaimableCorridor, DepositAccountView, DepositRail } from './types'
+import type { ClaimableCorridor, DepositAccountView, DepositRail, ExtraAccountPayment } from './types'
 import type { GateState } from '@/utils/capability-gate'
 
 /**
@@ -66,10 +66,22 @@ export function resolveScreen(
      * now. Without it the claim step would be offered to a user over the
      * account cap, or to one whose provider review has not come back.
      */
-    terms?: ClaimableCorridor
+    terms?: ClaimableCorridor,
+    /** this account's payment, while it goes on (`unfinishedPayment`) */
+    payment?: ExtraAccountPayment
 ): DepositAccountScreen {
     const { claimable } = depositGateView(gate, terms)
     const held = isHeld(account)
+
+    // Paying needs something to pay for: an account that costs money, or more months of one the user holds. A
+    // payment that goes on keeps its screen whatever is on offer now.
+    const paysToOpen = !held && isClaimable(rail) && claimable && !!terms?.extra && !terms.paused?.switchingOn
+    if (requested === 'pay') {
+        if (payment || paysToOpen || (held && account?.paid?.renewal)) return 'pay'
+        return resolveScreen('details', rail, account, gate, terms)
+    }
+    // the price is the one thing to decide. With a free swap beside it, the claim step offers both.
+    if (paysToOpen && !terms?.swapFrom && requested !== 'list') return 'pay'
 
     if (requested === 'claim') {
         // nothing to claim: the corridor does not offer an account, the gate

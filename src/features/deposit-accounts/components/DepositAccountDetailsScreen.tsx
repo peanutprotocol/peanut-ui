@@ -10,8 +10,11 @@ import NavHeader from '@/components/Global/NavHeader'
 import { setStuckAccountDetailsActive } from '@/features/stuck-detector/signalStore'
 import type { DepositAccountView, DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { AccountClosingLine } from './AccountClosingLine'
 import { DepositAccountDetailsBody } from './DepositAccountDetailsBody'
 import { DepositShareActions } from './DepositShareActions'
+import { NewDetailsNotice } from './NewDetailsNotice'
+import { PaidAccountLine } from './PaidAccountLine'
 
 /**
  * Screen 2 — the user's own view of one account.
@@ -28,6 +31,7 @@ export function DepositAccountDetailsScreen({
     canShare,
     onBack,
     onRetry,
+    onRenew,
     onContactSupport,
 }: {
     rail: DepositRail
@@ -38,6 +42,8 @@ export function DepositAccountDetailsScreen({
     canShare: boolean
     onBack: () => void
     onRetry: () => void
+    /** goes on to the payment for more months of a paid account */
+    onRenew?: () => void
     /** revoked details have no self-service fix — this is the only way out */
     onContactSupport: () => void
 }) {
@@ -113,9 +119,13 @@ export function DepositAccountDetailsScreen({
         <PageStack>
             <NavHeader title={t('title')} onPrev={onBack} />
             <DepositAccountDetailsBody rail={rail} account={account} userName={userName} />
+            {/* right above the buttons that send them */}
+            {account.reopened === 'new-details' && <NewDetailsNotice />}
 
             {/* Keep both sharing actions behind the same eligibility check. */}
             {canShare && <DepositShareActions rail={rail} account={account} userName={userName} />}
+            {account.paid && <PaidAccountLine paid={account.paid} onRenew={onRenew} />}
+            <AccountClosingLine account={account} />
         </PageStack>
     )
 }

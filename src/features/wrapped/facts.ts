@@ -1,5 +1,6 @@
 import { validatePixKey } from '@/utils/withdraw.utils'
 import { addressCountryAlpha2 } from '@/components/AddWithdraw/bank-corridors'
+import { WRAPPED_BADGE } from '@/constants/badges.consts'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import {
     dedupeHistoryEntriesByUuid,
@@ -7,6 +8,7 @@ import {
     isTestTransaction,
     type HistoryEntry,
 } from '@/utils/history.utils'
+import { ENTRY_END, YEAR_END } from './season'
 
 /** The signed-in user's 2026 recap. No amounts, names or ids leave this module. */
 export interface WrappedFacts {
@@ -37,7 +39,7 @@ export type WrappedProfile = Pick<IUserProfile, 'invitedBy' | 'invitesSent'> & {
 }
 
 export const YEAR_START = Date.UTC(2026, 0, 1)
-export const YEAR_END = Date.UTC(2027, 0, 1)
+export const LAST_DAY = Date.UTC(2026, 11, 31)
 
 const COMPLETED = new Set<string>([
     'COMPLETED',
@@ -162,7 +164,7 @@ function classify(entry: HistoryEntry, viewerId: string): Row | null {
     return null
 }
 
-// Requires a complete feed. Count only completed activity in UTC 2026.
+// Requires a complete feed. Count only completed activity in 2026, by UTC day.
 export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedProfile, asOf = Date.now()): WrappedFacts {
     const viewerId = profile.user.userId
     const months = Array<number>(12).fill(0)
@@ -183,7 +185,8 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
             if (seen.has(row.key)) return
             seen.add(row.key)
         }
-        const date = new Date(timestamp)
+        // The hours between UTC midnight and YEAR_END belong to December 31.
+        const date = new Date(Math.min(timeOf(timestamp), LAST_DAY))
         const day = date.toISOString().slice(0, 10)
         total++
         months[date.getUTCMonth()]++
@@ -247,9 +250,9 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
 
     const peers = new Set([...sentTo, ...receivedFrom])
     const joinedThisYear = inYear(profile.user.createdAt)
-    // invitesSent has no join dates. We only know the year if the inviter joined and we read the list in 2026.
+    // invitesSent has no join dates, so only a 2026 member's friends count, and a few who join in January count too.
     const joins =
-        joinedThisYear && asOf >= YEAR_START && asOf < YEAR_END
+        joinedThisYear && asOf >= YEAR_START && asOf < ENTRY_END
             ? profile.invitesSent.filter((invite) => !!invite.inviteeUsername).length
             : 0
 
@@ -273,8 +276,13 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         joins,
         // the api sends invitedBy only for a personal invite, never for a system code
         invited: !!profile.invitedBy,
+        // a Wrapped badge comes out of these facts, so it must not change them
         badges: (profile.user.badges ?? []).filter(
-            (b) => b.isVisible !== false && b.code !== BETA_BADGE && inYear(b.earnedAt)
+            (b) =>
+                b.isVisible !== false &&
+                b.code !== BETA_BADGE &&
+                !b.code.startsWith(WRAPPED_BADGE) &&
+                inYear(b.earnedAt)
         ).length,
         joinedThisYear,
     }

@@ -1,5 +1,5 @@
 import type { paths } from '@/types/api.generated'
-import { bool, list, narrow, nullable, optional, record, text, type Narrowed } from '@/utils/json-shape'
+import { bool, finite, list, narrow, nullable, optional, record, text, type Narrowed } from '@/utils/json-shape'
 
 type DepositAccountsResponse = paths['/users/deposit-accounts']['get']['responses'][200]['content']['application/json']
 
@@ -19,6 +19,7 @@ export type DepositAccountsBody = Omit<
 }
 
 const MONEY = record({ amount: text, currency: text })
+const PRICE = record({ priceUsd: finite, months: finite })
 
 // absent on an API before rules; when present, every rule the rule lines read
 const RULES = optional(
@@ -48,6 +49,7 @@ const BODY = record({
             status: text,
             matching: record({ sender: text, nameOnAccount: optional(text) }),
             instructions: optional(record({ accountHolderName: optional(text), paymentRails: list(text) })),
+            paid: optional(record({ until: text, renewal: optional(PRICE) })),
             rules: RULES,
         })
     ),
@@ -62,11 +64,19 @@ const BODY = record({
                     matching: record({ sender: text }),
                     rules: RULES,
                     requirements: optional(record({ issues: optional(list(text)) })),
+                    paused: optional(record({ since: text, reason: text })),
                 })
             )
         )
     ),
     unavailable: optional(nullable(list(record({ railId: text, reason: text })))),
+    // absent while paid accounts are off
+    extraAccounts: optional(
+        record({
+            offer: optional(record({ priceUsd: finite, months: finite, left: finite })),
+            payments: list(record({ method: text, currency: text, status: text, amountUsd: finite, chargeId: text })),
+        })
+    ),
 })
 
 /**

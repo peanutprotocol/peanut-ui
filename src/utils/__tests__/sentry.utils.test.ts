@@ -398,6 +398,21 @@ describe('fetchWithSentry — a failing read reports once per window', () => {
         await fetchWithSentry('https://api.peanut.me/rain/cards/funding')
         expect(Sentry.captureMessage).toHaveBeenCalledTimes(1)
     })
+
+    it('does not report a deposit address that has received nothing yet', async () => {
+        global.fetch = jest.fn().mockResolvedValue(failing(404, { error: 'No update found for given deposit address' }))
+        await fetchWithSentry('https://api.peanut.me/rhino/status/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')
+        expect(Sentry.captureMessage).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['any other 404', 404, 'Not Found'],
+        ['a gateway error', 502, 'No update found for given deposit address'],
+    ])('still reports %s on the deposit status route', async (_, status, error) => {
+        global.fetch = jest.fn().mockResolvedValue(failing(status, { error }))
+        await fetchWithSentry('https://api.peanut.me/rhino/status/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')
+        expect(Sentry.captureMessage).toHaveBeenCalledTimes(1)
+    })
 })
 
 describe('sanitizeRequestBody', () => {

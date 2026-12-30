@@ -35,6 +35,7 @@ let mockUser: {
     user?: { isActivated?: boolean; userId?: string }
     signupPreferences?: { fundingChannel: string; paymentChannel: string } | null
     signupIntents?: { bank: boolean; card: boolean; local: boolean; qr: boolean }
+    kycDepositGate?: { required: boolean; requiredUsd: number; depositedUsd: number; paidUsd?: number }
 } | null = null
 let mockHasCardAccess: boolean | undefined = false
 let mockDisableCardPromotion = false
@@ -295,11 +296,23 @@ describe('ActivationCTAs — the Verify row starts the ID check in place', () =>
 describe('ActivationCTAs — an ID check that ended on a final decision', () => {
     const FAILED: OnboardingState = { ...NEW_USER, verify: 'failed', firstPaymentRoute: 'none' }
 
+    it('shows the red stop sign, not the country card’s globe', () => {
+        const { container } = render(<ActivationCTAs onboarding={FAILED} />)
+        expect(container.querySelector('.lucide-ban')).toBeInTheDocument()
+        expect(container.querySelector('.bg-background-icon-bubble-red')).toBeInTheDocument()
+    })
+
     it('replaces the checklist with the one card: the documents were not accepted', () => {
         render(<ActivationCTAs onboarding={FAILED} />)
         expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
         expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         expect(screen.queryByText('getting-started-checklist')).not.toBeInTheDocument()
+    })
+
+    it('says how to get the unlock payment back to somebody who paid it', () => {
+        mockUser = { ...mockUser, kycDepositGate: { required: false, requiredUsd: 10, depositedUsd: 0, paidUsd: 10 } }
+        render(<ActivationCTAs onboarding={FAILED} />)
+        expect(screen.getByText(/You paid \$10 to Peanut\. Ask support for a refund\./)).toBeInTheDocument()
     })
 
     it('its button opens support with the context, never a new ID check', () => {

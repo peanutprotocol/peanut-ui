@@ -1,16 +1,29 @@
 'use client'
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { useBackHandler } from '@/hooks/useBackHandler'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { WishPicker } from './WishPicker'
 import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
-import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
-import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
+import { LAST_DAY, YEAR_START, type WrappedFacts } from './facts'
+import {
+    collect,
+    duration,
+    identity,
+    isMoment,
+    roles,
+    story,
+    wishArt,
+    type Moment,
+    type Role,
+    type Scene,
+} from './story'
 import { initial, transition, type Card } from './journey'
 import { Toss } from './Toss'
 import { useSoundtrack } from './useSoundtrack'
@@ -18,6 +31,7 @@ import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { shootStarConfetti } from '@/utils/confetti'
 import { Decal, Mark } from './Artwork'
 import { HighlightsScreen } from './HighlightsScreen'
+import { ReceiptScreen } from './ReceiptScreen'
 import { Album } from './AlbumScreen'
 import { Roles, Awards } from './ChatScreen'
 import { StickerFlickScreen, AvatarPicker, type Design } from './StickerFlickScreen'
@@ -27,9 +41,9 @@ import styles from './wrapped.module.css'
 const tones = ['sky', 'mint', 'gold', 'pink', 'lilac']
 const welcomeTones: Partial<Record<Scene, number>> = { debut: 2, wish: 4, toss: 0, hello: 2 }
 
-function stepLabel(scene: Scene, book: boolean, skipGame: boolean) {
+function stepLabel(scene: Scene, book: boolean, skipPage: boolean) {
     if (book) return 'toss'
-    if (scene === 'role' || scene === 'wish' || skipGame) return 'skip'
+    if (scene === 'role' || scene === 'wish' || skipPage) return 'skip'
     if (scene === 'toss') return 'makePoster'
     if (scene === 'quiz') return 'reveal'
     return 'next'
@@ -42,13 +56,34 @@ function action(type: 'start' | 'preview' | 'share' | 'save' | 'finish') {
 
 function dateRange(locale: string) {
     const format = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    return { start: format.format(YEAR_START), end: format.format(Math.min(Date.now(), YEAR_END - 1)) }
+    const now = new Date()
+    // "up to now" is the device's date, so it never names tomorrow; past the year it stops at Dec 31
+    const end =
+        now.getFullYear() > new Date(YEAR_START).getUTCFullYear()
+            ? format.format(LAST_DAY)
+            : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(now)
+    return { start: format.format(YEAR_START), end }
 }
 
-export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
+export function Story({
+    facts,
+    avatar,
+    badge,
+    exit,
+    onOpen,
+    onFinish,
+}: {
+    facts: WrappedFacts
+    avatar: string | null
+    badge?: Moment
+    exit: () => void
+    onOpen?: () => void
+    onFinish?: () => void
+}) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
-    const [range] = useState(() => dateRange(locale))
+    // The active locale can arrive after the first render.
+    const range = useMemo(() => dateRange(locale), [locale])
     const [state, dispatch] = useReducer(transition, initial)
     const { scene, playing, panel, role, wish } = state
     const slides = story(facts, role)
@@ -80,7 +115,27 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         }
         lastPreview.current = state.card
     }, [scene, state.card])
+    const printing = scene === 'banana' && state.print !== 'done'
+    const book = panel === 'book' || scene === 'album'
+    const toss = scene === 'toss'
+    const step = stepLabel(scene, book, printing || (toss && short && !state.completed))
+    const sceneRef = useRef<HTMLDivElement>(null)
+    // Skip turns into Make poster within the toss scene, so the step is part of what changed
+    const focusKey = `${panel}:${scene}:${step}`
+    const focusedFor = useRef(focusKey)
+    useEffect(() => {
+        // the first frame keeps the focus the page gave it
+        if (focusedFor.current === focusKey) return
+        focusedFor.current = focusKey
+        // The control that changed the scene unmounted with it; without this, focus drops to the page top.
+        if (document.activeElement === document.body) sceneRef.current?.focus({ preventScroll: true })
+    }, [focusKey])
     const final = scene === 'final'
+    // From the step before the last page (the wish can be skipped straight to it), so the badge is there when it opens.
+    const finishing = scene === 'wish' || toss || final || scene === 'hello'
+    useEffect(() => {
+        if (finishing) onFinish?.()
+    }, [finishing, onFinish])
     const toneIndex = short ? (welcomeTones[scene] ?? index) : final ? 3 : index
     const tone = tones[(toneIndex + color) % tones.length]
     const paint = () => setColor((c) => c + 1)
@@ -88,18 +143,20 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const running = playing && panel === 'story' && !!delay
     const sound = useSoundtrack(scene, running)
     const { play: cue } = sound
+    const finishReceipt = useCallback(() => dispatch({ type: 'printed' }), [])
     const pop = useCallback(() => {
         cue('hit')
     }, [cue])
     const first = slides[1]
     const start = useCallback(() => {
         action('start')
+        onOpen?.()
         dispatch({
             type: 'go',
             scene: first,
             play: !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         })
-    }, [first])
+    }, [first, onOpen])
     const nextScene = slides[index + 1]
     useEffect(() => {
         const hide = () => {
@@ -112,10 +169,10 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         return () => document.removeEventListener('visibilitychange', hide)
     }, [])
     useEffect(() => {
-        if (!running) return
+        if (!running || printing) return
         const timer = window.setTimeout(() => dispatch({ type: 'go', scene: nextScene }), delay)
         return () => window.clearTimeout(timer)
-    }, [running, delay, scene, nextScene])
+    }, [running, printing, delay, scene, nextScene])
     const go = (destination: Scene, play = playing) => {
         if (destination === 'gift') {
             setCustom(undefined)
@@ -127,6 +184,10 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         dispatch({ type: 'go', scene: destination, play })
     }
     const next = (correct = false) => {
+        if (printing) {
+            finishReceipt()
+            return
+        }
         if (scene === 'wish') {
             action('finish')
             dispatch({ type: 'wish' })
@@ -148,6 +209,10 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         dispatch({ type: 'preview', card })
     }
     const close = () => dispatch({ type: 'close' })
+    useBackHandler(() => {
+        close()
+        return true
+    }, panel !== 'story')
     if (preview && state.card)
         return (
             <PosterScreen
@@ -166,13 +231,11 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     if (scene === 'hello') share = wishDesign
     else if (final) share = design.moment
     else if (scene === 'stamps' && facts.countries.length <= 16) share = 'stamps'
-    else if (isMoment(scene) && (!short || (scene !== 'class' && scene !== 'debut'))) share = scene
+    else if (isMoment(scene) && !printing && (!short || (scene !== 'class' && scene !== 'debut'))) share = scene
     const nextIcon = scene === 'hello' ? 'retry' : final ? 'trophy' : 'chevron-right'
     const nextLabel = scene === 'hello' ? 'again' : final ? 'awards' : 'next'
-    const book = panel === 'book' || scene === 'album'
     const manual = panel !== 'story'
-    const toss = scene === 'toss'
-    const play = toss ? !frozeGame : playing
+    const play = toss ? !frozeGame : printing ? state.print === 'running' : playing
     const main = () => {
         if (panel === 'avatar')
             return (
@@ -196,7 +259,14 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     }}
                 />
             )
-        if (scene === 'hello') return <WishScreen {...wishDesign} />
+        // a short story ends here, without the final page that names the badge
+        if (scene === 'hello')
+            return (
+                <>
+                    <WishScreen {...wishDesign} />
+                    {badge && <p>{t('titleOnProfile', { title: t(`title.${badge}`) })}</p>}
+                </>
+            )
         if (scene === 'role')
             return (
                 <Roles
@@ -233,6 +303,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     design={design}
                     highlights={slides.filter(isMoment)}
                     finished={state.completed}
+                    badge={badge}
                     change={(d) => {
                         sound.play('pop')
                         setCustom(d)
@@ -243,6 +314,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             )
         if (scene === 'awards')
             return <Awards trophyRef={trophyButton} question={question} setQuestion={setQuestion} show={show} />
+        if (scene === 'banana')
+            return <ReceiptScreen facts={facts} print={state.print} onPrinted={finishReceipt} synth={sound.synth} />
         return <HighlightsScreen scene={scene} facts={facts} advance={next} guessed={guessed} />
     }
     return (
@@ -251,6 +324,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             data-private
             data-sentry-mask
             data-tone={tone}
+            data-printing={printing}
             aria-label={t('year')}
             onPointerDownCapture={sound.unlock}
             onKeyDownCapture={sound.unlock}
@@ -272,7 +346,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                 variant="ghost"
                                 shape="square"
                                 onClick={() =>
-                                    toss ? freezeGame(!frozeGame) : dispatch({ type: playing ? 'pause' : 'play' })
+                                    toss ? freezeGame(!frozeGame) : dispatch({ type: play ? 'pause' : 'play' })
                                 }
                             >
                                 {play ? <Pause size={18} /> : <Play size={18} />}
@@ -303,6 +377,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             <div className="flex min-h-0 w-full flex-1 flex-col" aria-live="polite">
                 <div
                     key={panel + scene}
+                    ref={sceneRef}
+                    tabIndex={-1}
                     className={styles.scene}
                     data-playing={running}
                     data-scene={manual ? panel : scene}
@@ -350,16 +426,25 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                         {t('share')}
                                     </Button>
                                 )}
-                                <Button
-                                    disabled={state.holding}
-                                    variant={share ? 'secondary' : 'primary'}
-                                    onClick={() => next()}
-                                    aria-label={share ? t(nextLabel) : undefined}
-                                    shape={share ? 'square' : 'default'}
-                                    icon={share ? nextIcon : undefined}
-                                >
-                                    {!share && t(stepLabel(scene, book, toss && short && !state.completed))}
-                                </Button>
+                                {!share && step === 'skip' ? (
+                                    // the row stretches its second button: Skip keeps its own tap area, centred where Next sat
+                                    <div className="flex flex-1 justify-center">
+                                        <LinkButton disabled={state.holding} onClick={() => next()}>
+                                            {t('skip')}
+                                        </LinkButton>
+                                    </div>
+                                ) : (
+                                    <Button
+                                        disabled={state.holding}
+                                        variant={share ? 'secondary' : 'primary'}
+                                        onClick={() => next()}
+                                        aria-label={share ? t(nextLabel) : undefined}
+                                        shape={share ? 'square' : 'default'}
+                                        icon={share ? nextIcon : undefined}
+                                    >
+                                        {!share && t(step)}
+                                    </Button>
+                                )}
                             </>
                         )}
                     </div>

@@ -11,6 +11,7 @@ export const RESIDENCE_STICKER_DIR = '/residence-stickers'
  * Art generated, never drawn in code. The first 20 approved by Konrad, 2026-11-15
  * (TASK-24899). Aleks picked CN, HK, TW, JP, SG and MY on 2026-12-14 (TASK-25995).
  * Konrad approved the expanded 50-country set on 2026-12-22 (TASK-25314).
+ * Aleks picked PA, KZ, CR, CZ, GR and MK on 2026-12-28 (TASK-26132).
  */
 export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> = {
     AR: ['ar-mate.webp', 'ar-sol.webp', 'ar-alfajor.webp'],
@@ -63,6 +64,12 @@ export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> =
     UA: ['ua-kyiv-cake.webp', 'ua-chestnut-blossom.webp', 'ua-bandura.webp'],
     RU: ['ru-samovar.webp', 'ru-baikal-seal.webp', 'ru-balalaika.webp'],
     EC: ['ec-blue-footed-booby.webp', 'ec-paja-toquilla-hat.webp', 'ec-bolon-de-verde.webp'],
+    PA: ['pa-barco-canal.webp', 'pa-rana-dorada.webp', 'pa-diablo-rojo.webp'],
+    KZ: ['kz-saiga.webp', 'kz-baursak.webp', 'kz-kiiz-ui.webp'],
+    CR: ['cr-perezoso.webp', 'cr-carreta.webp', 'cr-chorreador.webp'],
+    CZ: ['cz-orloj.webp', 'cz-lev.webp', 'cz-kolac.webp'],
+    GR: ['gr-amforeas.webp', 'gr-gyros.webp', 'gr-anemomylos.webp'],
+    MK: ['mk-ajvar.webp', 'mk-ris.webp', 'mk-makedonium.webp'],
 }
 
 export function residenceStickerSrc(file: string): string {

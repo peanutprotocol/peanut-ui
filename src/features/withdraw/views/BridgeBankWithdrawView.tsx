@@ -1,6 +1,7 @@
 'use client'
 
 import NavHeader from '@/components/Global/NavHeader'
+import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { useReturnTo } from '@/hooks/useSafeBack'
 import PaymentSuccessView from '@/features/payments/shared/components/PaymentSuccessView'
 import { PaymentConfirmingView } from '@/features/payments/shared/components/PaymentConfirmingView'
@@ -89,6 +90,7 @@ export default function BridgeBankWithdrawView() {
             ? undefined
             : Math.min(Number(formatUnits(flow.spendableBalance, PEANUT_WALLET_TOKEN_DECIMALS)), amountUsd)
 
+    if (flow.savedAccountReadFailed) return <BackendErrorScreen reason="fetch_error" />
     if (!bankAccount || !flow.payout) {
         return null
     }
@@ -151,6 +153,7 @@ export default function BridgeBankWithdrawView() {
                     isLoading={flow.isLoading}
                     isSubmitReady={flow.isSubmitReady}
                     error={flow.error}
+                    isFeeChange={flow.isFeeChange}
                     balanceErrorMessage={flow.balanceErrorMessage}
                     referenceSpec={flow.referenceSpec}
                     payoutNoteKey={flow.payoutNoteKey}
@@ -160,6 +163,7 @@ export default function BridgeBankWithdrawView() {
                     onReferenceChange={flow.setReference}
                     onSubmit={flow.handleCreateAndInitiateOfframp}
                     onRetryQuote={flow.retryQuote}
+                    onChangeAmount={flow.onChangeAmount}
                     onAddBankAccountAgain={flow.onAddBankAccountAgain}
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
@@ -192,7 +196,7 @@ export default function BridgeBankWithdrawView() {
                 })}
                 onComplete={() => {
                     flow.hideTos()
-                    flow.handleCreateAndInitiateOfframp()
+                    flow.resumeAfterTos()
                 }}
                 onSkip={flow.hideTos}
             />

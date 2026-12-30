@@ -2,6 +2,8 @@
 
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
 import { Section } from '@/components/0_Bruddle/Section'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntry, useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { useTransactionDetailsDrawer } from '@/hooks/useTransactionDetailsDrawer'
@@ -14,8 +16,7 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { twMerge } from '@/utils/tw'
-import Card from '../Global/Card'
-import { type CardPosition, getCardPosition } from '../Global/Card/card.utils'
+import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
 import { KycStatusItem, isKycStatusItem, type KycHistoryEntry } from '../Kyc/KycStatusItem'
 import { buildKycHistoryEntry } from '@/utils/kyc-grouping.utils'
@@ -64,6 +65,7 @@ const HomeHistory = ({
     activityAction?: React.ReactNode
 }) => {
     const t = useTranslations('home.history')
+    const tCommon = useTranslations('common')
     const { user } = useAuth()
     // one `?tx=` subscription for the whole widget — rows are memo'd and get
     // isSelected/open/close as props (see useTransactionDetailsDrawer)
@@ -76,6 +78,7 @@ const HomeHistory = ({
         isLoading,
         isError,
         error,
+        refetch,
     } = useTransactionHistory({
         mode: 'latest',
         limit: RECENT_ACTIVITY_FETCH_LIMIT,
@@ -309,16 +312,24 @@ const HomeHistory = ({
         return m
     }, [combinedEntries])
 
+    const activityHeader = !isViewingOwnHistory ? (
+        <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
+    ) : (
+        <ActivityHeading action={activityAction} />
+    )
+
     // show loading state
     if (isLoading) {
+        // a pre-activation user usually has no activity: 5 rows that then vanish would shrink the page
+        if (hideEmptyState && isViewingOwnHistory) return null
+        // the loaded header and spacing, so the rows do not drop when data lands; the link works before it does
         return (
-            <Section title={t('activity')}>
-                <div className="flex flex-col">
-                    {Array.from({ length: 5 }).map((_, index) => (
-                        <HistorySkeleton key={index} position={getCardPosition(index, 5)} />
-                    ))}
-                </div>
-            </Section>
+            <div
+                className={twMerge('mx-auto space-y-3 w-full md:space-y-3 md:max-w-2xl', isLoggedIn ? 'pb-4' : 'pb-0')}
+            >
+                {activityHeader}
+                <SkeletonList count={5} body trailing />
+            </div>
         )
     }
 
@@ -336,6 +347,7 @@ const HomeHistory = ({
             console.error(error)
             Sentry.captureException(error)
         }
+        // a failed refresh lands here too: the saved rows give way to this card (Kush, 29 Dec)
         return (
             <Section title={t('activity')} className="mx-auto mt-6 w-full gap-3 md:max-w-2xl">
                 <EmptyState
@@ -343,6 +355,11 @@ const HomeHistory = ({
                     iconColor="red"
                     title={isNetworkError ? t('networkErrorTitle') : t('errorTitle')}
                     description={isNetworkError ? t('networkErrorDescription') : t('errorDescription')}
+                    cta={
+                        <LinkButton onClick={() => void refetch()} data-testid="home-history-retry">
+                            {tCommon('tryAgain')}
+                        </LinkButton>
+                    }
                 />
             </Section>
         )
@@ -432,11 +449,7 @@ const HomeHistory = ({
                     </div>
                 </>
             )}
-            {!isViewingOwnHistory ? (
-                <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
-            ) : (
-                <ActivityHeading action={activityAction} />
-            )}
+            {activityHeader}
             {/* container for the transaction cards */}
             <div className="h-full w-full">
                 {/* map over the latest entries and render transactioncard */}
@@ -495,16 +508,3 @@ const HomeHistory = ({
 }
 
 export default HomeHistory
-
-export const HistorySkeleton = ({ position }: { position: CardPosition }) => {
-    return (
-        // p-4 matches ListItem row height so content doesn't jump on load
-        <Card position={position} className="flex items-center justify-between gap-3 p-4">
-            <div className="h-8 w-8 min-w-8 animate-pulse rounded-full bg-background-skeleton" />
-            <div className="space-y-2 w-full">
-                <div className="h-4.5 w-full animate-pulse rounded-full bg-background-skeleton" />
-                <div className="h-3 w-1/3 animate-pulse rounded-full bg-background-skeleton" />
-            </div>
-        </Card>
-    )
-}

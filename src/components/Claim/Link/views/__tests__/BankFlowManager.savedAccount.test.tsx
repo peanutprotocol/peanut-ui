@@ -47,7 +47,10 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
 
 // --- the account under test is injected through the saved-accounts hook
 let mockSavedAccounts: any[] = []
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => mockSavedAccounts }))
+jest.mock('@/hooks/useSavedAccounts', () => ({
+    __esModule: true,
+    default: () => ({ status: 'ready', accounts: mockSavedAccounts }),
+}))
 jest.mock('@/components/Common/SavedAccountsView', () => ({
     __esModule: true,
     default: (props: any) => (
@@ -121,6 +124,9 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
 }))
 
 // --- everything else the view imports but this path never exercises
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: () => ({ options: [], isReady: true, applyFreshFee: jest.fn() }),
+}))
 jest.mock('@/hooks/useDetermineBankClaimType', () => ({
     BankClaimType: {
         GuestBankClaim: 'guest-bank-claim',

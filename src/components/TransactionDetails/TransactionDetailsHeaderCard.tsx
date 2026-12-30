@@ -52,6 +52,8 @@ interface TransactionDetailsHeaderCardProps {
     transactionType?: TransactionType
     refundOf?: RefundedPayment
     avatarUrl?: string
+    /** Peanut itself is the other side: its mark leads. */
+    isPeanut?: boolean
     /** Rain-enriched merchant brand logo for a card spend. Shown when there is
      *  no `avatarUrl`; the generic card badge is the fallback. */
     merchantLogo?: string | null
@@ -254,6 +256,7 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
     transactionType,
     refundOf,
     avatarUrl,
+    isPeanut,
     merchantLogo,
     person,
     isPeer,
@@ -314,6 +317,7 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
             isLinkTransaction={isLinkTransaction}
             transactionType={typeForAvatar}
             refundOf={refundOf}
+            isPeanut={isPeanut}
             status={status}
             size="xl"
             countryCode={countryCode}

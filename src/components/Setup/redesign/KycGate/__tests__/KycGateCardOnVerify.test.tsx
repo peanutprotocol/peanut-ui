@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import enMessages from '@/i18n/app/messages/en.json'
@@ -48,14 +49,17 @@ const OFFERED: KycGate = { required: true, mode: 'deposit', requiredUsd: 10, dep
 const onUrlUpdate = jest.fn<void, [UrlUpdateEvent]>()
 
 function show(searchParams = '', first = OFFERED) {
+    const queryClient = new QueryClient()
     const ui = (gate: KycGate) => (
-        <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
-            <NextIntlClientProvider locale="en" messages={enMessages}>
-                <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
-                    <KycGateOnVerify gate={gate} onExit={jest.fn()} />
-                </NuqsTestingAdapter>
-            </NextIntlClientProvider>
-        </AppLocaleContext.Provider>
+        <QueryClientProvider client={queryClient}>
+            <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
+                <NextIntlClientProvider locale="en" messages={enMessages}>
+                    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+                        <KycGateOnVerify gate={gate} onExit={jest.fn()} />
+                    </NuqsTestingAdapter>
+                </NextIntlClientProvider>
+            </AppLocaleContext.Provider>
+        </QueryClientProvider>
     )
     const view = render(ui(first))
     return { setGate: (gate: KycGate) => view.rerender(ui(gate)) }

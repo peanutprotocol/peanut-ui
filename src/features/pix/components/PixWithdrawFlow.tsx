@@ -124,6 +124,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         availableSpendableBalance,
         isSpendableBalanceReady,
         isSpendableBalanceSettled,
+        spendableBalanceState,
+        retryBalance,
     } = useWallet()
     // The amount as typed, in the denomination it was typed in, or the balance when it was tapped.
     // Seeded from the draft, so a reload restores the form.
@@ -185,6 +187,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
 
     // a balance not read yet, or a read that failed, is neither short nor enough (TASK-24350)
     const balanceUnknown = spendableBalance === undefined
+    // a read that failed with nothing running gets Try again; while it loads or retries, Confirm only waits
+    const balanceReadFailed = spendableBalanceState.status === 'unavailable' && !spendableBalanceState.isRetrying
     const insufficient = tErrors('insufficientBalance')
     // "Use balance" sends the balance itself (spendUsd), which fits by construction; the estimate
     // beside it is the quote's price for the reais, which can read a cent over
@@ -425,9 +429,11 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
               ? { message: refusalMessage(preview.error), action: previewAction(wireErrorCode(preview.error)) }
               : fundsShort
                 ? { message: insufficient }
-                : balanceUnknown && submit.phase === 'idle' && Number(enteredIn === 'local' ? typedBrl : typedUsd) > 0
-                  ? // the words Home uses for the same state
-                    { message: tHome('balanceUnavailable') }
+                : balanceReadFailed &&
+                    submit.phase === 'idle' &&
+                    Number(enteredIn === 'local' ? typedBrl : typedUsd) > 0
+                  ? // the words Home uses for the same state; Try again reads the balance only, it sends nothing
+                    { message: tHome('balanceUnavailable'), retry: () => void retryBalance() }
                   : reconfirm || preparation.movedAgainstUser
                     ? { message: t('quoteMoved'), priority: 'attention' as const }
                     : null

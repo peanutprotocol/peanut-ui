@@ -27,6 +27,7 @@ const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): Acc
     otherWays: false,
     hasWorkingBank: mine.some((row) => row.word === 'available'),
     lateWait: false,
+    limit: 2,
     ...more,
 })
 const refusedCase = (...currencies: string[]): AccountsDrawerModel['supportCase'] => ({
@@ -186,8 +187,9 @@ describe('review, action and refusal states (Release 172)', () => {
             model(refused, { otherWays: true, supportCase: refusedCase('USD', 'EUR') }),
             'ars'
         )
+        // under a list of two, the line names the accounts it is about
         expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
-            messages.verification.drawers.refusedManyBody
+            `USD, EUR: ${messages.verification.drawers.refusedManyBody}`
         )
         // support is one button, not a link per row
         expect(within(drawer).getAllByText(messages.common.contactSupport)).toHaveLength(1)
@@ -211,7 +213,7 @@ describe('review, action and refusal states (Release 172)', () => {
             'crypto'
         )
         expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
-            messages.verification.drawers.refusedBody
+            `EUR: ${messages.verification.drawers.refusedBody}`
         )
         expect(screen.getByTestId('verification-support-cta')).toBeInTheDocument()
         expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
@@ -224,6 +226,8 @@ describe('review, action and refusal states (Release 172)', () => {
         const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
         renderDrawer(model([refused], { arsPay: 'available', supportCase: refusedCase('USD') }), 'crypto')
         const reason = screen.getByTestId('verification-accounts-reason')
+        // under a list of one account, "this account" is clear without the currency
+        expect(reason.textContent).toBe(messages.verification.drawers.refusedBody)
         const transfers = screen.getByText(messages.verification.drawers.transfersTitle)
         expect(reason.compareDocumentPosition(transfers)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
@@ -310,6 +314,25 @@ describe('review, action and refusal states (Release 172)', () => {
         fireEvent.click(within(limit).getByText(messages.common.contactSupport))
         expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
+
+    it.each(['available', 'not_set_up'] as const)(
+        'at the limit an account never opened (%s) shows no pill and still opens the limit drawer; an open one keeps its pill',
+        (word) => {
+            const { drawer } = renderDrawer(
+                model([
+                    { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' },
+                    { corridor: 'FASTER_PAYMENTS_GB', currency: 'GBP', word, link: 'ask-support' },
+                ])
+            )
+            expect(within(drawer).getByRole('button', { name: /USD account/ })).toHaveTextContent(
+                /^USD accountAvailable$/
+            )
+            const row = within(drawer).getByRole('button', { name: /GBP account/ })
+            expect(row).toHaveTextContent(/^GBP account$/)
+            fireEvent.click(row)
+            expect(screen.getByTestId('verification-limit-drawer')).toBeInTheDocument()
+        }
+    )
 
     it('keeps bank rows single-line with no second summary repeating or contradicting the step link', () => {
         const addressRow: AccountRow = {
@@ -446,5 +469,29 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onLink).toHaveBeenCalledWith('step', eurTerms)
         fireEvent.click(support)
         expect(onSupportCase).toHaveBeenCalledTimes(1)
+    })
+})
+
+// Release 175 review: on a phone the refusal was in view and Contact support below the edge, with no sign of scroll
+describe('the buttons stay in view while the list scrolls', () => {
+    const REFUSED: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
+    const STEP: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'action_needed', link: 'step' }
+
+    it('Contact support sits outside the part that scrolls; the rows, the reason and the links are in it', () => {
+        renderDrawer(model([REFUSED], { supportCase: refusedCase('USD') }))
+        const list = screen.getByTestId('verification-accounts-list')
+        expect(list).toHaveClass('overflow-auto')
+        // one scroll area: the drawer's own would carry the button away with the list
+        expect(list.closest('.overflow-hidden')).not.toBeNull()
+        expect(list).toContainElement(screen.getByTestId('verification-accounts-reason'))
+        expect(list).toContainElement(screen.getByTestId('verification-providers-link'))
+        expect(list).not.toContainElement(screen.getByTestId('verification-support-cta'))
+    })
+
+    it('the shared step and Not now sit outside it too', () => {
+        renderDrawer(model([STEP], { sharedStep: STEP }))
+        const list = screen.getByTestId('verification-accounts-list')
+        expect(list).not.toContainElement(screen.getByTestId('verification-shared-step-cta'))
+        expect(list).not.toContainElement(screen.getByTestId('verification-accounts-not-now'))
     })
 })

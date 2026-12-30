@@ -19,7 +19,12 @@ import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reve
 import { apiFetch } from '@/utils/api-fetch'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
-import type { ClaimableCorridor, DepositAccount, UnavailableCorridor } from '@/features/deposit-accounts/types'
+import type {
+    ClaimableCorridor,
+    DepositAccount,
+    ExtraAccounts,
+    UnavailableCorridor,
+} from '@/features/deposit-accounts/types'
 import type { paths } from '@/types/api.generated'
 
 type ClaimResponse = paths['/users/deposit-accounts']['post']['responses'][200]['content']['application/json']
@@ -34,6 +39,10 @@ const DEPOSIT_ACCOUNTS_DECODER: ApiDecoder<DepositAccountsBody> = {
     },
 }
 const DEPOSIT_CLAIM_DECODER = openApiDecoder('POST /users/deposit-accounts')
+type RenewResponse =
+    paths['/users/deposit-accounts/{id}/renew']['post']['responses'][200]['content']['application/json']
+const DEPOSIT_RENEW_DECODER = openApiDecoder('POST /users/deposit-accounts/{id}/renew')
+const DEPOSIT_KEEP_DECODER = openApiDecoder('POST /users/deposit-accounts/{id}/keep')
 
 /**
  * One read answers both questions the flow asks: what the user already holds,
@@ -54,6 +63,8 @@ export interface DepositAccountsSnapshot {
     accountLimit?: number
     /** the accounts the cap counts, as the backend counts them; absent on an API that predates it */
     accountsHeld?: number
+    /** what one more account costs, and the payments under way; absent while paid accounts are off */
+    extraAccounts?: ExtraAccounts
 }
 
 const countOrUndefined = (value: unknown): number | undefined =>
@@ -71,12 +82,17 @@ export async function fetchDepositAccounts(): Promise<DepositAccountsSnapshot> {
     // An API that predates the preview sends no `claimable` at all. The claim
     // step then states no terms, which is what it did before this field
     // existed — never a row of defaults the screen would read as promises.
+    const claimable = body.claimable ?? []
     return {
         accounts: body.depositAccounts,
-        claimable: body.claimable ?? [],
+        // an account that costs money is offered only with its price
+        claimable: body.extraAccounts?.offer
+            ? claimable
+            : claimable.map(({ extra: _extra, ...corridor }): ClaimableCorridor => corridor),
         unavailable: body.unavailable ?? [],
         accountLimit: countOrUndefined(body.accountLimit),
         accountsHeld: countOrUndefined(body.accountsHeld),
+        extraAccounts: body.extraAccounts,
     }
 }
 
@@ -101,13 +117,28 @@ export class DepositClaimReverificationError extends Error {
  * returns the same account rather than opening a second one, and a corridor
  * whose review is already under way is not asked for again, so a double tap is
  * harmless either way.
+ *
+ * `swapFrom` is the user's one, never used account: the API closes it first and
+ * then opens this one.
  */
-export async function claimDepositAccount(method: string): Promise<DepositClaimResult> {
+export async function claimDepositAccount(method: string, swapFrom?: string): Promise<DepositClaimResult> {
+    return postClaim({ method, ...(swapFrom ? { swapFrom } : {}) })
+}
+
+/**
+ * Open, or switch on, an account above the free ones. The same call starts, continues and finishes: it answers
+ * with the charge to pay, then with the account. Repeating it charges nothing.
+ */
+export async function orderExtraAccount(method: string): Promise<DepositClaimResult> {
+    return postClaim({ method, payExtra: true })
+}
+
+async function postClaim(claim: { method: string; swapFrom?: string; payExtra?: true }): Promise<DepositClaimResult> {
     const response = await apiFetch('/users/deposit-accounts', {
         method: 'POST',
         headers: kycClientHeaders(),
-        body: JSON.stringify({ method }),
-        offeredStep: { step: 'deposit_account', family: method, follows: ['entry'] },
+        body: JSON.stringify(claim),
+        offeredStep: { step: 'deposit_account', family: claim.method, follows: ['entry'] },
     })
     if (response.status === 409) {
         let body: unknown = null
@@ -126,4 +157,32 @@ export async function claimDepositAccount(method: string): Promise<DepositClaimR
         invalidShapeMessage: 'The deposit account response has the wrong shape.',
     })
     return validateNumericResponse(decoded)
+}
+
+/**
+ * Keep an account that is about to close because no money arrived in it, and say until when.
+ * A repeated tap changes nothing.
+ */
+export async function keepDepositAccount(id: string): Promise<string> {
+    const response = await apiFetch(`/users/deposit-accounts/${encodeURIComponent(id)}/keep`, { method: 'POST' })
+    const { closesAt } = await decodeApiResponseOrThrow(response, DEPOSIT_KEEP_DECODER, {
+        route: '/users/deposit-accounts/{id}/keep',
+        method: 'POST',
+        fallbackMessage: 'Could not keep the account',
+        invalidShapeMessage: 'The keep response has the wrong shape.',
+    })
+    return closesAt
+}
+
+/** What paying again for an account came back with. Works as `orderExtraAccount`: call, pay, call again. */
+export type DepositRenewResult = RenewResponse
+
+export async function renewDepositAccount(id: string): Promise<DepositRenewResult> {
+    const response = await apiFetch(`/users/deposit-accounts/${encodeURIComponent(id)}/renew`, { method: 'POST' })
+    return decodeApiResponseOrThrow(response, DEPOSIT_RENEW_DECODER, {
+        route: '/users/deposit-accounts/{id}/renew',
+        method: 'POST',
+        fallbackMessage: 'Could not renew the account',
+        invalidShapeMessage: 'The renew response has the wrong shape.',
+    })
 }

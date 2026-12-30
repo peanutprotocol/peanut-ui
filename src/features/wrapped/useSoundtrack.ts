@@ -9,7 +9,6 @@ const cues = {
     coin: [1.726, 0.134],
     flip: [3.31, 0.072],
     hit: [2.082, 0.255],
-    print: [5.545, 0.277],
     bed: [6.16, 10],
 } as const
 
@@ -64,21 +63,19 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
         },
         [muted]
     )
+    const synth = useCallback(
+        (sound: (ctx: AudioContext) => void) => {
+            const ctx = context.current
+            if (ctx?.state === 'running' && !muted && !document.hidden) sound(ctx)
+        },
+        [muted]
+    )
     useEffect(() => {
         if (!ready || !playing) return
         return play('bed')
     }, [ready, playing, play])
     useEffect(() => {
-        if (scene !== 'printing' || !ready || !playing || muted) return
-        let count = 0
-        const ticker = setInterval(() => {
-            play('print')
-            if (++count === 10) clearInterval(ticker)
-        }, 170)
-        return () => clearInterval(ticker)
-    }, [scene, ready, play, playing, muted])
-    useEffect(() => {
-        if (scene === 'gift' || scene === 'printing' || !ready) return
+        if (scene === 'gift' || !ready) return
         return play(scene === 'stamps' ? 'stamp' : scene === 'final' || scene === 'hello' ? 'chime' : 'flip')
     }, [scene, ready, play])
     useEffect(
@@ -94,6 +91,7 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
         muted,
         unlock,
         play,
+        synth,
         toggle: () => {
             if (muted) load()
             setMuted(!muted)

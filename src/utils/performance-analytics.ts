@@ -61,6 +61,7 @@ const API_STATIC_ROUTES = new Set([
     '/badge/catalog',
     '/badge/claims',
     '/badge/team',
+    '/badge/wrapped',
     '/bridge/exchange-rate',
     '/bridge/offramp/create',
     '/bridge/offramp/create-for-guest',

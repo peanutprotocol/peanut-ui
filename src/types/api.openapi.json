@@ -74,8 +74,10 @@
 					"DEPOSIT_ACCOUNT_PROVIDER_REFUSED",
 					"DEPOSIT_ACCOUNT_NOT_ADOPTED",
 					"DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT",
+					"DEPOSIT_ACCOUNT_NOT_RENEWABLE",
 					"DEPOSIT_IN_FLIGHT",
 					"RAIL_PAUSED",
+					"FEE_QUOTE_STALE",
 					"CHAIN_INFRA_UNAVAILABLE",
 					"BELOW_MIN_BRIDGE_AMOUNT",
 					"VERIFIED_ADDRESS_RATE_LIMITED",
@@ -1778,6 +1780,76 @@
 				}
 			}
 		},
+		"/badge/wrapped": {
+			"post": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"code": {
+										"enum": [
+											"WRAPPED_2026_DUAL",
+											"WRAPPED_2026_CRYPTO",
+											"WRAPPED_2026_REGULAR",
+											"WRAPPED_2026_RELAY",
+											"WRAPPED_2026_HOST",
+											"WRAPPED_2026_PASSPORT",
+											"WRAPPED_2026_SWITCH",
+											"WRAPPED_2026_TAP",
+											"WRAPPED_2026_QR",
+											"WRAPPED_2026_DEBUT",
+											"WRAPPED_2026_MUTUAL",
+											"WRAPPED_2026_ROUTES",
+											"WRAPPED_2026_MOVE"
+										],
+										"type": "string"
+									}
+								},
+								"required": [
+									"code"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"awarded": true
+								},
+								"schema": {
+									"properties": {
+										"awarded": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"awarded"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/badges/art/{file}": {
 			"get": {
 				"description": "Redirects to the badge art file in the configured bucket. Unknown names get 404.",
@@ -2655,6 +2727,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -2748,6 +2825,33 @@
 								"schema": {
 									"properties": {
 										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"feeUsd": {
 											"type": "string"
 										}
 									},
@@ -3050,6 +3154,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -3229,6 +3338,12 @@
 										},
 										"userMessage": {
 											"type": "string"
+										},
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"feeUsd": {
+											"type": "string"
 										}
 									},
 									"required": [
@@ -3360,6 +3475,15 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "query",
+						"name": "amountUsd",
+						"required": false,
+						"schema": {
+							"pattern": "^\\d{1,12}(\\.\\d{1,6})?$",
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -3380,6 +3504,9 @@
 										"rails": {
 											"items": {
 												"properties": {
+													"bankReceivesUsd": {
+														"type": "string"
+													},
 													"feeUsd": {
 														"type": "string"
 													},
@@ -3413,6 +3540,44 @@
 												"type": "object"
 											},
 											"type": "array"
+										},
+										"schedule": {
+											"properties": {
+												"active": {
+													"type": "boolean"
+												},
+												"bps": {
+													"type": "integer"
+												},
+												"effectiveFrom": {
+													"anyOf": [
+														{
+															"type": "string"
+														},
+														{
+															"type": "null"
+														}
+													]
+												},
+												"flatUsd": {
+													"type": "string"
+												},
+												"freeMonthlyUsd": {
+													"type": "string"
+												},
+												"freeRemainingUsd": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"active",
+												"effectiveFrom",
+												"bps",
+												"flatUsd",
+												"freeMonthlyUsd",
+												"freeRemainingUsd"
+											],
+											"type": "object"
 										}
 									},
 									"required": [
@@ -11311,6 +11476,14 @@
 													},
 													"residency": {
 														"type": "string"
+													},
+													"withdrawFreeMonthlyUsd": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
+													},
+													"withdrawPctFee": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
 													}
 												},
 												"required": [
@@ -14400,6 +14573,10 @@
 													"recipientAddress": {
 														"pattern": "^0x[0-9a-fA-F]{40}$",
 														"type": "string"
+													},
+													"unlockHoldId": {
+														"format": "uuid",
+														"type": "string"
 													}
 												},
 												"required": [
@@ -14938,6 +15115,10 @@
 													},
 													"recipientAddress": {
 														"pattern": "^0x[0-9a-fA-F]{40}$",
+														"type": "string"
+													},
+													"unlockHoldId": {
+														"format": "uuid",
 														"type": "string"
 													}
 												},
@@ -21934,6 +22115,10 @@
 															"recipientAddress": {
 																"pattern": "^0x[0-9a-fA-F]{40}$",
 																"type": "string"
+															},
+															"unlockHoldId": {
+																"format": "uuid",
+																"type": "string"
 															}
 														},
 														"required": [
@@ -26975,6 +27160,10 @@
 									"totalAmountCents": {
 										"minLength": 1,
 										"type": "string"
+									},
+									"unlockHoldId": {
+										"format": "uuid",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -27851,6 +28040,10 @@
 									"recipientAddress": {
 										"pattern": "^0x[0-9a-fA-F]{40}$",
 										"type": "string"
+									},
+									"unlockHoldId": {
+										"format": "uuid",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -28471,6 +28664,10 @@
 											},
 											"recipientAddress": {
 												"pattern": "^0x[0-9a-fA-F]{40}$",
+												"type": "string"
+											},
+											"unlockHoldId": {
+												"format": "uuid",
 												"type": "string"
 											}
 										},
@@ -29172,6 +29369,10 @@
 											},
 											"recipientAddress": {
 												"pattern": "^0x[0-9a-fA-F]{40}$",
+												"type": "string"
+											},
+											"unlockHoldId": {
+												"format": "uuid",
 												"type": "string"
 											}
 										},
@@ -30870,7 +31071,24 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Default Response"
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"companyCharge": {
+											"enum": [
+												"unlock",
+												"unlock_refund",
+												"deposit_account"
+											],
+											"type": "string"
+										}
+									},
+									"type": "object"
+								}
+							}
+						},
+						"description": "Use checkout=hold for an unlock payment, an unlock refund or a paid bank account. These charges return unlockHoldSupported set to true."
 					}
 				}
 			}
@@ -33116,6 +33334,11 @@
 							"schema": {
 								"properties": {
 									"chargeId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"holdId": {
+										"format": "uuid",
 										"type": "string"
 									},
 									"senderPeanutWalletAddress": {
@@ -33156,6 +33379,146 @@
 				},
 				"responses": {
 					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"amountUsd": {
+											"type": "string"
+										},
+										"chainType": {
+											"anyOf": [
+												{
+													"enum": [
+														"EVM"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"SOL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"TRON"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"depositAddress": {
+											"type": "string"
+										},
+										"holdId": {
+											"format": "uuid",
+											"type": "string"
+										},
+										"maxDepositLimitUsd": {
+											"type": "number"
+										},
+										"minDepositLimitUsd": {
+											"type": "number"
+										},
+										"supportedChains": {
+											"items": {
+												"type": "string"
+											},
+											"type": "array"
+										}
+									},
+									"required": [
+										"depositAddress"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}
@@ -36966,11 +37329,27 @@
 															}
 														]
 													},
+													"closedUnusedAt": {
+														"format": "date-time",
+														"type": "string"
+													},
+													"closesIfUnused": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"country": {
 														"type": "string"
 													},
 													"currency": {
 														"type": "string"
+													},
+													"extra": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
 													},
 													"matching": {
 														"properties": {
@@ -37011,6 +37390,53 @@
 													"method": {
 														"type": "string"
 													},
+													"paused": {
+														"properties": {
+															"reason": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"unused"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"idle"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"unpaid"
+																		],
+																		"type": "string"
+																	}
+																]
+															},
+															"since": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"switchingOn": {
+																"enum": [
+																	true
+																],
+																"type": "boolean"
+															}
+														},
+														"required": [
+															"since",
+															"reason"
+														],
+														"type": "object"
+													},
+													"pausesIfIdle": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"preview": {
 														"enum": [
 															true
@@ -37019,6 +37445,12 @@
 													},
 													"railId": {
 														"type": "string"
+													},
+													"reopens": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
 													},
 													"requirements": {
 														"properties": {
@@ -37234,6 +37666,21 @@
 															"thirdPartyIndividual"
 														],
 														"type": "object"
+													},
+													"swapFrom": {
+														"properties": {
+															"currency": {
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															}
+														},
+														"required": [
+															"id",
+															"currency"
+														],
+														"type": "object"
 													}
 												},
 												"required": [
@@ -37250,6 +37697,43 @@
 										"depositAccounts": {
 											"items": {
 												"properties": {
+													"closing": {
+														"properties": {
+															"canKeep": {
+																"type": "boolean"
+															},
+															"closesAt": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"kept": {
+																"type": "boolean"
+															},
+															"reason": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"unused"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"idle"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"closesAt",
+															"canKeep",
+															"kept",
+															"reason"
+														],
+														"type": "object"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37378,8 +37862,57 @@
 														],
 														"type": "object"
 													},
+													"paid": {
+														"properties": {
+															"renewal": {
+																"properties": {
+																	"months": {
+																		"type": "integer"
+																	},
+																	"priceUsd": {
+																		"type": "number"
+																	}
+																},
+																"required": [
+																	"priceUsd",
+																	"months"
+																],
+																"type": "object"
+															},
+															"staysFree": {
+																"enum": [
+																	true
+																],
+																"type": "boolean"
+															},
+															"until": {
+																"format": "date-time",
+																"type": "string"
+															}
+														},
+														"required": [
+															"until"
+														],
+														"type": "object"
+													},
 													"railId": {
 														"type": "string"
+													},
+													"reopened": {
+														"anyOf": [
+															{
+																"enum": [
+																	"same-details"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"new-details"
+																],
+																"type": "string"
+															}
+														]
 													},
 													"rules": {
 														"properties": {
@@ -37610,6 +38143,99 @@
 											},
 											"type": "array"
 										},
+										"extraAccounts": {
+											"properties": {
+												"offer": {
+													"properties": {
+														"left": {
+															"type": "integer"
+														},
+														"months": {
+															"type": "integer"
+														},
+														"priceUsd": {
+															"type": "number"
+														}
+													},
+													"required": [
+														"priceUsd",
+														"months",
+														"left"
+													],
+													"type": "object"
+												},
+												"payments": {
+													"items": {
+														"properties": {
+															"amountUsd": {
+																"type": "number"
+															},
+															"chargeId": {
+																"format": "uuid",
+																"type": "string"
+															},
+															"currency": {
+																"type": "string"
+															},
+															"depositAccountId": {
+																"format": "uuid",
+																"type": "string"
+															},
+															"method": {
+																"type": "string"
+															},
+															"status": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"confirming"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"review"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"opening"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"refund_owed"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"refunded"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"method",
+															"currency",
+															"status",
+															"amountUsd",
+															"chargeId"
+														],
+														"type": "object"
+													},
+													"type": "array"
+												}
+											},
+											"required": [
+												"payments"
+											],
+											"type": "object"
+										},
 										"unavailable": {
 											"items": {
 												"properties": {
@@ -37789,6 +38415,13 @@
 										"maxLength": 64,
 										"minLength": 1,
 										"type": "string"
+									},
+									"payExtra": {
+										"type": "boolean"
+									},
+									"swapFrom": {
+										"format": "uuid",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -37808,6 +38441,43 @@
 									"properties": {
 										"depositAccount": {
 											"properties": {
+												"closing": {
+													"properties": {
+														"canKeep": {
+															"type": "boolean"
+														},
+														"closesAt": {
+															"format": "date-time",
+															"type": "string"
+														},
+														"kept": {
+															"type": "boolean"
+														},
+														"reason": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"unused"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"idle"
+																	],
+																	"type": "string"
+																}
+															]
+														}
+													},
+													"required": [
+														"closesAt",
+														"canKeep",
+														"kept",
+														"reason"
+													],
+													"type": "object"
+												},
 												"country": {
 													"type": "string"
 												},
@@ -37936,8 +38606,57 @@
 													],
 													"type": "object"
 												},
+												"paid": {
+													"properties": {
+														"renewal": {
+															"properties": {
+																"months": {
+																	"type": "integer"
+																},
+																"priceUsd": {
+																	"type": "number"
+																}
+															},
+															"required": [
+																"priceUsd",
+																"months"
+															],
+															"type": "object"
+														},
+														"staysFree": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
+														"until": {
+															"format": "date-time",
+															"type": "string"
+														}
+													},
+													"required": [
+														"until"
+													],
+													"type": "object"
+												},
 												"railId": {
 													"type": "string"
+												},
+												"reopened": {
+													"anyOf": [
+														{
+															"enum": [
+																"same-details"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"new-details"
+															],
+															"type": "string"
+														}
+													]
 												},
 												"rules": {
 													"properties": {
@@ -38345,8 +39064,87 @@
 														"verification_required"
 													],
 													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_required"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"opening"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_refunded"
+													],
+													"type": "string"
 												}
 											]
+										},
+										"payment": {
+											"properties": {
+												"amountUsd": {
+													"type": "number"
+												},
+												"chargeId": {
+													"format": "uuid",
+													"type": "string"
+												},
+												"months": {
+													"type": "integer"
+												},
+												"status": {
+													"anyOf": [
+														{
+															"enum": [
+																"open"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"confirming"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"opening"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refund_owed"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refunded"
+															],
+															"type": "string"
+														}
+													]
+												}
+											},
+											"required": [
+												"chargeId",
+												"amountUsd",
+												"months",
+												"status"
+											],
+											"type": "object"
 										},
 										"requirements": {
 											"properties": {
@@ -38700,6 +39498,290 @@
 											"type": "object"
 										}
 									]
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/keep": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"closesAt": "2027-02-27T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"closesAt": {
+											"format": "date-time",
+											"type": "string"
+										}
+									},
+									"required": [
+										"closesAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/renew": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"outcome": "payment_required",
+									"payment": {
+										"amountUsd": 10,
+										"chargeId": "91c2f3a4-5b6d-5e7f-8a9b-0c1d2e3f4a5b",
+										"months": 6,
+										"status": "open"
+									}
+								},
+								"schema": {
+									"properties": {
+										"outcome": {
+											"anyOf": [
+												{
+													"enum": [
+														"payment_required"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"renewed"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"opening"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"payment_refunded"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"paidUntil": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"payment": {
+											"properties": {
+												"amountUsd": {
+													"type": "number"
+												},
+												"chargeId": {
+													"format": "uuid",
+													"type": "string"
+												},
+												"months": {
+													"type": "integer"
+												},
+												"status": {
+													"anyOf": [
+														{
+															"enum": [
+																"open"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"confirming"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"opening"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refund_owed"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"refunded"
+															],
+															"type": "string"
+														}
+													]
+												}
+											},
+											"required": [
+												"chargeId",
+												"amountUsd",
+												"months",
+												"status"
+											],
+											"type": "object"
+										}
+									},
+									"required": [
+										"outcome"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
 								}
 							}
 						},
@@ -41391,6 +42473,237 @@
 				},
 				"responses": {
 					"200": {
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/kyc-gate/unlock-payment/hold": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"chargeId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"holdId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"version": {
+										"enum": [
+											2
+										],
+										"type": "number"
+									}
+								},
+								"required": [
+									"chargeId",
+									"holdId",
+									"version"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"amountUsd": "10"
+								},
+								"schema": {
+									"properties": {
+										"amountUsd": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amountUsd"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/kyc-gate/unlock-payment/hold/{holdId}": {
+			"delete": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "holdId",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/kyc-gate/unlock-payment/hold/{holdId}/operation": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "holdId",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"chargeId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"userOpHash": {
+										"pattern": "^0x[0-9a-fA-F]{64}$",
+										"type": "string"
+									}
+								},
+								"required": [
+									"chargeId",
+									"userOpHash"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"204": {
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"example": {
+									"code": "unlock_payment_held",
+									"error": "Another payment is on its way, or this charge is closed",
+									"userMessage": "A payment is already on its way. Please wait a moment."
+								},
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"userMessage": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"code",
+										"userMessage"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}

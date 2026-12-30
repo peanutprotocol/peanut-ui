@@ -14,13 +14,15 @@ import { useQRScanner, type QRScanHandler } from './useQRScanner'
 import { useBackHandler } from '@/hooks/useBackHandler'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import CameraPermissionDrawer from './CameraPermissionDrawer'
+import PhotoMessage, { type PhotoMessageKind } from './PhotoMessage'
+import UploadImageButton from './UploadImageButton'
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { readClipboard } from '@/utils/clipboard-extract.utils'
-import { isAndroidNative } from '@/utils/capacitor'
+import { isAndroidNative, isIOSNativeBridge } from '@/utils/capacitor'
 import { isPixEmvcoQr } from '@/utils/withdraw.utils'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
-import { reportQrScanError } from './utils'
+import { decodeQrImage, PhotosAccessDeniedError, pickNativePhoto, reportQrScanError } from './utils'
 
 // ============================================================================
 // Configuration
@@ -134,23 +136,27 @@ function PaymentMethodPill({
 
 function ScannerControls({ onClose, onToggleCamera }: { onClose: () => void; onToggleCamera: () => void }) {
     const t = useTranslations('global')
+    const tCommon = useTranslations('common')
     return (
-        // portalled overlay escapes the layout's safe-area padding; max() keeps the old 2.5rem on web
-        <div className="fixed top-0 left-0 z-50 grid w-full grid-flow-col items-center pt-[max(2.5rem,calc(var(--safe-top)_+_0.5rem))] pb-2 text-center text-white">
+        // portalled overlay escapes the layout's safe-area padding; max() keeps the old 2.5rem on web.
+        // px-4 keeps both buttons 16px off the screen edge, also when a long title wraps at 320px
+        <div className="fixed top-0 left-0 z-50 grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-2 px-4 pt-[max(2.5rem,calc(var(--safe-top)_+_0.5rem))] pb-2 text-center text-white">
             {/* ds icon-button recipe: the nav circle, inverted for the camera
                 feed — white ring and glyph at rest, pink fill on press */}
             <Button
                 variant="ghost"
-                className={`${NAV_CIRCLE_BUTTON_CLASSES} mx-auto justify-center border-white fill-white text-white`}
+                className={`${NAV_CIRCLE_BUTTON_CLASSES} justify-center border-white fill-white text-white`}
                 onClick={onClose}
+                aria-label={tCommon('close')}
             >
                 <Icon name="cancel" size={20} />
             </Button>
-            <span className="text-heading-m text-foreground-inverse">{t('qrScanner.scanToPay')}</span>
+            <span className="text-heading-s text-foreground-inverse">{t('qrScanner.scanToPay')}</span>
             <Button
                 variant="ghost"
-                className={`${NAV_CIRCLE_BUTTON_CLASSES} mx-auto justify-center border-white fill-white text-white`}
+                className={`${NAV_CIRCLE_BUTTON_CLASSES} justify-center border-white fill-white text-white`}
                 onClick={onToggleCamera}
+                aria-label={t('qrScanner.switchCamera')}
             >
                 <Icon name="camera-flip" size={20} />
             </Button>
@@ -174,15 +180,24 @@ const PASTE_LABEL_KEYS = {
 function PasteButton({
     onPaste,
     copiedKind,
+    disabled,
     className,
 }: {
     onPaste: () => void
     copiedKind: CopiedKind
+    disabled?: boolean
     className?: string
 }) {
     const t = useTranslations('global')
     return (
-        <Button variant="primary" size="small" icon="paste" onClick={onPaste} className={`w-fit ${className ?? ''}`}>
+        <Button
+            variant="primary"
+            size="small"
+            icon="paste"
+            onClick={onPaste}
+            disabled={disabled}
+            className={`w-fit ${className ?? ''}`}
+        >
             {t(copiedKind ? PASTE_LABEL_KEYS[copiedKind] : 'qrScanner.paste')}
         </Button>
     )
@@ -190,12 +205,18 @@ function PasteButton({
 
 function ScanRegionOverlay({
     onPaste,
+    onUploadImage,
+    isDecodingImage,
     copiedKind,
     hidePix,
+    photoMessage,
 }: {
     onPaste: () => void
+    onUploadImage: () => void
+    isDecodingImage: boolean
     copiedKind: CopiedKind
     hidePix?: boolean
+    photoMessage: React.ReactNode
 }) {
     const t = useTranslations('global')
     const isShortViewport = useMatchesMedia(SHORT_VIEWPORT_QUERY)
@@ -244,11 +265,16 @@ function ScanRegionOverlay({
                                 />
                             ))}
                         </ul>
-                        <PasteButton
-                            onPaste={onPaste}
-                            copiedKind={copiedKind}
-                            className={isShortViewport ? 'mt-3' : 'mt-4'}
-                        />
+                        {photoMessage && (
+                            <div className={`w-full ${isShortViewport ? 'mt-3' : 'mt-4'}`}>{photoMessage}</div>
+                        )}
+                        <div
+                            data-testid="qr-scanner-actions"
+                            className={`flex gap-2 whitespace-nowrap ${isShortViewport ? 'mt-3' : 'mt-4'}`}
+                        >
+                            <PasteButton onPaste={onPaste} copiedKind={copiedKind} disabled={isDecodingImage} />
+                            <UploadImageButton onClick={onUploadImage} loading={isDecodingImage} />
+                        </div>
                     </div>
                 )}
             </div>
@@ -263,7 +289,13 @@ function ScanRegionOverlay({
                     className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center"
                     style={{ bottom: QR_DRAWER_PEEK_PX + QR_DRAWER_PASTE_GAP_PX }}
                 >
-                    <PasteButton onPaste={onPaste} copiedKind={copiedKind} className="pointer-events-auto" />
+                    {photoMessage && (
+                        <div className="pointer-events-auto mb-3 w-[calc(100vw-3rem)] max-w-80">{photoMessage}</div>
+                    )}
+                    <div data-testid="qr-scanner-actions" className="pointer-events-auto flex gap-2 whitespace-nowrap">
+                        <PasteButton onPaste={onPaste} copiedKind={copiedKind} disabled={isDecodingImage} />
+                        <UploadImageButton onClick={onUploadImage} loading={isDecodingImage} />
+                    </div>
                 </div>
             )}
         </>
@@ -274,17 +306,20 @@ function ErrorView({
     message,
     onClose,
     onRetry,
+    notice,
     children,
 }: {
     message: string
     onClose: () => void
     onRetry?: () => void
+    notice?: React.ReactNode
     children?: React.ReactNode
 }) {
     const tCommon = useTranslations('common')
     return (
         <div className="p-4 text-center text-white">
             <p className="text-foreground-error">{message}</p>
+            {notice && <div className="mt-4">{notice}</div>}
             <div className="mt-4 flex items-center justify-center gap-2">
                 {onRetry && (
                     <button
@@ -311,8 +346,17 @@ function ErrorView({
 // ============================================================================
 
 export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen = true, hidePix }: QRScannerProps) {
-    const { error, isPermissionDenied, isScanning, isCameraReady, videoRef, close, toggleCamera, retryCamera } =
-        useQRScanner(onScan, onClose, isOpen)
+    const {
+        error,
+        isPermissionDenied,
+        isScanning,
+        isCameraReady,
+        videoRef,
+        close,
+        toggleCamera,
+        retryCamera,
+        scanLockRef: isReading,
+    } = useQRScanner(onScan, onClose, isOpen)
     useOverlayVisibility(isScanning)
     // The scanner is an overlay, not a route: unhandled, Android back falls through to minimizeApp on Home.
     useBackHandler(() => {
@@ -325,9 +369,25 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
         // eslint-disable-next-line react-hooks/exhaustive-deps -- callback identity is the host's concern
     }, [isPermissionDenied])
     const t = useTranslations('global')
+    const tCommon = useTranslations('common')
     const toast = useToast()
     const [copiedKind, setCopiedKind] = useState<CopiedKind>(null)
-    const isPasting = useRef(false)
+    // a photo decode that outlives its scanner session must not route or toast,
+    // and must not hold the scan lock into the next session
+    const scanSession = useRef({ live: true })
+    useEffect(() => {
+        const session = { live: true }
+        scanSession.current = session
+        return () => {
+            session.live = false
+            isReading.current = false
+        }
+    }, [isScanning, isReading])
+    // isReading guards; this state only exists so the buttons can show the read
+    const [isDecodingImage, setIsDecodingImage] = useState(false)
+    const [photoMessage, setPhotoMessage] = useState<PhotoMessageKind | null>(null)
+    useEffect(() => setPhotoMessage(null), [isScanning])
+    const imageInputRef = useRef<HTMLInputElement>(null)
 
     /*
      * Android native only: read at open to name what was copied on the paste
@@ -410,20 +470,69 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
     // name, so the raw text goes down the same path as a camera scan. The
     // in-flight ref stops a double tap from opening the payment twice.
     const handlePaste = async () => {
-        if (isPasting.current) return
-        isPasting.current = true
+        if (isReading.current) return
+        isReading.current = true
         try {
             const text = await readClipboardText()
             if (text) await scanValue(text)
         } finally {
-            isPasting.current = false
+            isReading.current = false
         }
+    }
+
+    // The decoded text takes the paste path, so every QR type routes the same.
+    // The guard also covers the native picker, so a double tap opens it once.
+    const readImage = async (getImage: () => Promise<Blob | null>) => {
+        if (isReading.current) return
+        isReading.current = true
+        const session = scanSession.current
+        const isStale = () => !session.live
+        try {
+            const image = await getImage()
+            if (!image || isStale()) return
+            setPhotoMessage(null)
+            setIsDecodingImage(true)
+            const text = await decodeQrImage(image)
+            if (isStale()) return
+            if (text) await scanValue(text)
+            else setPhotoMessage('noQr')
+        } catch (err) {
+            if (isStale()) return
+            if (err instanceof PhotosAccessDeniedError) setPhotoMessage('photosDenied')
+            else toast.error(tCommon('genericError'))
+        } finally {
+            if (!isStale()) isReading.current = false
+            setIsDecodingImage(false)
+        }
+    }
+
+    // a second picker during a read would hand back an image that gets dropped.
+    // android keeps the file input: its old shell crashes inside the camera plugin (PEANUT-UI-T30)
+    const openImagePicker = () => {
+        if (isReading.current) return
+        if (isIOSNativeBridge()) void readImage(pickNativePhoto)
+        else imageInputRef.current?.click()
+    }
+
+    const handleImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
+        // cleared so picking the same image again still fires change
+        event.target.value = ''
+        if (file) void readImage(async () => file)
     }
 
     if (!isScanning) return null
 
     return createPortal(
         <div className="qr-scanner-container fixed top-0 left-0 z-50 flex h-full w-full flex-col bg-black">
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImage}
+                data-testid="qr-image-input"
+            />
             {/* modal uses !z-[60] to appear above this z-50 scanner portal (Dialog portals to body) */}
             {isPermissionDenied ? (
                 /*
@@ -434,10 +543,25 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
                  * for a copied Pix code. The modal owns the whole screen here, so the
                  * action has to sit inside it to be reachable.
                  */
-                <CameraPermissionDrawer visible onRetry={retryCamera} onClose={close} />
+                <CameraPermissionDrawer
+                    visible
+                    onRetry={retryCamera}
+                    onClose={close}
+                    onUploadImage={openImagePicker}
+                    isDecodingImage={isDecodingImage}
+                    message={photoMessage && <PhotoMessage kind={photoMessage} offerSettings={false} />}
+                />
             ) : error ? (
-                <ErrorView message={error} onClose={close} onRetry={retryCamera}>
-                    <PasteButton onPaste={handlePaste} copiedKind={copiedKind} className="mx-auto mt-4" />
+                <ErrorView
+                    message={error}
+                    onClose={close}
+                    onRetry={retryCamera}
+                    notice={photoMessage && <PhotoMessage kind={photoMessage} />}
+                >
+                    <div className="mt-4 flex justify-center gap-2 whitespace-nowrap">
+                        <PasteButton onPaste={handlePaste} copiedKind={copiedKind} disabled={isDecodingImage} />
+                        <UploadImageButton onClick={openImagePicker} loading={isDecodingImage} />
+                    </div>
                 </ErrorView>
             ) : (
                 <>
@@ -456,7 +580,14 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
                         </div>
                     )}
                     <ScannerControls onClose={close} onToggleCamera={toggleCamera} />
-                    <ScanRegionOverlay onPaste={handlePaste} copiedKind={copiedKind} hidePix={hidePix} />
+                    <ScanRegionOverlay
+                        onPaste={handlePaste}
+                        onUploadImage={openImagePicker}
+                        isDecodingImage={isDecodingImage}
+                        copiedKind={copiedKind}
+                        hidePix={hidePix}
+                        photoMessage={photoMessage && <PhotoMessage kind={photoMessage} />}
+                    />
                 </>
             )}
         </div>,

@@ -71,7 +71,7 @@ export default function ActivationCTAs({
     const { capabilities } = useCapabilities()
     const { blockedCard, hasIdentityFailure } = useBlockedCard(onboarding)
 
-    const { rejection, contactSupport } = useIdentityRefusal()
+    const { rejection, refundLine, contactSupport } = useIdentityRefusal()
 
     // A check started here is self-started: its approval ends on the verified page (actions such as the
     // document re-upload are not, and keep their modals).
@@ -127,14 +127,19 @@ export default function ActivationCTAs({
         // misclassification). Region refusals are handled above.
         if (hasIdentityFailure) {
             return {
-                bubble: { icon: 'globe-lock', color: 'blue' },
+                bubble: { icon: 'ban', color: 'red' },
                 title: tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never),
-                description: tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never),
+                description: [
+                    tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never),
+                    refundLine,
+                ]
+                    .filter(Boolean)
+                    .join(' '),
                 ctaLabel: tCommon('contactSupport'),
             }
         }
         return null
-    }, [hasIdentityFailure, isRegionRestricted, rejection, tRegion, tRoot, tCommon])
+    }, [hasIdentityFailure, isRegionRestricted, rejection, refundLine, tRegion, tRoot, tCommon])
 
     if (onboarding.step === 'completed' && (!step || !showBlockedCard)) return null
 

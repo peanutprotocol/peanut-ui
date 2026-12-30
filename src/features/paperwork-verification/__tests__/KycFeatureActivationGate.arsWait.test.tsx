@@ -29,7 +29,7 @@ jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default
 
 const { activation, addLater } = messages.kyc.paperworkVerification
 const TITLE = 'Setting up ARS account'
-const LONG_BODY = 'This is taking longer than usual. We’ll let you know when local transfers are ready.'
+const LONG_BODY = 'This is taking longer than usual. We’ll let you know when it’s ready.'
 const CRYPTO = 'Add money with crypto'
 const HOME = messages.common.goToHome
 const READY: FeatureReportEntry = { state: 'ready', action: 'activate' }

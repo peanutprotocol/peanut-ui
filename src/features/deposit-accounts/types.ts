@@ -72,7 +72,27 @@ export type DepositMatching = DepositAccount['matching']
  * account has returned one yet. A held account can return `unknown` when that
  * provider identity is not available; the UI then makes no ownership claim.
  */
-export type ClaimableCorridor = DepositAccountsResponse['claimable'][number]
+export type ClaimableCorridor = DepositAccountsResponse['claimable'][number] & {
+    /** The provider is still switching this account on after the last automatic read. */
+    switchOnTimedOut?: true
+}
+
+/** The user's one account that a swap closes. */
+export type SwapFrom = NonNullable<ClaimableCorridor['swapFrom']>
+
+/** The account of this corridor is paused, and the same one can be switched on again. */
+export type PausedAccount = NonNullable<ClaimableCorridor['paused']>
+
+export type ExtraAccounts = NonNullable<DepositAccountsResponse['extraAccounts']>
+
+/** What one more account costs, above the free ones, and how many more this user can open. */
+export type ExtraAccountOffer = NonNullable<ExtraAccounts['offer']>
+
+/** A price and the months it pays for: the offer's, or a renewal's. */
+export type AccountPrice = Pick<ExtraAccountOffer, 'priceUsd' | 'months'>
+
+/** A payment for an account that is unfinished, or came back in the last two weeks. */
+export type ExtraAccountPayment = ExtraAccounts['payments'][number]
 
 /**
  * A corridor the backend is NOT offering this user, and why. It answers for
@@ -202,6 +222,7 @@ export interface DepositDetailRow {
 /**
  * Why the flow hands the user to support: details the provider revoked, more
  * accounts than the limit, a claim the app cannot explain, or a provider review
- * the app cannot start. It rides along so support does not have to ask.
+ * the app cannot start, or a payment for an account that nobody can explain. It rides along so support does not have
+ * to ask.
  */
-export type DepositSupportReason = 'revoked' | 'account-limit' | 'blocked' | 'review'
+export type DepositSupportReason = 'revoked' | 'account-limit' | 'blocked' | 'review' | 'payment'

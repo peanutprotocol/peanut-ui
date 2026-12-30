@@ -17,7 +17,7 @@ export type WrappedExportStatus = 'idle' | 'ready' | 'saved' | 'error'
 const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
 // Pre-render on every edit so the share sheet opens within the tap's user activation.
-export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string) {
+export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string) {
     const [attempt, setAttempt] = useState(0)
     const [poster, setPoster] = useState<{ file: File; key: string; run: number; attempt: number } | null>(null)
     const current = poster?.key === key && poster.attempt === attempt ? poster : null
@@ -110,7 +110,7 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
         status: poster && !current ? 'idle' : status,
         canShare: support.canShare,
         canSave: support.canSave,
-        share: () => deliver('share', (file) => sharePoster(file, title)),
+        share: () => deliver('share', sharePoster),
         save: () => deliver('save', savePoster),
         retry,
     }

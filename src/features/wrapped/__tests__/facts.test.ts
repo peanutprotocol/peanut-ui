@@ -1,4 +1,6 @@
-import { computeWrappedFacts, YEAR_END, type WrappedProfile } from '../facts'
+import { computeWrappedFacts, type WrappedProfile } from '../facts'
+import { YEAR_END } from '../season'
+import { identity } from '../story'
 import type { HistoryEntry } from '@/utils/history.utils'
 import type { ChargeEntry, Payment } from '@/services/services.types'
 import { ME, profile, quiet, row, type Overrides } from '../testFixtures'
@@ -17,18 +19,35 @@ it('returns honest zeros for an empty year', () => {
     expect(computeWrappedFacts([], profile())).toEqual(quiet)
 })
 
-it('counts only rows inside UTC 2026', () => {
+it('counts only rows inside 2026', () => {
     const facts = forMember(
         row('QR_PAY', { timestamp: new Date('2025-12-31T23:59:59Z') }),
         row('QR_PAY', { timestamp: new Date('2026-01-01T00:00:00Z') }),
         row('QR_PAY', { timestamp: new Date('2026-12-31T23:59:59Z') }),
-        row('QR_PAY', { timestamp: new Date('2027-01-01T00:00:00Z') })
+        row('QR_PAY', { timestamp: new Date('2027-01-01T03:00:00Z') })
     )
     expect(facts.total).toBe(2)
     expect(facts.months[0]).toBe(1)
     expect(facts.months[11]).toBe(1)
     expect(facts.activeDays).toBe(2)
     expect(facts.weeks?.map((week) => week.start)).toEqual(['2025-12-29', '2026-12-28'])
+})
+
+it('counts the last evening in Argentina and Brazil as December 31', () => {
+    const pay = (time: string) =>
+        row('QR_PAY', { timestamp: new Date(time), currency: { code: 'ARS', amount: '1520' } })
+    const lunch = pay('2026-12-31T15:00:00Z')
+    const facts = forMember(lunch, pay('2027-01-01T01:00:00Z'), pay('2027-01-01T02:59:59Z'))
+    expect(facts).toMatchObject({ total: 3, activeDays: 1, purchaseDays: 1, countries: ['AR'] })
+    expect(facts.months).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3])
+    expect(facts.weeks).toEqual([{ start: '2026-12-28', countries: ['AR'], dual: false }])
+})
+
+it.each([
+    ['2027-01-01T00:30:00Z', true],
+    ['2027-01-01T04:00:00Z', false],
+])('knows whether a member who joins at %s joined in 2026', (createdAt, joined) => {
+    expect(computeWrappedFacts([], profile({}, createdAt)).joinedThisYear).toBe(joined)
 })
 
 it('groups activity by UTC Monday and stamps only purchases, once per country per week', () => {
@@ -173,7 +192,7 @@ it('counts pot payments once by payment date', () => {
     const first = charge('one', '2026-01-01T00:00:00Z', 'ana')
     const second = charge('two', '2026-12-31T23:59:59Z', null)
     const facts = forMember(
-        pot([second, charge('late', '2027-01-01T00:00:00Z', 'bo')]),
+        pot([second, charge('late', '2027-01-01T03:00:00Z', 'bo')]),
         pot([
             second,
             first,
@@ -293,7 +312,7 @@ it('reads invites and badges from the profile', () => {
         '2025-12-31T23:59:59Z',
         '2026-01-01T00:00:00Z',
         '2026-12-31T23:59:59Z',
-        '2027-01-01T00:00:00Z',
+        '2027-01-01T03:00:00Z',
     ].map((earnedAt, i) => ({ ...badges[1], code: 'badge-' + i, earnedAt }))
     const member = profile()
     member.user.badges = edgeGrants
@@ -313,10 +332,21 @@ it('reads invites and badges from the profile', () => {
     expect(veteran).toMatchObject({ invited: false, joins: 0, joinedThisYear: false })
 })
 
-it('cannot attribute undated joins to 2026 after the year ends', () => {
-    const inviter = profile({ invitesSent: [{ inviteeId: 'a', inviteeUsername: 'ana' }] }, '2026-02-01')
-    expect(computeWrappedFacts([], inviter, YEAR_END - 1).joins).toBe(1)
-    expect(computeWrappedFacts([], inviter, YEAR_END).joins).toBe(0)
+it.each([
+    ['2026-12-31T23:59:00Z', 1],
+    ['2027-01-01T00:30:00Z', 1],
+    ['2027-01-01T02:59:00Z', 1],
+    ['2027-01-01T03:00:00Z', 1],
+    ['2027-01-15T12:00:00Z', 1],
+    ['2027-01-31T23:59:00Z', 1],
+    ['2027-02-01T03:00:00Z', 0],
+])('keeps the friends of a 2026 member while Home offers Wrapped (%s)', (now, joins) => {
+    const invitesSent = [{ inviteeId: 'a', inviteeUsername: 'ana' }]
+    const asOf = Date.parse(now)
+    const facts = computeWrappedFacts([], profile({ invitesSent }, '2026-02-01'), asOf)
+    expect(facts.joins).toBe(joins)
+    expect(identity(facts)).toBe(joins ? 'host' : 'class')
+    expect(computeWrappedFacts([], profile({ invitesSent }), asOf).joins).toBe(0)
 })
 
 it('ignores test deposits even with normal senders', () => {
@@ -337,4 +367,18 @@ it('does not award Brazilian purchase stickers for a Pix key without a lookup', 
         )
     )
     expect(facts).toMatchObject({ total: 3, qr: 0, countries: [] })
+})
+
+it('never counts a Wrapped badge, so receiving one cannot change the title it is for', () => {
+    const member = profile()
+    member.user.badges = [
+        {
+            code: 'WRAPPED_2026_HOST',
+            name: 'Party starter',
+            description: null,
+            earnedAt: '2026-12-30T12:00:00Z',
+            isVisible: true,
+        },
+    ] as WrappedProfile['user']['badges']
+    expect(computeWrappedFacts([], member).badges).toBe(0)
 })

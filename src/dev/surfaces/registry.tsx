@@ -970,7 +970,7 @@ export const SURFACES: Record<string, Surface> = {
                 isOpen
                 onClose={noop}
                 description="The sender can't send to a bank yet. Claim another way, or create and verify an account to receive it in your bank."
-                secondaryCtaLabel="Claim with other method"
+                secondaryCtaLabel="Claim another way"
             />
         ),
     },
@@ -1302,7 +1302,7 @@ export const SURFACES: Record<string, Surface> = {
     },
     '56-d-camerapermissionmodal': {
         ...SURFACE_META['56-d-camerapermissionmodal'],
-        render: () => <CameraPermissionDrawer visible onRetry={noop} onClose={noop} />,
+        render: () => <CameraPermissionDrawer visible onRetry={noop} onClose={noop} onUploadImage={noop} />,
     },
     '57-d-raincooldownintromodal': {
         ...SURFACE_META['57-d-raincooldownintromodal'],
@@ -1616,6 +1616,7 @@ export const SURFACES: Record<string, Surface> = {
                     currency="EUR"
                     bankPayable={false}
                     onDone={noop}
+                    doneGoesHome
                 />
             </AppPageSurface>
         ),

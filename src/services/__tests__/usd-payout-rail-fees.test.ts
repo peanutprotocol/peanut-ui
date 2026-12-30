@@ -1,4 +1,4 @@
-import { parseUsdPayoutRailFees } from '../usd-payout-rail-fees'
+import { parseStaleFeeQuote, parseUsdPayoutRailFees } from '../usd-payout-rail-fees'
 
 const TABLE = {
     currency: 'USD',
@@ -19,9 +19,27 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         expect(parseUsdPayoutRailFees({ ...TABLE, rails: [] })).toEqual({ ...TABLE, rails: [] })
     })
 
+    it('keeps what the bank receives when the backend priced an amount', () => {
+        const priced = { ...TABLE, rails: [{ rail: 'ach', feeUsd: '1.50', bankReceivesUsd: '98.50' }] }
+        expect(parseUsdPayoutRailFees(priced)).toEqual(priced)
+    })
+
     it('drops a rail this build does not know and keeps the rest', () => {
         const parsed = parseUsdPayoutRailFees({ ...TABLE, rails: [...TABLE.rails, { rail: 'rtp', feeUsd: '1.00' }] })
         expect(parsed?.rails.map((rail) => rail.rail)).toEqual(['ach', 'ach_same_day', 'wire'])
+    })
+
+    it('keeps a schedule it can read, and the fees without one it cannot', () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: null,
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '250.00',
+        }
+        expect(parseUsdPayoutRailFees({ ...TABLE, schedule })).toEqual({ ...TABLE, schedule })
+        expect(parseUsdPayoutRailFees({ ...TABLE, schedule: { ...schedule, freeRemainingUsd: 250 } })).toEqual(TABLE)
     })
 
     it.each([
@@ -38,8 +56,29 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         ['a negative fee', { ...TABLE, rails: [{ rail: 'wire', feeUsd: '-20.00' }] }],
         ['an empty fee', { ...TABLE, rails: [{ rail: 'wire', feeUsd: '' }] }],
         ['a minimum that is not an amount', { ...TABLE, minimumAfterFeeUsd: 'NaN' }],
+        [
+            'a bank amount that is not an amount',
+            { ...TABLE, rails: [{ rail: 'ach', feeUsd: '1.50', bankReceivesUsd: 98.5 }] },
+        ],
         ['another currency', { ...TABLE, currency: 'EUR' }],
     ])('rejects %s', (_, body) => {
         expect(parseUsdPayoutRailFees(body)).toBeNull()
+    })
+})
+
+describe('parseStaleFeeQuote (TASK-26216)', () => {
+    const STALE = { error: 'x', code: 'FEE_QUOTE_STALE', feeUsd: '1.50', bankReceivesUsd: '98.50' }
+
+    it('reads the fresh numbers of a FEE_QUOTE_STALE refusal', () => {
+        expect(parseStaleFeeQuote(STALE)).toEqual({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
+    })
+
+    it.each([
+        ['another 409', { ...STALE, code: 'RAIL_PAUSED' }],
+        ['a refusal without the numbers', { error: 'x', code: 'FEE_QUOTE_STALE' }],
+        ['a malformed fee', { ...STALE, feeUsd: 1.5 }],
+        ['no body', null],
+    ])('is undefined for %s', (_, body) => {
+        expect(parseStaleFeeQuote(body)).toBeUndefined()
     })
 })

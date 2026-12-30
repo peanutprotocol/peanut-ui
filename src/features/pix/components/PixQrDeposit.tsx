@@ -12,6 +12,7 @@ import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import AvatarWithBadge from '@/components/Profile/AvatarWithBadge'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import { useAuth } from '@/context/authContext'
@@ -81,6 +82,7 @@ export function PixQrDeposit({
     if (phase === 'completed') {
         return (
             <PageStack>
+                <SuccessHaptic />
                 <NavHeader title={t('title')} onPrev={onDone} />
                 <PageStack.Center className="items-center text-center">
                     <IconBubble icon="check" size="l" color="green" />

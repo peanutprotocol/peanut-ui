@@ -14,19 +14,21 @@ import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { MyFriendOffer } from '@/services/rewards'
+import type { HomeFriendOffer } from '@/services/rewards'
 
 interface FriendOfferCardProps {
-    offer: MyFriendOffer
+    offer: HomeFriendOffer
     nowMs?: number
     onActed?: () => void
-    onClose: () => void
+    /** without it the card cannot be closed (Rewards) */
+    onClose?: () => void
 }
 
 /**
- * home attention card for an invited friend's first-spend reward: the target and reward with an info icon, the
- * spent and remaining amounts under the bar; the on-the-way badge with ready timing once reached, or the review
- * status. a tap opens a sheet with the details (card or QR, the real spend deadline, the unlock wait) on Home
+ * card on Home and Rewards for an invited friend's first-spend reward: the target and reward with an info icon, which
+ * payments count and the last day, the spent and remaining amounts under the bar; the on-the-way badge with ready
+ * timing once reached, or the review status. a tap opens a sheet with the details (card or QR, the real spend
+ * deadline, the unlock wait). only Home can close it
  */
 export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
@@ -34,7 +36,7 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
     const { triggerHaptic } = useAppHaptic()
     const { state } = useAttention()
     const { isBalanceHidden } = useBalanceVisibility(state.userId ?? undefined)
-    const { compactMoney, localCalendarDay } = useRewardsFormat()
+    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
     const statusId = useId()
     const [detailsOpen, setDetailsOpen] = useState(false)
     const { spentUsd, remainingUsd, targetUsd, percent, timing } = friendOfferProgress(offer, nowMs ?? Date.now())
@@ -90,20 +92,21 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                     type="button"
                     onClick={openDetails}
                     aria-haspopup="dialog"
-                    aria-describedby={inProgress ? undefined : statusId}
+                    aria-describedby={statusId}
                     className="flex flex-wrap items-center gap-1 rounded-sm pr-6 text-start text-label-l text-foreground-primary after:absolute after:inset-0 after:z-1 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-[3px] focus-visible:after:outline-action-focus"
                 >
                     <span>{title}</span>
                     {inProgress ? <Icon name="info" size={20} className="shrink-0" /> : badge}
                 </button>
-                {inProgress ? (
-                    progress
-                ) : (
-                    <span id={statusId} className="text-body-xs text-foreground-secondary">
-                        {locked ? lockedTiming : t('friendOffer.inReviewDesc')}
-                    </span>
-                )}
-                <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />
+                <span id={statusId} className="text-body-xs text-foreground-secondary">
+                    {inProgress
+                        ? tRewards('spendRule', { day: calendarDay(offer.spendEndDate) })
+                        : locked
+                          ? lockedTiming
+                          : t('friendOffer.inReviewDesc')}
+                </span>
+                {progress}
+                {onClose && <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />}
             </Card>
 
             <FriendOfferDetailsSheet

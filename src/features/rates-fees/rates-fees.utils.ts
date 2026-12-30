@@ -1,3 +1,4 @@
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
@@ -228,20 +229,40 @@ export const FALLBACK_FEE_SCHEDULE: FxFeeSchedule = {
 }
 
 /**
- * Peanut's percentage fee on money coming in, as a fraction (0.003), or null
- * when none applies: only adding money, and only where the schedule states one
- * (EUR, while the EUR deposit fee is on).
+ * Peanut's percentage fee as a fraction (0.003), or null when the schedule
+ * states none: adding EUR while the deposit fee is on, and withdrawing USD
+ * while the payout fee is on (TASK-26216). Every USD rail has the same one.
  */
-export function getDepositPctFee(
+export function getPctFee(
     schedule: FxFeeSchedule,
     currency: SupportedExchangeCurrency,
     direction: RatesDirection
 ): number | null {
-    if (direction !== 'add') return null
-    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry.depositPctFee)
-    const fee = Number(row?.depositPctFee)
+    const key = direction === 'add' ? 'depositPctFee' : 'withdrawPctFee'
+    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry[key])
+    const fee = Number(row?.[key])
     return Number.isFinite(fee) && fee > 0 ? fee : null
 }
+
+/** What a USD withdrawal pays no percentage on each month, or 0 when all of it pays. */
+export function getMonthlyFreeUsd(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): number {
+    if (currency !== 'USD' || direction !== 'withdraw') return 0
+    const row = schedule.bankTransfers.find((entry) => entry.currency === 'USD' && entry.withdrawFreeMonthlyUsd)
+    return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
+}
+
+/** The percentage fee on a USD withdrawal in dollars, rounded to the cent as the API does before it takes it off. */
+export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUsd: number): number {
+    const chargedCents = Math.max(0, Math.round((amountUsd - monthlyFreeUsd) * 100))
+    return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
+}
+
+/** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */
+const USD_SAME_DAY_ROW_ID = 'usd-ach-same-day-out'
 
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
@@ -254,7 +275,8 @@ export function getActiveFlatFeeForCurrency(
     // the schedule names adding money 'deposit'
     const rowDirection = direction === 'add' ? 'deposit' : 'withdraw'
     for (const row of schedule.bankTransfers) {
-        if (row.currency !== currency) continue
+        // same-day ACH is optional and never comes off the estimate: the USD line names its fee
+        if (row.currency !== currency || row.id === USD_SAME_DAY_ROW_ID) continue
         if (row.direction !== 'both' && row.direction !== rowDirection) continue
         if (row.residency === 'BR' && !isBrResident) continue
         const amount = Number(row.flatFee)
@@ -278,11 +300,27 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
     return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
 }
 
-/** The USD withdrawal fees by ACH and by wire, from the schedule the Fees tab shows. */
-export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
-    const flatFee = (id: string) => schedule.bankTransfers.find((row) => row.id === id)?.flatFee ?? '0'
+/**
+ * The USD withdrawal fees from the schedule the Fees tab shows: standard ACH in full ("$0", "0.5%"),
+ * and what same-day ACH and a wire add to it ("+$5", "+$20"). An extra is null when it costs nothing more.
+ */
+export function usdPayoutFees(
+    schedule: FxFeeSchedule,
+    locale: string
+): { ach: string; sameDayExtra: string | null; wireExtra: string | null } {
+    const row = (id: string) => schedule.bankTransfers.find((entry) => entry.id === id)
+    const ach = row('usd-ach-out')
+    const achFlat = Number(ach?.flatFee ?? '0')
+    // every USD rail has the same percentage, so only the flat parts can differ
+    const extra = (id: string) => {
+        const more = Number(row(id)?.flatFee ?? '0') - achFlat
+        return more > 0 ? `+${formatMoneyFee(String(more), '$', locale)}` : null
+    }
+    const flat = formatMoneyFee(String(achFlat), '$', locale)
+    const percent = ach?.withdrawPctFee ? formatFeePercent(Number(ach.withdrawPctFee) * 100) : null
     return {
-        ach: formatMoneyFee(flatFee('usd-ach-out'), '$', locale),
-        wire: formatMoneyFee(flatFee('usd-wire-out'), '$', locale),
+        ach: percent ? (achFlat > 0 ? `${flat} + ${percent}` : percent) : flat,
+        sameDayExtra: extra(USD_SAME_DAY_ROW_ID),
+        wireExtra: extra('usd-wire-out'),
     }
 }
