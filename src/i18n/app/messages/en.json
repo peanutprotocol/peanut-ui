@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} account ready · Copy details",
             "addMoneyOpenAccounts": "Accounts ready · Copy details",
-            "verifyIdentityUnlockFirst": "Pay or add money first"
+            "verifyIdentityUnlockFirst": "Pay or add money first",
+            "verifyIdentityPaymentConfirming": "Payment on its way"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -1587,7 +1588,7 @@
                 "cta": "Pay Peanut"
             },
             "unlocked": {
-                "title": "Account unlocked",
+                "title": "Money received",
                 "depositBody": "The {amount} is in your balance, and it is still yours.",
                 "paymentBody": "Your {amount} payment to Peanut is complete.",
                 "next": "Next: the one-time ID check."
@@ -1608,10 +1609,10 @@
             "notNow": "Not now",
             "choice": {
                 "title": "Choose how to start",
-                "sub": "Then a 3-minute ID check.",
+                "sub": "With crypto. Then a 3-minute ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
-                "payBody": "One time. Refunded if we can’t give you what you signed up for.",
+                "payBody": "One-time fee. Ask for a refund if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
                 "depositBody": "It stays yours. Spend or send it any time.",
@@ -3544,6 +3545,7 @@
         "retryVerification": "Retry verification",
         "rejectLabelsFallbackDescription": "We need a bit more from you to confirm your ID. Please provide the requested details to continue.",
         "terminalDescription": "Your account must be reviewed before you can verify again. Your funds stay in your account.",
+        "unlockRefund": "You paid {amount} to Peanut. Ask support for a refund.",
         "failedTitleTerminal": "Your account needs a review",
         "failedTitleRetry": "Let's try that again",
         "failedDescriptionRetry": "We weren't able to confirm your ID. You can have another go.",

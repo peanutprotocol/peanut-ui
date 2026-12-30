@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { randomUUID } from 'node:crypto'
 import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -13,6 +14,7 @@ import {
     formatGateUsd,
     gatePaymentLeft,
     gateUsdLeft,
+    isGatePaymentConfirming,
     kycGateMode,
     offersPayment,
     type KycGate,
@@ -48,7 +50,25 @@ const mockGetCharge = jest.fn()
 const mockCreateFulfilmentAddress = jest.fn()
 const mockFetchUser = jest.fn()
 const mockOpenUnlockPayment = jest.fn()
-jest.mock('@/services/unlock-payment', () => ({ openUnlockPayment: () => mockOpenUnlockPayment() }))
+// jsdom has no randomUUID
+Object.defineProperty(window.crypto, 'randomUUID', { value: randomUUID, configurable: true })
+
+const mockHold = jest.fn()
+const mockRelease = jest.fn()
+jest.mock('@/services/unlock-payment', () => ({
+    openUnlockPayment: () => mockOpenUnlockPayment(),
+    holdUnlockPayment: (...args: unknown[]) => mockHold(...args),
+    releaseUnlockPayment: (...args: unknown[]) => mockRelease(...args),
+}))
+/** The API's side of the hold: what is left of the charge as the app last read it. */
+const amountLeft = async () => {
+    const { tokenAmount, settledAmount } = await mockGetCharge()
+    return { amountUsd: String(Math.round((Number(tokenAmount) - Number(settledAmount ?? 0)) * 100) / 100) }
+}
+beforeEach(() => {
+    mockHold.mockReset().mockImplementation(amountLeft)
+    mockRelease.mockReset().mockResolvedValue(undefined)
+})
 let mockGate: KycGate | undefined
 
 jest.mock('@/context/authContext', () => ({
@@ -81,6 +101,9 @@ jest.mock('@/features/payments/shared/hooks/usePaymentRecorder', () => ({
         reset: jest.fn(),
     }),
 }))
+
+const mockUserOpOutcome = jest.fn()
+jest.mock('@/utils/userop-outcome', () => ({ readUserOpOutcome: () => mockUserOpOutcome() }))
 
 jest.mock('@/services/charges', () => ({
     chargesApi: {
@@ -974,6 +997,121 @@ describe('KycGateCheckout', () => {
     })
 })
 
+describe('KycGateCheckout, one device at a time', () => {
+    const CHARGE = 'chg-hold'
+    const HOLD_KEY = `kyc-gate-device-hold:${CHARGE}`
+    const checkout = (over: Partial<KycGate> = {}, onPaid = jest.fn()) => (
+        <KycGateCheckout
+            gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: CHARGE, ...over }}
+            chargeId={CHARGE}
+            spendableUsd={25}
+            onBack={jest.fn()}
+            onPaid={onPaid}
+        />
+    )
+    const tapPay = async () => {
+        const pay = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(pay).not.toBeDisabled())
+        fireEvent.click(pay)
+    }
+    beforeEach(() => {
+        jest.clearAllMocks()
+        window.sessionStorage.clear()
+        window.localStorage.clear()
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc' })
+        mockGetCharge.mockResolvedValue({
+            uuid: CHARGE,
+            status: 'PENDING',
+            tokenAmount: '10',
+            settledAmount: null,
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        mockSendMoney.mockResolvedValue({ receipt: { transactionHash: `0x${'1'.repeat(64)}` } })
+        mockRecordPayment.mockResolvedValue({ uuid: 'pay-1' })
+    })
+
+    test('nothing is signed before the API gave this device the payment', async () => {
+        const order: string[] = []
+        mockHold.mockImplementation(async () => {
+            order.push('hold')
+            return { amountUsd: '10' }
+        })
+        mockSendMoney.mockImplementation(async () => {
+            order.push('send')
+            return { receipt: { transactionHash: `0x${'1'.repeat(64)}` } }
+        })
+        wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalled())
+        expect(order).toEqual(['hold', 'send'])
+        expect(mockHold).toHaveBeenCalledWith(CHARGE, expect.any(String))
+    })
+
+    test('while another device pays, this one sends nothing and reads the account again', async () => {
+        mockHold.mockResolvedValue(null)
+        const onPaid = jest.fn()
+        wrap(checkout({}, onPaid))
+        await tapPay()
+        await waitFor(() => expect(onPaid).toHaveBeenCalled())
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(screen.queryByText('Payment failed. Try again.')).not.toBeInTheDocument()
+    })
+
+    test('a payment that was not sent gives the hold back, and Pay works again', async () => {
+        mockSendMoney.mockRejectedValueOnce(new Error('passkey prompt closed'))
+        wrap(checkout())
+        await tapPay()
+        await screen.findByText('Payment failed. Try again.')
+        const holdId = mockHold.mock.calls[0]![1]
+        await waitFor(() => expect(mockRelease).toHaveBeenCalledWith(holdId))
+        await waitFor(() => expect(window.localStorage.getItem(HOLD_KEY)).toBeNull())
+        await tapPay()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalledTimes(2))
+        expect(mockHold.mock.calls[1]![1]).not.toBe(holdId)
+    })
+
+    test('a payment proved not sent ends "Confirming" and says so', async () => {
+        // it may have left the device, and the chain then proves that it never ran
+        mockSendMoney.mockImplementationOnce(async (_to, _amount, options) => {
+            options.onBroadcast({ via: 'wallet', userOp: { hash: '0xop', nonce: '1' } })
+            throw Object.assign(new Error('timed out'), { spendMayHaveBroadcast: true })
+        })
+        mockUserOpOutcome.mockResolvedValue('reverted')
+        wrap(checkout())
+        await tapPay()
+        await waitFor(() => expect(mockUserOpOutcome).toHaveBeenCalled())
+        await waitFor(() => expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument())
+        expect(await screen.findByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+        expect(window.sessionStorage.getItem(`kyc-gate-paid:${CHARGE}`)).toBeNull()
+        await waitFor(() => expect(mockRelease).toHaveBeenCalled())
+    })
+
+    test('a hold left by a closed app is given back at the next visit', async () => {
+        window.localStorage.setItem(HOLD_KEY, 'left-over')
+        const onPaid = jest.fn()
+        wrap(checkout({ paymentStatus: 'PROCESSING' }, onPaid))
+        await waitFor(() => expect(mockRelease).toHaveBeenCalledWith('left-over'))
+        await waitFor(() => expect(onPaid).toHaveBeenCalled())
+        expect(window.localStorage.getItem(HOLD_KEY)).toBeNull()
+    })
+
+    test('$9.12 of $10 leaves $0.88, on the button and in the transfer', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: CHARGE,
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.12',
+            payments: [],
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(checkout({ paidUsd: 9.12 }))
+        expect(await screen.findByTestId('kyc-gate-pay-balance')).toHaveTextContent('Pay $0.88 from balance')
+        await tapPay()
+        await waitFor(() => expect(mockSendMoney).toHaveBeenCalled())
+        expect(mockSendMoney.mock.calls[0]?.[1]).toBe('0.88')
+    })
+})
+
 describe('KycGateUnlockedScreen', () => {
     test('renders unlocked copy and fires verify analytics', () => {
         const onVerify = jest.fn()
@@ -985,7 +1123,7 @@ describe('KycGateUnlockedScreen', () => {
             />,
             true
         )
-        expect(screen.getByRole('heading', { name: 'Account unlocked' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Money received' })).toBeInTheDocument()
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_UNLOCKED_SHOWN, {
             arm: 'payment',
             required_usd: 10,
@@ -1135,7 +1273,9 @@ describe('the choice', () => {
 
     test('shows both prices and what comes back, and opens nothing by itself', () => {
         show()
-        expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(/Pay \$10.*One time.*Refunded if/)
+        expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(
+            /Pay \$10.*One-time fee.*Ask for a refund if/
+        )
         expect(screen.getByTestId('kyc-gate-choose-deposit')).toHaveTextContent(/Add \$100.*It stays yours/)
         expect(mockOpenUnlockPayment).not.toHaveBeenCalled()
     })
@@ -1248,5 +1388,18 @@ describe('the choice', () => {
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Add $100 to start')
         expect(offersPayment({ ...choice, payment })).toBe(false)
         expect(offersPayment(choice)).toBe(true)
+    })
+
+    test('says that both options take crypto, that the price is a fee, and that a refund is asked for', () => {
+        show({})
+        expect(screen.getByText('With crypto. Then a 3-minute ID check.')).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(/One-time fee\. Ask for a refund if/)
+    })
+
+    test('knows money on its way from either form of the gate', () => {
+        expect(isGatePaymentConfirming(gate)).toBe(false)
+        const confirming = { ...choice.payment!, status: 'confirming' as const }
+        expect(isGatePaymentConfirming({ ...gate, choice: { ...choice, payment: confirming } })).toBe(true)
+        expect(isGatePaymentConfirming({ ...gate, choice: undefined, paymentStatus: 'PROCESSING' })).toBe(true)
     })
 })

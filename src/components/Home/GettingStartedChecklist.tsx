@@ -16,7 +16,13 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
-import { formatGateUsd, gateUsdLeft, kycGateMode, offersPayment } from '@/features/paperwork-verification/kycGate'
+import {
+    formatGateUsd,
+    gateUsdLeft,
+    isGatePaymentConfirming,
+    kycGateMode,
+    offersPayment,
+} from '@/features/paperwork-verification/kycGate'
 import { useKycGate } from '@/features/paperwork-verification/useKycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
@@ -224,13 +230,15 @@ const GettingStartedChecklist = ({
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
                 sub: gated
-                    ? gateChoice
-                        ? t('verifyIdentityUnlockFirst')
-                        : gateMode === 'payment'
-                          ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
-                          : gatePartly
-                            ? t('verifyIdentityDepositMore', { left: gateLeft })
-                            : t('verifyIdentityDepositFirst', { amount: gateAmount })
+                    ? isGatePaymentConfirming(gate)
+                        ? t('verifyIdentityPaymentConfirming')
+                        : gateChoice
+                          ? t('verifyIdentityUnlockFirst')
+                          : gateMode === 'payment'
+                            ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
+                            : gatePartly
+                              ? t('verifyIdentityDepositMore', { left: gateLeft })
+                              : t('verifyIdentityDepositFirst', { amount: gateAmount })
                     : idRow === 'action_needed'
                       ? tKyc('actionNeeded')
                       : idRow === 'failed'

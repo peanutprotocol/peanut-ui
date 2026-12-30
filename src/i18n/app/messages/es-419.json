@@ -313,7 +313,8 @@
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copia los datos",
             "addMoneyOpenAccounts": "Cuentas listas · Copia los datos",
-            "verifyIdentityUnlockFirst": "Primero paga o agrega dinero"
+            "verifyIdentityUnlockFirst": "Primero paga o agrega dinero",
+            "verifyIdentityPaymentConfirming": "Tu pago está en camino"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -1587,7 +1588,7 @@
                 "cta": "Pagar a Peanut"
             },
             "unlocked": {
-                "title": "Cuenta desbloqueada",
+                "title": "Dinero recibido",
                 "depositBody": "Los {amount} están en tu saldo y siguen siendo tuyos.",
                 "paymentBody": "Se completó el pago de {amount} a Peanut.",
                 "next": "Siguiente: verificación única de identidad."
@@ -1608,10 +1609,10 @@
             "notNow": "Ahora no",
             "choice": {
                 "title": "Elige cómo empezar",
-                "sub": "Luego verificas tu identidad (3 min).",
+                "sub": "Con cripto. Luego verificas tu identidad (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar {amount} más",
-                "payBody": "Una sola vez. Te lo devolvemos si no podemos darte lo que pediste al registrarte.",
+                "payBody": "Comisión única. Pide un reembolso si no podemos darte lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
                 "depositBody": "Sigue siendo tuyo. Gástalo o envíalo cuando quieras.",
@@ -3544,6 +3545,7 @@
         "retryVerification": "Reintentar la verificación",
         "rejectLabelsFallbackDescription": "Necesitamos un poco más de información para confirmar tu identidad. Envía los datos solicitados para continuar.",
         "terminalDescription": "Primero necesitamos revisar tu cuenta. Tus fondos siguen en tu cuenta.",
+        "unlockRefund": "Pagaste {amount} a Peanut. Pide el reembolso a soporte.",
         "failedTitleTerminal": "Tu cuenta necesita una revisión",
         "failedTitleRetry": "Intentémoslo de nuevo",
         "failedDescriptionRetry": "No pudimos confirmar tu identidad. Puedes intentarlo otra vez.",
