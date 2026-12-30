@@ -5812,7 +5812,9 @@
         },
         "payers": {
             "onlyYou": "Só você pode pagar",
-            "onlyYouAndBusinesses": "Só você e empresas podem pagar"
+            "onlyYouAndBusinesses": "Só você e empresas podem pagar",
+            "onlyYouAndBusinessesFrom": "Só você e empresas, mínimo {min}",
+            "from": "Mínimo: {min}"
         }
     },
     "provider": {

@@ -112,19 +112,19 @@ export function depositRuleLines(
     return lines
 }
 
-/** who alone may pay in, as a key under depositAccounts.payers */
-export type OnlyPayersKey = 'onlyYou' | 'onlyYouAndBusinesses'
+/** the one line of the closed "Limits and fees" row, as a key under depositAccounts.payers */
+export type ClosedLimitsKey = 'onlyYou' | 'onlyYouAndBusinesses' | 'onlyYouAndBusinessesFrom' | 'from'
 
 /**
- * Whether other people cannot pay into this account. The closed "Limits and
- * fees" row says it, because a holder who shares the details with a friend has
- * to know it first (TASK-25982). Everything else waits inside.
+ * What a holder has to know before they copy or share the details: that other
+ * people cannot pay in, and the least that arrives. A smaller deposit is
+ * neither added nor returned (TASK-23245). Everything else waits inside.
  */
-export function onlyPayersKey(lines: { key: DepositRuleKey }[]): OnlyPayersKey | undefined {
+export function closedLimitsKey(lines: { key: DepositRuleKey }[]): ClosedLimitsKey | undefined {
     const has = (key: DepositRuleKey) => lines.some((line) => line.key === key)
     if (has('ownName') || has('stateRestricted')) return 'onlyYou'
-    if (has('youAndBusinesses')) return 'onlyYouAndBusinesses'
-    return undefined
+    if (has('youAndBusinesses')) return has('minimum') ? 'onlyYouAndBusinessesFrom' : 'onlyYouAndBusinesses'
+    return has('minimum') ? 'from' : undefined
 }
 
 /** a corridor's limit on who may pay in, as a key under depositAccounts.senderLimit */

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
-import { onlyPayersKey } from '../ruleLines'
+import { closedLimitsKey } from '../ruleLines'
 import type { DepositRail } from '../types'
 import { useDepositAccountCopy, type ResolvedRuleLine } from '../useDepositAccountCopy'
 
@@ -14,9 +14,9 @@ import { useDepositAccountCopy, type ResolvedRuleLine } from '../useDepositAccou
  * screen both show it, so a holder finds the same rows before and after they
  * open the account.
  *
- * Closed, it says one thing: that other people cannot pay in. Someone about to
- * share the details with a friend has to know that first. Open, the first row
- * says it, so the line goes.
+ * Closed, it says who can pay in, where other people cannot, and the least that
+ * arrives. Someone about to share the details has to know both first. Open, the
+ * rows say it, so the line goes.
  */
 export function DepositLimitsAccordionItem({
     rail,
@@ -31,14 +31,19 @@ export function DepositLimitsAccordionItem({
     children?: ReactNode
 }) {
     const { t, arrivalRow, arrivalDetail } = useDepositAccountCopy()
-    const only = onlyPayersKey(rules)
+    const closedLine = closedLimitsKey(rules)
+    const min = rules.find(({ key }) => key === 'minimum')?.value ?? ''
     const converts = rail.currency !== 'USD'
     const arrivalWhy = [arrivalDetail(rail.corridor), !converts && t('details.achPushOnly')].filter(Boolean).join(' ')
     return (
         <Accordion.Item value="limits">
             <Accordion.Trigger
                 title={t('details.termsToggle')}
-                body={only && <span className="group-data-[state=open]:hidden">{t(`payers.${only}`)}</span>}
+                body={
+                    closedLine && (
+                        <span className="group-data-[state=open]:hidden">{t(`payers.${closedLine}`, { min })}</span>
+                    )
+                }
             />
             <Accordion.Content className="flex flex-col gap-3">
                 <div className="-my-3">
