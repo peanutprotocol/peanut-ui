@@ -85,8 +85,8 @@ const account = (over: Partial<DepositAccount> = {}): DepositAccount => ({
  * One read answers both halves: what the user holds, and the terms of the
  * corridors they could still open. Most tests only care about the first.
  */
-const resolveAccounts = (accounts: DepositAccount[], claimable: ClaimableCorridor[] = []) =>
-    fetchDepositAccounts.mockResolvedValue({ accounts, claimable })
+const resolveAccounts = (accounts: DepositAccount[], claimable: ClaimableCorridor[] = [], accountsHeld?: number) =>
+    fetchDepositAccounts.mockResolvedValue({ accounts, claimable, accountsHeld })
 
 const wrapper = ({ children }: { children: ReactNode }) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -451,7 +451,16 @@ describe('useDepositAccounts', () => {
         await waitFor(() => expect(result.current.claimError?.corridor).toBe('SEPA_EU'))
         expect(result.current.claimError?.closedCurrency).toBeUndefined()
 
-        resolveAccounts([], [CLAIMABLE_EUR])
+        // the close got no answer: the API hides the account, and still counts it
+        const reads = fetchDepositAccounts.mock.calls.length
+        resolveAccounts([], [swap], 1)
+        act(() => result.current.claim('SEPA_EU', swap.swapFrom))
+        await waitFor(() => expect(fetchDepositAccounts.mock.calls.length).toBeGreaterThan(reads))
+        await waitFor(() => expect(result.current.claimingCorridor).toBeUndefined())
+        expect(result.current.claimError?.corridor).toBe('SEPA_EU')
+        expect(result.current.claimError?.closedCurrency).toBeUndefined()
+
+        resolveAccounts([], [CLAIMABLE_EUR], 0)
         act(() => result.current.claim('SEPA_EU', swap.swapFrom))
         await waitFor(() => expect(result.current.claimError?.closedCurrency).toBe('USD'))
         act(() => result.current.claim('SEPA_EU'))

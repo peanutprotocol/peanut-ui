@@ -6,7 +6,13 @@ import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '@/app/actions/offramp'
 import { parseUsdAmount } from './amount-validation'
-import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdPayoutSpeedOption } from './usd-payout-speed'
+import {
+    usdPayoutSpeedOptions,
+    wireOwnFeeUsd,
+    type UsdPayoutSpeed,
+    type UsdPayoutSpeedOption,
+    type UsdRailFees,
+} from './usd-payout-speed'
 
 const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 
@@ -90,21 +96,17 @@ export function useUsdPayoutSpeeds({
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
-            // both ACH speeds always cost the same, and one tab shows them
-            const repriced: UsdPayoutSpeed[] = speed === 'wire' ? ['wire'] : ['ach', 'ach_same_day']
             // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
-            queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
+            queryClient.setQueryData<UsdPayoutRailFees & Pick<UsdRailFees, 'wireOwnFeeUsd'>>(queryKey, (table) => ({
                 currency: 'USD',
+                wireOwnFeeUsd: wireOwnFeeUsd(table, amountUsd),
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
-                rails: [
-                    ...(table?.rails.filter(({ rail }) => !repriced.includes(rail)) ?? []),
-                    ...repriced.map((rail) => ({ rail, ...fresh })),
-                ],
+                rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
             }))
             // the other speeds may cost something else now too
             void queryClient.invalidateQueries({ queryKey })
         },
-        [queryClient, amount]
+        [queryClient, amount, amountUsd]
     )
     const refreshFees = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: [USD_PAYOUT_RAIL_FEES_QUERY] }),

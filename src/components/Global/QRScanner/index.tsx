@@ -151,7 +151,7 @@ function ScannerControls({ onClose, onToggleCamera }: { onClose: () => void; onT
             >
                 <Icon name="cancel" size={20} />
             </Button>
-            <span className="text-heading-m text-foreground-inverse">{t('qrScanner.scanToPay')}</span>
+            <span className="text-heading-s text-foreground-inverse">{t('qrScanner.scanToPay')}</span>
             <Button
                 variant="ghost"
                 className={`${NAV_CIRCLE_BUTTON_CLASSES} justify-center border-white fill-white text-white`}

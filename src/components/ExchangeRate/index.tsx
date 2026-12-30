@@ -1,7 +1,6 @@
 import { formatFiatRate } from '@/utils/currency'
 import { useTranslations } from 'next-intl'
-import { AccountType } from '@/interfaces/interfaces'
-import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
+import { DataRow } from '@/components/0_Bruddle/DataRow'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import useGetExchangeRate, { type IExchangeRate } from '@/hooks/useGetExchangeRate'
 import { getOfframpConfigFromAccount } from '@/utils/bridge.utils'
@@ -16,17 +15,13 @@ const ExchangeRate = ({ accountType }: Omit<IExchangeRate, 'enabled'>) => {
     const tCommon = useTranslations('common')
     const { exchangeRate, isFetchingRate, isRateError, refetchRate } = useGetExchangeRate({ accountType })
 
-    if (accountType === AccountType.US) {
-        return <PaymentInfoRow loading={isFetchingRate} label={tCommon('exchangeRate')} value={`1 USD`} />
-    }
-
     if (isRateError && !isFetchingRate) {
         return <RateUnavailable onRetry={() => void refetchRate()} />
     }
 
     const currency = getOfframpConfigFromAccount({ type: accountType }).currency.toUpperCase()
     return (
-        <PaymentInfoRow
+        <DataRow
             loading={isFetchingRate}
             label={tCommon('exchangeRate')}
             moreInfoText={t('appliesWhenConverting', { currency })}

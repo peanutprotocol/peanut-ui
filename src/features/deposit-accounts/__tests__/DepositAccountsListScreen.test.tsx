@@ -681,6 +681,21 @@ describe('an account the user could open', () => {
         expect(mockPush).not.toHaveBeenCalled()
     })
 
+    it('opens the claim step for an account still being reopened, although it fills the one slot itself', () => {
+        const onOpen = jest.fn()
+        mockPush.mockClear()
+        const { container } = list(false, {
+            accounts: NONE,
+            slotsHeld: 1,
+            accountLimit: 1,
+            claimable: { SPEI_MX: { ...offered('SPEI_MX'), reopens: true } },
+            onOpen,
+        })
+        fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
+        expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
     // TASK-24909: Bridge reviewing the customer read as a refusal with a support button
     it.each([
         ['waiting-on-provider', { kind: 'waiting-on-provider', userMessage: null }],

@@ -106,15 +106,15 @@ describe('useUsdPayoutSpeeds', () => {
         // the re-read is still on its way: the fresh fee must already show
         mockGetFees.mockReturnValue(new Promise(() => {}))
 
-        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '1.50', bankReceivesUsd: '98.50' }))
+        act(() => view.result.current.applyFreshFee('ach_same_day', { feeUsd: '5.00', bankReceivesUsd: '95.00' }))
 
         await waitFor(() =>
-            expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
+            expect(view.result.current.options[1]).toMatchObject({ feeUsd: '5.00', bankReceivesUsd: '95.00' })
         )
-        // same-day costs what ACH costs; the wire keeps its price until the re-read
+        // the same-day fee is not a fee on standard ACH; the other speeds keep their price until the re-read
         expect(view.result.current.options.map(({ speed, feeUsd }) => [speed, feeUsd])).toEqual([
-            ['ach', '1.50'],
-            ['ach_same_day', '1.50'],
+            ['ach', '0.00'],
+            ['ach_same_day', '5.00'],
             ['wire', '20.00'],
         ])
         expect(view.result.current.isReady).toBe(true)
@@ -141,6 +141,37 @@ describe('useUsdPayoutSpeeds', () => {
         await waitFor(() => expect(mockGetFees).toHaveBeenCalledTimes(2), { timeout: 4000 })
         await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '0.50' }))
         expect(view.result.current.monthlyAllowance).toBeNull()
+    })
+
+    it('a refused wire is a payout fee at once, until the next read says otherwise', async () => {
+        const view = render()
+        await waitFor(() => expect(view.result.current.isReady).toBe(true))
+        const wire = () => view.result.current.options.find(({ speed }) => speed === 'wire')
+        expect(wire()).toMatchObject({ feeUsd: '20.00', hasPayoutFee: false })
+
+        let answer: (value: unknown) => void = () => {}
+        mockGetFees.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        act(() => view.result.current.applyFreshFee('wire', { feeUsd: '20.30', bankReceivesUsd: '79.70' }))
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.30', hasPayoutFee: true }))
+
+        await act(async () => answer({ data: FEES }))
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.00', hasPayoutFee: false }))
+    })
+
+    it('a wire refused back to its own $20 is no payout fee, also when the re-read fails', async () => {
+        const schedule = { active: true, bps: 30, flatUsd: '0.00', freeMonthlyUsd: '0.00', freeRemainingUsd: '0.00' }
+        const rails = [
+            { rail: 'ach', feeUsd: '0.30' },
+            { rail: 'wire', feeUsd: '20.30' },
+        ]
+        mockGetFees.mockResolvedValue({ data: { ...FEES, rails, schedule } })
+        const view = render()
+        const wire = () => view.result.current.options.find(({ speed }) => speed === 'wire')
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.30', hasPayoutFee: true }))
+
+        mockGetFees.mockResolvedValue({ error: 'down' })
+        act(() => view.result.current.applyFreshFee('wire', { feeUsd: '20.00', bankReceivesUsd: '80.00' }))
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.00', hasPayoutFee: false }))
     })
 
     it('after a failed fee read, the fee the backend answered with still shows', async () => {

@@ -2,7 +2,7 @@
 
 import * as Sentry from '@/utils/sentry-lazy'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import ActionModal from '@/components/Global/ActionModal'
 import IframeWrapper, { type IframeCloseSource } from '@/components/Global/IframeWrapper'
@@ -60,6 +60,12 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     const activeActionKey = useRef<string | undefined>(actionKey)
     if (!openPage.current && !confirming.current && !signed && !failedConfirm) activeActionKey.current = actionKey
 
+    // The profile refresh in `confirm` renders the parent again: its callbacks from before still see the old gate.
+    const callbacks = useRef({ onAccepted, onComplete })
+    useLayoutEffect(() => {
+        callbacks.current = { onAccepted, onComplete }
+    })
+
     // reset state when step is hidden
     useEffect(() => {
         openPage.current = false
@@ -95,8 +101,11 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                     markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
                     void queryClient?.invalidateQueries({ queryKey: [USER] })
                     void queryClient?.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
-                    onAccepted?.()
-                    onComplete()
+                    // react-query tells its readers in a later task: let the refreshed profile render first
+                    await new Promise((resolve) => setTimeout(resolve, 0))
+                    if (generation !== lifetime.current) return
+                    callbacks.current.onAccepted?.()
+                    callbacks.current.onComplete()
                     return
                 }
                 // only a confirmed missing signature sends the next tap to a new terms page, also after the
@@ -116,7 +125,7 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                 }
             }
         },
-        [fetchUser, country, onAccepted, onComplete, queryClient, t, user?.user?.userId]
+        [fetchUser, country, queryClient, t, user?.user?.userId]
     )
 
     const handleContinue = useCallback(async () => {

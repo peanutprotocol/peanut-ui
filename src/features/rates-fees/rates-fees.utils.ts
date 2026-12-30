@@ -261,6 +261,9 @@ export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUs
     return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
 }
 
+/** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */
+const USD_SAME_DAY_ROW_ID = 'usd-ach-same-day-out'
+
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
     schedule: FxFeeSchedule,
@@ -272,7 +275,8 @@ export function getActiveFlatFeeForCurrency(
     // the schedule names adding money 'deposit'
     const rowDirection = direction === 'add' ? 'deposit' : 'withdraw'
     for (const row of schedule.bankTransfers) {
-        if (row.currency !== currency) continue
+        // same-day ACH is optional and never comes off the estimate: the USD line names its fee
+        if (row.currency !== currency || row.id === USD_SAME_DAY_ROW_ID) continue
         if (row.direction !== 'both' && row.direction !== rowDirection) continue
         if (row.residency === 'BR' && !isBrResident) continue
         const amount = Number(row.flatFee)
@@ -296,24 +300,27 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
     return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
 }
 
-/** The USD withdrawal fees by ACH and by wire ("$0", "0.5%", "$20 + 0.5%"), from the schedule the Fees tab shows. */
+/**
+ * The USD withdrawal fees from the schedule the Fees tab shows: standard ACH in full ("$0", "0.5%"),
+ * and what same-day ACH and a wire add to it ("+$5", "+$20"). An extra is null when it costs nothing more.
+ */
 export function usdPayoutFees(
     schedule: FxFeeSchedule,
     locale: string
-): { ach: string; wire: string; wireRail: string } {
-    const fee = (id: string) => {
-        const row = schedule.bankTransfers.find((entry) => entry.id === id)
-        const flat = formatMoneyFee(row?.flatFee ?? '0', '$', locale)
-        if (!row?.withdrawPctFee) return flat
-        const percent = formatFeePercent(Number(row.withdrawPctFee) * 100)
-        return Number(row.flatFee) > 0 ? `${flat} + ${percent}` : percent
+): { ach: string; sameDayExtra: string | null; wireExtra: string | null } {
+    const row = (id: string) => schedule.bankTransfers.find((entry) => entry.id === id)
+    const ach = row('usd-ach-out')
+    const achFlat = Number(ach?.flatFee ?? '0')
+    // every USD rail has the same percentage, so only the flat parts can differ
+    const extra = (id: string) => {
+        const more = Number(row(id)?.flatFee ?? '0') - achFlat
+        return more > 0 ? `+${formatMoneyFee(String(more), '$', locale)}` : null
     }
-    const flatFeeOf = (id: string) => Number(schedule.bankTransfers.find((entry) => entry.id === id)?.flatFee ?? '0')
-    // what a wire costs on top of an ACH: Peanut's own flat part is in both rows
-    const wireExtra = Math.max(0, flatFeeOf('usd-wire-out') - flatFeeOf('usd-ach-out'))
+    const flat = formatMoneyFee(String(achFlat), '$', locale)
+    const percent = ach?.withdrawPctFee ? formatFeePercent(Number(ach.withdrawPctFee) * 100) : null
     return {
-        ach: fee('usd-ach-out'),
-        wire: fee('usd-wire-out'),
-        wireRail: formatMoneyFee(String(wireExtra), '$', locale),
+        ach: percent ? (achFlat > 0 ? `${flat} + ${percent}` : percent) : flat,
+        sameDayExtra: extra(USD_SAME_DAY_ROW_ID),
+        wireExtra: extra('usd-wire-out'),
     }
 }

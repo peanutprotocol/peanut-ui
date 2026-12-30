@@ -180,6 +180,8 @@ export interface HistoryEntryExtraData {
      *  on the feed and on `GET /history/:entryId`. Absent means no public
      *  receipt. */
     publicReceipt?: boolean
+    /** the account unlock payment to Peanut, or its refund */
+    companyCharge?: 'unlock' | 'unlock_refund'
     // Request-pot rollup discriminator — single P2P_REQUEST_FULFILL entry
     // that summarises a request pot's contributors rather than an
     // individual fulfilment.

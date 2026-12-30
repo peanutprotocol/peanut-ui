@@ -166,7 +166,7 @@ export function useBridgeOfframpFlow() {
         setSelectedBankAccount(urlBankAccount)
     }, [bankAccount, urlBankAccount, setSelectedBankAccount])
     const { address, sendMoney, spendableBalance: balance } = useWallet()
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const queryClient = useQueryClient()
     const router = useRouter()
     // native/capacitor passes the country as ?country= instead of a path segment
@@ -237,6 +237,8 @@ export function useBridgeOfframpFlow() {
         speed: UsdPayoutSpeed
     } | null>(null)
     const [isFeeChange, setIsFeeChange] = useState(false)
+    // what the review showed at the tap that opened the terms step
+    const tapBeforeTos = useRef<{ speed: UsdPayoutSpeed | null; feeUsd: string | null; debitUsd: string } | null>(null)
     const heldOption =
         unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
             ? unansweredCreate.option
@@ -521,7 +523,7 @@ export function useBridgeOfframpFlow() {
         }
     }
 
-    const proceedWithOfframp = async () => {
+    const proceedWithOfframp = async ({ afterTos = false } = {}) => {
         if (gate.kind !== 'ready') {
             // capabilities still loading — silently no-op.
             if (gate.kind === 'loading') return
@@ -539,7 +541,11 @@ export function useBridgeOfframpFlow() {
                 return
             }
             if (remedy === 'accept-tos') {
-                guardWithTos()
+                // just accepted, and the account does not show it yet: the same terms again cannot help
+                if (afterTos) return
+                tapBeforeTos.current = { speed, feeUsd: speedFeeUsd, debitUsd: amountToWithdraw }
+                setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+                openTos()
             } else if (remedy === 'provide-email') {
                 // the KYC modal could only offer support here; the email sheet clears it
                 setShowProvideEmail(true)
@@ -565,6 +571,27 @@ export function useBridgeOfframpFlow() {
         if (referenceProblem) return
         // and while the USD speeds are still loading
         if (!isSpeedReady) return
+        // The user confirmed the review from before the terms step: a fee read since then, or a debit
+        // that moved with the quote, needs a new tap.
+        const tapped = afterTos ? tapBeforeTos.current : null
+        const isFeeUnknownNow = speedFeeUsd === null && !!tapped && tapped.feeUsd !== null
+        const isDebitNew = !!tapped && Number(tapped.debitUsd) !== Number(amountToWithdraw)
+        if (
+            tapped &&
+            (isDebitNew || isFeeUnknownNow || tapped.speed !== speed || Number(tapped.feeUsd) !== Number(speedFeeUsd))
+        ) {
+            setIsFeeChange(true)
+            // the notice is about the speed on the review now, which can be another one than the tapped
+            setSubmitted(bankAccount && speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
+            setError({
+                showError: true,
+                errorMessage:
+                    isDebitNew || speedFeeUsd === null
+                        ? t('reviewUpdatedQuote')
+                        : t('bank.feeChanged', { fee: formatBankAmount(Number(speedFeeUsd), 'USD') }),
+            })
+            return
+        }
 
         // The amount is a user-editable URL param — revalidate synchronously
         // before anything fires (Chip review, PR #2917): finite, positive, at
@@ -824,6 +851,7 @@ export function useBridgeOfframpFlow() {
     // stale `gate.kind === 'loading'` no-op forever. Nothing needs a stable
     // identity: this is a button onClick, not an effect dep.
     const handleCreateAndInitiateOfframp = () => void proceedWithOfframp()
+    const resumeAfterTos = () => void proceedWithOfframp({ afterTos: true })
 
     useEffect(() => {
         fetchUser()
@@ -920,6 +948,7 @@ export function useBridgeOfframpFlow() {
                   },
                   feeUsd: speedFeeUsd,
                   isFeeLoading: !isSpeedReady,
+                  hasPayoutFee: !!speedOption?.hasPayoutFee,
                   // read after the held fee, so the two can disagree
                   monthlyAllowance: speedOption === heldOption ? null : monthlyAllowance,
                   receivedUsd:
@@ -931,6 +960,7 @@ export function useBridgeOfframpFlow() {
         pointsData,
         onBack,
         handleCreateAndInitiateOfframp,
+        resumeAfterTos,
         // Set while the refused amount stands. The error stays up until the amount step reads the amount again:
         // cleared here, it would put Withdraw under a second tap.
         onChangeAmount:
