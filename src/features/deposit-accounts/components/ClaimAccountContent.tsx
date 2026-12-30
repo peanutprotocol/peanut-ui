@@ -17,6 +17,7 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { maskedDigits } from '../accountDigits'
 import { corridorNeedsReference } from '../instructionRows'
 import { payersSubheadingKey } from '../payersSubheading'
 import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
@@ -95,6 +96,7 @@ export function ClaimAccountContent({
     const swapFrom = terms?.swapFrom
     // we closed their last account here, and the API asks our provider for that one before it opens a new one
     const reopens = !swapFrom && !!terms?.reopens
+    const closedLast4 = reopens ? terms?.closedAccountLast4 : undefined
     const [confirmsSwap, setConfirmsSwap] = useState(false)
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
@@ -127,9 +129,16 @@ export function ClaimAccountContent({
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"
-                    title={t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.heading', {
-                        currency: rail.currency,
-                    })}
+                    title={
+                        closedLast4
+                            ? t('claim.reopenTitleWithDigits', {
+                                  currency: rail.currency,
+                                  digits: maskedDigits(closedLast4),
+                              })
+                            : t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.heading', {
+                                  currency: rail.currency,
+                              })
+                    }
                     description={
                         // we closed the last account here because it was not used: say so before offering a new one
                         swapFrom

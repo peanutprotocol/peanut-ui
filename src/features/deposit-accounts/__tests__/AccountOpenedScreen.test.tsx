@@ -269,11 +269,16 @@ describe('an owner who lives outside the account’s country', () => {
 })
 
 it.each([
-    ['same-details', 'EUR account reopened', 'Your bank details are the same.'],
+    ['same-details', /^EUR account \*{4}\s3000 reopened$/, 'Your bank details are the same.'],
     ['new-details', 'EUR account ready', 'Your bank details are new. Send them to anyone who pays you.'],
 ] as const)('says first whether a reopened account kept its bank details: %s', (reopened, heading, line) => {
     show({ ...eur, reopened })
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     expect(screen.getByText(line)).toBeInTheDocument()
     expect(screen.queryByText(opened.iban)).toBeNull()
+})
+
+it('names no number on a reopened account that has none', () => {
+    show({ ...eur, reopened: 'same-details', instructions: { ...eur.instructions, iban: undefined } })
+    expect(screen.getByRole('heading', { name: 'EUR account reopened' })).toBeInTheDocument()
 })
