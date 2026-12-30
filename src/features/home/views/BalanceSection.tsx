@@ -96,7 +96,7 @@ export function BalanceSection({
         <div className="flex flex-col gap-6 pb-4">
             <div className="flex flex-col items-center gap-1">
                 {/* Keep the amount's line height while its smaller spinner is visible. */}
-                <div className="flex min-h-[var(--text-heading-xl--line-height)] items-center justify-center gap-2">
+                <div className="flex min-h-[var(--text-heading-xl--line-height)] w-full items-center justify-center gap-2">
                     {showLoader ? (
                         <Loading />
                     ) : showUnavailable ? (
@@ -109,7 +109,7 @@ export function BalanceSection({
                             <span>{t(isRetrying ? 'balanceLoading' : 'balanceUnavailable')}</span>
                         </span>
                     ) : (
-                        <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
+                        <span className={twMerge('flex min-w-0 items-center gap-2', isStale && 'opacity-50')}>
                             <span className="text-heading-s text-foreground-primary">$</span>
                             <BalanceAmount
                                 units={isHidden ? undefined : balance}
@@ -126,7 +126,7 @@ export function BalanceSection({
                             type="button"
                             onClick={onToggleVisibility}
                             // 20px visual — extend the pressable area to 44px (touch-target law)
-                            className="relative cursor-pointer after:absolute after:-inset-3"
+                            className="relative shrink-0 cursor-pointer after:absolute after:-inset-3"
                             aria-pressed={isHidden}
                             aria-label={isHidden ? t('showBalance') : t('hideBalance')}
                         >

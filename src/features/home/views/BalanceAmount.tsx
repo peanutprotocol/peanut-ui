@@ -33,9 +33,27 @@ export function BalanceAmount({
 }) {
     const isVisible = useHomeVisible()
     const memory = useContext(HomeMotion)
+    const digits = useRef<HTMLSpanElement>(null)
     const incoming = useRef<HTMLSpanElement>(null)
     const outgoing = useRef<HTMLSpanElement>(null)
     const moving = useRef(false)
+
+    useLayoutEffect(() => {
+        const label = digits.current
+        const space = label?.parentElement
+        if (!label || !space) return
+        // Large system text can push the currency or the eye off screen. Both
+        // numbers share the wider grid track so neither loses a leading digit.
+        const observer = new ResizeObserver(() => {
+            const available = space.clientWidth
+            const natural = label.offsetWidth
+            label.style.scale = available > 0 && available < natural ? String(available / natural) : ''
+        })
+        observer.observe(space)
+        observer.observe(label)
+        return () => observer.disconnect()
+    }, [])
+
     useLayoutEffect(() => {
         if (!memory || hidden || !isVisible) {
             moving.current = false
@@ -93,14 +111,16 @@ export function BalanceAmount({
     }, [value, units, hidden, settled, memory, isVisible])
 
     return (
-        <span className="app-balance relative text-heading-xl text-foreground-primary">
-            <span
-                ref={outgoing}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 whitespace-nowrap opacity-0"
-            />
-            <span ref={incoming} className="inline-block" aria-live="polite" aria-atomic="true">
-                {hidden ? '****' : value}
+        <span className="app-balance min-w-0 text-heading-xl text-foreground-primary">
+            <span ref={digits} className="relative grid w-max origin-left justify-items-end whitespace-nowrap">
+                <span
+                    ref={outgoing}
+                    aria-hidden="true"
+                    className="pointer-events-none col-start-1 row-start-1 opacity-0"
+                />
+                <span ref={incoming} className="col-start-1 row-start-1" aria-live="polite" aria-atomic="true">
+                    {hidden ? '****' : value}
+                </span>
             </span>
         </span>
     )

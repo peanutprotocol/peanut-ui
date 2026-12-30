@@ -17,12 +17,12 @@ export function MotionLiveControls() {
     }
 
     return (
-        <div className="flex w-full items-center justify-center gap-1 pt-2 pb-2">
+        <div className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-3 py-2">
             <Button
                 size="compact"
                 shadowSize="2"
                 variant="primary"
-                className="w-auto text-label-l"
+                className="mx-0 w-auto px-1.5 text-label-l"
                 onClick={() => void simulate('deposit')}
             >
                 Deposit +$24.32
@@ -31,7 +31,7 @@ export function MotionLiveControls() {
                 size="compact"
                 shadowSize="2"
                 variant="secondary"
-                className="w-auto text-label-l"
+                className="mx-0 w-auto px-1.5 text-label-l"
                 disabled={needsDeposit}
                 onClick={() => void simulate('charge')}
             >
