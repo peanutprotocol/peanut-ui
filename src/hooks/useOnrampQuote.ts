@@ -18,7 +18,8 @@ interface UseOnrampQuoteReturn {
     grossRate: number
     isLoading: boolean
     isError: boolean
-    refetch: () => void
+    /** Settles once the quote has been read from the API again. */
+    refetch: () => Promise<unknown>
 }
 
 /**
@@ -49,6 +50,6 @@ export function useOnrampQuote({ accountType, enabled = true }: UseOnrampQuotePr
         peanutFee: isError || !data ? 0 : Math.max(0, Number(data.peanutFee) || 0),
         isLoading: isFetching,
         isError,
-        refetch: () => void refetch(),
+        refetch: () => refetch(),
     }
 }

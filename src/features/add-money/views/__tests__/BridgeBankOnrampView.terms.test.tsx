@@ -89,7 +89,7 @@ jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'br
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ balance: undefined }) }))
 const mockRate = { price: { buy: 1, sell: 1 }, isLoading: false, isError: false, refetch: jest.fn() }
-const mockQuote = { peanutFee: 0, isLoading: false, isError: false, refetch: jest.fn() }
+const mockQuote = { peanutFee: 0, netRate: 1.1, isLoading: false, isError: false, refetch: jest.fn() }
 const mockLimits = { isBlocking: false, isWarning: false }
 jest.mock('@/hooks/useCurrency', () => ({ useCurrency: () => mockRate }))
 jest.mock('@/hooks/useOnrampQuote', () => ({ useOnrampQuote: () => mockQuote }))
@@ -109,7 +109,14 @@ jest.mock('@/components/Global/IframeWrapper', () => ({
     },
 }))
 jest.mock('@/components/Kyc/BridgeTermsCard', () => ({ BridgeTermsCard: () => null }))
-jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: () => null }))
+let mockSetAmount: (value: string) => void
+jest.mock('@/components/Global/AmountInput', () => ({
+    __esModule: true,
+    default: ({ setPrimaryAmount }: { setPrimaryAmount: typeof mockSetAmount }) => {
+        mockSetAmount = setPrimaryAmount
+        return null
+    },
+}))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/attention/AttentionSlot', () => ({ AttentionSlot: () => null }))
 jest.mock('@/features/limits/components/LimitsWarningCard', () => ({ __esModule: true, default: () => null }))
@@ -126,7 +133,7 @@ import { BridgeBankOnrampView } from '../BridgeBankOnrampView'
 const termsStep = () => screen.queryByText('bridgeTos.title')
 const tapContinue = () => {
     const page = () => (
-        <NuqsTestingAdapter searchParams={{ step: 'inputAmount', amount: '100' }}>
+        <NuqsTestingAdapter searchParams={{ step: 'inputAmount', amount: '100' }} hasMemory>
             <BridgeBankOnrampView />
         </NuqsTestingAdapter>
     )
@@ -153,6 +160,8 @@ beforeEach(() => {
     mockCreateOnramp.mockResolvedValue({})
     mockRails = [usd, eur]
     mockQuote.peanutFee = 0
+    mockQuote.netRate = 1.1
+    mockQuote.refetch = jest.fn()
     mockQuote.isLoading = false
     mockQuote.isError = false
     mockRate.isLoading = false
@@ -246,4 +255,45 @@ it.each([
     // a loading button has another name, and it is the only one left
     expect(screen.getByRole('button')).toBeDisabled()
     expect(mockCreateOnramp).not.toHaveBeenCalled()
+})
+
+const tapAgain = () => fireEvent.click(screen.getByRole('button', { name: 'continue' }))
+const created = () => mockCreateOnramp.mock.calls.map(([args]) => args.amount)
+
+// the change is on the server only: the page learns it by reading the quote again
+it.each([
+    ['fee', { peanutFee: 0.003 }, 'onramp-deposit-fee'],
+    ['rate', { netRate: 1.2 }, 'onramp-new-rate'],
+])('reads the quote again after terms and stops when the %s moved', async (_, change, testId) => {
+    mockQuote.refetch = jest.fn(async () => void Object.assign(mockQuote, change))
+    await acceptTerms()
+
+    expect(await screen.findByTestId(testId)).toBeInTheDocument()
+    expect(mockCreateOnramp).not.toHaveBeenCalled()
+    tapAgain()
+    await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
+})
+
+it('creates nothing when the amount changed during signing, then one deposit for the new amount', async () => {
+    tapContinue()
+    fireEvent.click(screen.getAllByRole('button', { name: 'continue' }).at(-1)!)
+    await screen.findByTestId('accept-terms')
+    await act(async () => mockSetAmount('101'))
+    await act(async () => mockCloseIframe('tos_accepted'))
+    await waitFor(() => expect(termsStep()).toBeNull())
+
+    expect(mockCreateOnramp).not.toHaveBeenCalled()
+    tapAgain()
+    await waitFor(() => expect(created()).toEqual(['101']))
+})
+
+it('does not ask for the signed terms again after a failed deposit and an amount edit', async () => {
+    mockCreateOnramp.mockRejectedValueOnce(new Error('no'))
+    await acceptTerms()
+    await waitFor(() => expect(mockCreateOnramp).toHaveBeenCalledTimes(1))
+
+    await act(async () => mockSetAmount('101'))
+    tapAgain()
+    await waitFor(() => expect(created()).toEqual(['100', '101']))
+    expect(termsStep()).toBeNull()
 })
