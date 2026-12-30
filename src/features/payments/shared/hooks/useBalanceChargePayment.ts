@@ -99,6 +99,7 @@ export function useBalanceChargePayment({
     onPaid,
     onPayTapped,
     onSubmitted,
+    onHoldRefused,
 }: {
     /** what the charge pays for: names the stored hold and the pending send */
     scope: 'kyc-gate' | 'bank-account'
@@ -121,6 +122,8 @@ export function useBalanceChargePayment({
     onPaid: () => void
     onPayTapped?: () => void
     onSubmitted?: () => void
+    /** the API gave this device no reservation, so nothing was signed */
+    onHoldRefused?: () => void
 }) {
     const exact = scope === 'bank-account'
     const deviceKey = `${scope}-device-hold:${chargeId}`
@@ -342,6 +345,7 @@ export function useBalanceChargePayment({
             if (held === 'unsupported' || !held) {
                 writeDeviceHold(deviceKey, null)
                 if (held === 'unsupported') setUnsupported(true)
+                else onHoldRefused?.()
                 // another payment is on its way, or the price arrived: show what the API knows
                 void refetchCharge()
                 onPaid()

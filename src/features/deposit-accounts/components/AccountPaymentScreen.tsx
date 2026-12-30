@@ -15,7 +15,7 @@ import {
     trackAccountPaymentViewed,
     type AccountPaymentKind,
 } from '../analytics'
-import { paymentFor } from '../accountOrder'
+import { paymentFor, unfinishedPayment } from '../accountOrder'
 import type { AccountPrice, ClaimableCorridor, DepositAccountView, DepositRail, ExtraAccountPayment } from '../types'
 import { periodEnd } from '../periodEnd'
 import { useAccountOrder } from '../useAccountOrder'
@@ -106,8 +106,14 @@ export function AccountPaymentScreen({
         price.months === tapped.months &&
         payment?.amountUsd === tapped.priceUsd &&
         payment.months === tapped.months
+    // a payment that goes on keeps its own amount, whatever an account costs today
     const amount = formatBankAmount(
-        order.refundUsd ?? cost?.priceUsd ?? paymentFor(payments, corridor, account)?.amountUsd ?? 0,
+        order.refundUsd ??
+            payment?.amountUsd ??
+            unfinishedPayment(payments, corridor, account)?.amountUsd ??
+            price?.priceUsd ??
+            paymentFor(payments, corridor, account)?.amountUsd ??
+            0,
         'USD'
     )
 
@@ -122,16 +128,17 @@ export function AccountPaymentScreen({
         </PageStack>
     )
     const wait = (title: string, body: string) => shell(<AccountWait icon="clock" title={title} body={body} />)
-    const checking = wait(t('pay.checkingTitle', { amount }), t('pay.checkingBody'))
-
-    const review = shell(
-        <AccountWait
-            icon="alert"
-            title={t('pay.reviewTitle', { amount })}
-            body={t('pay.reviewBody')}
-            cta={{ label: tCommon('contactSupport'), onClick: onContactSupport }}
-        />
-    )
+    const checkingFor = (sent: string) => wait(t('pay.checkingTitle', { amount: sent }), t('pay.checkingBody'))
+    const checking = checkingFor(amount)
+    const reviewFor = (sent: string) =>
+        shell(
+            <AccountWait
+                icon="alert"
+                title={t('pay.reviewTitle', { amount: sent })}
+                body={t('pay.reviewBody')}
+                cta={{ label: tCommon('contactSupport'), onClick: onContactSupport }}
+            />
+        )
 
     switch (step) {
         case 'checking':
@@ -143,7 +150,7 @@ export function AccountPaymentScreen({
                 kind === 'open' ? t('pay.openingBody') : t('paused.switchingTitle', { currency })
             )
         case 'review':
-            return review
+            return reviewFor(amount)
         case 'refund_owed':
         case 'refunded':
             return shell(
@@ -182,7 +189,12 @@ export function AccountPaymentScreen({
                 {/* who may pay in decides if the account is worth its price, so it is one tap away */}
                 {rules && (
                     <Accordion type="single" collapsible>
-                        <DepositLimitsAccordionItem rail={rail} rules={rules} withArrival />
+                        <DepositLimitsAccordionItem rail={rail} rules={rules} withArrival>
+                            {/* the terms were read without the user's state, which can forbid other payers */}
+                            {terms?.preview && currency === 'USD' && (
+                                <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
+                            )}
+                        </DepositLimitsAccordionItem>
                     </Accordion>
                 )}
                 <div className="flex flex-col gap-3">
@@ -194,7 +206,8 @@ export function AccountPaymentScreen({
             </div>
         )
 
-    const chargeId = payment?.chargeId ?? order.resumeChargeId
+    // Money may have left for one charge while the order answers with another: the first one is resolved before that.
+    const chargeId = order.unresolvedChargeId ?? payment?.chargeId ?? order.resumeChargeId
     if (step === 'pay' && chargeId)
         return (
             <AccountPayment
@@ -203,7 +216,7 @@ export function AccountPaymentScreen({
                 target={account?.id ?? corridor}
                 amountUsd={cost.priceUsd}
                 corridor={corridor}
-                status={payment?.status}
+                status={payment?.chargeId === chargeId ? payment.status : undefined}
                 payNow={payNow}
                 onPaid={order.readAccounts}
                 onAskAgain={() => {
@@ -211,8 +224,8 @@ export function AccountPaymentScreen({
                     setTapped(undefined)
                     order.ask()
                 }}
-                checking={checking}
-                review={review}
+                checking={checkingFor}
+                review={reviewFor}
             >
                 {offer}
             </AccountPayment>

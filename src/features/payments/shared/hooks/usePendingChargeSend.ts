@@ -98,7 +98,10 @@ function readLatchVersion(key: string | null): number {
 }
 
 interface PendingChargeSendOptions {
-    /** What one payment is for, such as `direct-send:<recipient address>`. Null until known. */
+    /**
+     * What one payment is for, such as `direct-send:<recipient address>`. Null until known. Where a charge can be
+     * replaced by another one, the caller keeps the replacement unpaid while this marker stands (`useAccountOrder`).
+     */
     intent: string | null
     /** The user's smart account: the sender of every op the payment signed. */
     walletAddress: Address | undefined

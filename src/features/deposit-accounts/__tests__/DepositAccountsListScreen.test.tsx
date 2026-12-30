@@ -731,6 +731,20 @@ describe('an account the user could open', () => {
         expect(inRow(container, 'BANK_TRANSFER_CO').queryByText('Free')).not.toBeInTheDocument()
     })
 
+    it('puts no price on a row whose tap opens no account yet', () => {
+        const { container } = list(false, {
+            accountLimit: 2,
+            offer: OFFER,
+            claimable: { SEPA_EU: offered('SEPA_EU'), SPEI_MX: offered('SPEI_MX', 'endorsement-pending') },
+            unavailable: { ACH_US: withheld('ACH_US', 'not-offered', 'address-in-review') },
+        })
+        expect(inRow(container, 'SEPA_EU').getByText('Free')).toBeInTheDocument()
+        for (const corridor of ['ACH_US', 'SPEI_MX'] as const) {
+            expect(inRow(container, corridor).queryByText('Free')).not.toBeInTheDocument()
+            expect(rowOf(container, corridor)).not.toHaveTextContent(/\$/)
+        }
+    })
+
     it('never puts a price on a paused rail', () => {
         const { container } = list(false, {
             accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },

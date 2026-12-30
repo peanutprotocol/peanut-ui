@@ -3170,7 +3170,7 @@
             "verificationDeposit": "Verification deposit",
             "accountUnlock": "Account unlock",
             "accountUnlockRefund": "Account unlock refund",
-            "bankAccountPayment": "Bank account, 6 months",
+            "bankAccountPayment": "Bank account payment",
             "bankAccountRefund": "Bank account refund"
         },
         "nameInSentence": {

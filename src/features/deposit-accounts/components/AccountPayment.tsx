@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useBalanceChargePayment } from '@/features/payments/shared/hooks/useBalanceChargePayment'
+import { formatBankAmount } from '@/utils/currency'
 import type { AccountOrderPayment } from '../accountOrder'
 import { trackAccountPaymentSubmitted } from '../analytics'
 import type { DepositCorridor } from '../types'
@@ -38,8 +39,9 @@ export function AccountPayment({
     onPaid: () => void
     /** this charge cannot be paid any more: ask the API which one can */
     onAskAgain: () => void
-    checking: ReactNode
-    review: ReactNode
+    /** the two waiting screens, with the amount that was sent */
+    checking: (amount: string) => ReactNode
+    review: (amount: string) => ReactNode
     /** the screen around the button */
     children: (button: ReactNode) => ReactNode
 }) {
@@ -54,6 +56,8 @@ export function AccountPayment({
         errors: { loadFailed: t('loadFailed'), payFailed: t('payFailed') },
         onPaid,
         onSubmitted: () => trackAccountPaymentSubmitted(corridor),
+        // another device holds it, or it pays a wallet that takes no money any more: the order knows which
+        onHoldRefused: onAskAgain,
     })
 
     // The tap pays once, as soon as the charge is read. One that cannot be paid then waits for another tap.
@@ -75,10 +79,12 @@ export function AccountPayment({
         onAskAgain()
     }, [charge.isTerminalUnpayable, charge.isPaying, charge.isSettling, hasFreshCharge, status, onAskAgain])
 
-    if (charge.unresolved) return review
-    if (!status && !isChargeError) return checking
+    // without a status the order speaks of another charge, or of none yet: only the charge knows its own amount
+    const sent = formatBankAmount(status ? amountUsd : charge.progress.obligationUsd, 'USD')
+    if (charge.unresolved) return review(sent)
+    if (!status && !isChargeError) return checking(sent)
     // while the tap is being signed nothing has left yet, so the price stays on the screen
-    if (charge.isSettling && (!charge.isPaying || charge.hold)) return checking
+    if (charge.isSettling && (!charge.isPaying || charge.hold)) return checking(sent)
 
     const closed = charge.isTerminalUnpayable || charge.isChargeError
     return children(

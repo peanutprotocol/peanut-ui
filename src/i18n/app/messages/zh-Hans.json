@@ -3170,7 +3170,7 @@
             "verificationDeposit": "验证充值",
             "accountUnlock": "账户解锁",
             "accountUnlockRefund": "账户解锁退款",
-            "bankAccountPayment": "银行账户，6 个月",
+            "bankAccountPayment": "银行账户付款",
             "bankAccountRefund": "银行账户退款"
         },
         "nameInSentence": {

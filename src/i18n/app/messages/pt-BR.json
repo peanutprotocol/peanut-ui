@@ -3170,7 +3170,7 @@
             "verificationDeposit": "Depósito de verificação",
             "accountUnlock": "Desbloqueio da conta",
             "accountUnlockRefund": "Reembolso do desbloqueio",
-            "bankAccountPayment": "Conta bancária, 6 meses",
+            "bankAccountPayment": "Pagamento de conta bancária",
             "bankAccountRefund": "Reembolso da conta bancária"
         },
         "nameInSentence": {

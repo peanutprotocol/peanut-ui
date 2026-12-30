@@ -186,7 +186,7 @@ export function AccountsHubList({
         // by the provider, or by us until the user switches it on
         if (paused(row.corridor) || termsOf(row.corridor)?.paused) return 'paused'
         // the price, or "Free", stands in the pill's place
-        if (offer && row.openable) return null
+        if (hasPrice(row)) return null
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.
@@ -203,6 +203,11 @@ export function AccountsHubList({
      */
     const slotsHeld = accounts?.slotsHeld ?? 0
     const termsOf = (corridor: DepositCorridor) => accounts?.claimable?.[corridor]
+    // A tap can open more than an account: a review, or the address step. Only one that opens an account has a price.
+    const hasPrice = (row: OpenAccountRow) => {
+        const terms = termsOf(row.corridor)
+        return !!offer && row.openable && !!terms && (!terms.blockedBy || opensAtLimit(terms))
+    }
     const blockedByLimit = DEPOSIT_RAIL_ORDER.some(
         (corridor) => accounts?.claimable?.[corridor]?.blockedBy === 'account-limit'
     )
@@ -367,7 +372,7 @@ export function AccountsHubList({
                     inFold ? (index === shownOpen.length - 1 ? 'bottom' : 'middle') : undefined,
                     body,
                     // a row nobody can open, a paused rail among them, has no price
-                    offer && row.openable && !topUp
+                    offer && hasPrice(row) && !topUp
                         ? extra
                             ? t('list.priceFor', {
                                   price: formatBankAmount(offer.priceUsd, 'USD'),

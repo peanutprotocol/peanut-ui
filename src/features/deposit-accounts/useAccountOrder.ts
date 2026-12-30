@@ -1,11 +1,11 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
-import { pendingAccountCharge } from '@/features/payments/shared/utils/pending-charge-send'
+import { pendingAccountCharge, subscribePendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
 import { apiErrorStatus, wireErrorCode } from '@/services/api-error'
 import { orderExtraAccount, renewDepositAccount, type DepositAccountsSnapshot } from '@/services/deposit-accounts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import {
     accountOrderKey,
     accountOrderStep,
@@ -19,12 +19,16 @@ import { DEPOSIT_ACCOUNTS_QUERY_KEY } from './useDepositAccounts'
 
 /** Waiting is done on the accounts read: the call itself takes only ten asks a minute. */
 export const ACCOUNT_READ_POLL_MS = 5_000
+/** Slower than that limit, for an answer the accounts read does not confirm. */
+const RECHECK_ORDER_MS = 10_000
 
 export interface AccountOrder {
     step: AccountOrderStep
     /** the charge to pay, once the call answered with it */
     payment?: AccountOrderPayment
     resumeChargeId?: string
+    /** a charge this device sent money for, until its outcome is proven: no other charge may be paid before that */
+    unresolvedChargeId?: string
     /** what goes back, where the payment came back: it can be more or less than the price */
     refundUsd?: number
     isAsking: boolean
@@ -53,10 +57,10 @@ export function useAccountOrder({
     const { userId } = useAuth()
     const queryClient = useQueryClient()
     const accountId = account?.id
-    const resumeChargeId = useMemo(
-        () => (userId ? pendingAccountCharge(userId, accountId ?? corridor) : undefined),
-        [userId, accountId, corridor]
-    )
+    const readUnresolved = () => (userId ? pendingAccountCharge(userId, accountId ?? corridor) : undefined)
+    const unresolvedChargeId = useSyncExternalStore(subscribePendingChargeSend, readUnresolved, () => undefined)
+    // what this visit started with stays its charge until the order answers, also once its send is resolved
+    const resumeChargeId = useMemo(readUnresolved, [userId, accountId, corridor])
     const listed = paymentFor(payments, corridor, account)
 
     const query = useQuery<AccountOrderAnswer>({
@@ -76,7 +80,7 @@ export function useAccountOrder({
         () => () => queryClient.removeQueries({ queryKey: accountOrderKey(userId, accountId ?? corridor) }),
         [queryClient, userId, accountId, corridor]
     )
-    const step = accountOrderStep(answer, listed, resumeChargeId)
+    const step = accountOrderStep(answer, listed, resumeChargeId ?? unresolvedChargeId)
     const ask = useCallback(() => void refetch(), [refetch])
     const readAccounts = useCallback(
         () => void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }),
@@ -101,6 +105,16 @@ export function useAccountOrder({
         askedFor.current = booked
         ask()
     }, [booked, askedToPay, ask])
+
+    // The read drops a payment that failed or was given up, by this device or another one. The answer would say for ever
+    // that it is on its way, so ask again until it says something else or the read lists the payment.
+    const confirming = answer?.payment?.status === 'confirming' ? answer.payment.chargeId : undefined
+    const isUnconfirmed = !!confirming && listed?.chargeId !== confirming
+    useEffect(() => {
+        if (!isUnconfirmed || query.isFetching) return
+        const timer = setTimeout(ask, RECHECK_ORDER_MS)
+        return () => clearTimeout(timer)
+    }, [isUnconfirmed, query.isFetching, ask])
 
     const paidUntil = answer && 'paidUntil' in answer ? answer.paidUntil : undefined
     useEffect(() => {
@@ -130,6 +144,7 @@ export function useAccountOrder({
         step,
         payment: answer?.payment,
         resumeChargeId: !answer && step === 'pay' ? resumeChargeId : undefined,
+        unresolvedChargeId,
         refundUsd: comesBack ? refund?.amountUsd : undefined,
         isAsking: query.isFetching,
         error: query.error,
