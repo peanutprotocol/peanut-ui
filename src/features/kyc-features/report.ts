@@ -280,6 +280,15 @@ export function offeredStatusWord(entry: FeatureReportEntry | undefined): Status
 }
 
 /**
+ * The card's word on Verification, its drawer and Home. A card closed for the approved document keeps its row
+ * as Not available, and the drawer says why (Aleks, 31 Dec 2026). A card not offered where the user lives has none.
+ */
+export function cardStatusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const closed = !!entry && isOffered(entry) && refusalOf(entry) === CARD_CLOSED_REASON
+    return closed ? statusWord(entry) : offeredStatusWord(entry)
+}
+
+/**
  * A standing account the user holds (`GET /users/deposit-accounts`, spec 7.1 layer 2): its own status
  * decides. While it is opened, the currency's entry adds what the provider asks.
  */

@@ -23,6 +23,7 @@ import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
+    cardStatusWord,
     entryAction,
     isBankPostalCodeStep,
     offeredStatusWord,
@@ -282,7 +283,7 @@ function VerificationDrawers() {
                 )
             }
             case 'card': {
-                const word = offeredStatusWord(report.card)
+                const word = cardStatusWord(report.card)
                 if (lockedOut(word)) return afterIdCheck('card')
                 return (
                     <CardDrawer

@@ -87,6 +87,20 @@ describe('VerificationPaymentMethods', () => {
         expect(screen.queryByTestId('verification-row-card')).not.toBeInTheDocument()
     })
 
+    it('keeps the card row for a card closed for the document, and reads Not available', () => {
+        mockReport.card = e('refused', { reason: 'document_country_closed', offered: true })
+        renderWithIntl(<VerificationPaymentMethods />)
+        expect(rowText('card')).toBe('Peanut CardNot available')
+        fireEvent.click(screen.getByTestId('verification-row-card'))
+        expect(mockOpen).toHaveBeenCalledWith('card')
+    })
+
+    it('leaves the closed card out where no card is offered at all', () => {
+        mockReport.card = e('refused', { reason: 'document_country_closed', offered: false })
+        renderWithIntl(<VerificationPaymentMethods />)
+        expect(screen.queryByTestId('verification-row-card')).not.toBeInTheDocument()
+    })
+
     it('shows no pill while the report loads', () => {
         mockLoading = true
         renderWithIntl(<VerificationPaymentMethods />)

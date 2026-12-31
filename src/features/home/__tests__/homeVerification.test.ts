@@ -208,6 +208,12 @@ describe('the First payment row (spec 6.1)', () => {
     test('a declared card not approved', () => {
         expect(word(REFUSED)).toBe('not_approved')
     })
+    test('a declared card closed for the document', () => {
+        expect(word({ ...REFUSED, reason: 'document_country_closed', offered: true })).toBe('not_available')
+    })
+    test('a card not offered where the user lives keeps the default line', () => {
+        expect(word({ ...REFUSED, offered: false })).toBeNull()
+    })
     test('an available or not set up card keeps the default line', () => {
         expect(word(ON)).toBeNull()
         expect(word(READY)).toBeNull()
@@ -255,8 +261,15 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
         })
         expect(rows).toEqual([])
     })
-    test('a card closed for the document has no row: nothing was refused (TASK-26372)', () => {
-        const card = { state: 'refused' as const, reason: 'document_country_closed', offered: true }
+    test('a card closed for the document keeps its row, as Not available (TASK-26372)', () => {
+        const since = '2026-12-20T10:00:00.000Z'
+        const card = { state: 'refused' as const, reason: 'document_country_closed', offered: true, since }
+        expect(activityStatusRows({ report: report({ card }), identityVerified: true })).toEqual([
+            { kind: 'card', word: 'not_available', since },
+        ])
+    })
+    test('a card not offered where the user lives has no row', () => {
+        const card = { state: 'refused' as const, offered: false }
         expect(activityStatusRows({ report: report({ card }), identityVerified: true })).toEqual([])
     })
     test("an open request for more information is a row, at the request's time (TASK-25645)", () => {

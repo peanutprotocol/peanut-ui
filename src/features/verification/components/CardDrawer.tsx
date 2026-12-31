@@ -11,7 +11,10 @@ import { useTranslations } from 'next-intl'
 import { waitIsLate } from '../waitIsLate'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
-/** The Peanut Card (spec 5.2): what it does, the card issuer's review or refusal, or the step it asks for. */
+/**
+ * The Peanut Card (spec 5.2): what it does, the card issuer's review or refusal, why it is closed for the
+ * approved document, or the step it asks for.
+ */
 export function CardDrawer({
     open,
     onClose,
@@ -43,15 +46,17 @@ export function CardDrawer({
     // accounts do (design.md)
     const body = refused
         ? t('cardRefused')
-        : step
-          ? t('cardStepBody')
-          : late
-            ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
-            : word === 'under_review'
-              ? t('cardReviewing')
-              : word === 'getting_ready'
-                ? `${t('settingUp')} ${t('nothingToDo')}`
-                : t('cardBody')
+        : word === 'not_available'
+          ? `${tRoot('identity.reasons.document_country_closed')} ${tRoot('card.status.documentClosedBody')}`
+          : step
+            ? t('cardStepBody')
+            : late
+              ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
+              : word === 'under_review'
+                ? t('cardReviewing')
+                : word === 'getting_ready'
+                  ? `${t('settingUp')} ${t('nothingToDo')}`
+                  : t('cardBody')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">

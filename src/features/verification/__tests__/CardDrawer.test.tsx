@@ -27,6 +27,8 @@ it.each([
     ['getting_ready', 'Our provider is setting this up. Nothing to do for now.'],
     ['not_approved', 'The card issuer did not approve this.'],
     ['available', 'Pay in shops and online with the card.'],
+    // TASK-26372: closed for the document, the texts of the card page
+    ['not_available', "We can't open a card with a Chinese passport. This doesn't affect the rest of your account."],
 ] as const)('%s: %s', (word, body) => {
     render(word)
     expect(screen.getByTestId('verification-card-drawer')).toHaveTextContent(body)
@@ -78,6 +80,12 @@ describe('a card wait escalates after a week', () => {
             Node.DOCUMENT_POSITION_FOLLOWING
         )
     })
+})
+
+it('not_available: Got it closes the drawer, and support is not offered', () => {
+    render('not_available')
+    expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
 })
 
 // Neon review of Release 171: a KYC email or push for the card opened "Action needed" with the card's

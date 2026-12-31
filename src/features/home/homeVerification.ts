@@ -4,6 +4,7 @@ import {
     accountEntry,
     accountWord,
     isBankPostalCodeStep,
+    cardStatusWord,
     offeredStatusWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
@@ -163,17 +164,17 @@ export function addMoneyRow(input: {
 }
 
 /**
- * The "First payment" row's card word (spec 6.1): Under review or Not approved when the user declared
- * the card and the ID check is done; null keeps today's line.
+ * The "First payment" row's card word (spec 6.1): Under review, Not approved or Not available when the user
+ * declared the card and the ID check is done; null keeps today's line.
  */
 export function firstPaymentCardWord(input: {
     report: FeatureReport
     intents: SignupIntents | null
     identityVerified: boolean
-}): 'under_review' | 'not_approved' | null {
+}): 'under_review' | 'not_approved' | 'not_available' | null {
     if (!input.identityVerified || !input.intents?.card) return null
-    const word = offeredStatusWord(input.report.card)
-    return word === 'under_review' || word === 'not_approved' ? word : null
+    const word = cardStatusWord(input.report.card)
+    return word === 'under_review' || word === 'not_approved' || word === 'not_available' ? word : null
 }
 
 /**
@@ -187,7 +188,7 @@ export type ActivityStatusRow = (
           account: HomeAccount
           word: 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed'
       }
-    | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' }
+    | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' | 'not_available' }
 ) & { since?: string }
 
 const isWaitOrRefusal = (word: StatusWord | null): word is 'getting_ready' | 'under_review' | 'not_approved' =>
@@ -232,8 +233,8 @@ export function activityStatusRows(input: {
             ? [{ kind: 'account', account: { currency, transfer }, word, ...sinceOf(entry) }]
             : []
     })
-    const cardWord = offeredStatusWord(input.report.card)
-    return isWaitOrRefusal(cardWord)
+    const cardWord = cardStatusWord(input.report.card)
+    return isWaitOrRefusal(cardWord) || cardWord === 'not_available'
         ? [...accounts, { kind: 'card', word: cardWord, ...sinceOf(input.report.card) }]
         : accounts
 }
