@@ -57,14 +57,14 @@ export function isTerminalWalletFailure({ status, code, mppErrorCode }: WalletFa
     )
 }
 
-type GoogleWalletCheck = { savedCardStatus: GoogleWalletCardStatus; lookup: PushProvisioningAvailability | null }
+/** `savedCardStatus` is missing while the saved card check still runs. */
+type GoogleWalletCheck = { savedCardStatus?: GoogleWalletCardStatus; lookup: PushProvisioningAvailability | null }
 
 /** Says why the button was on screen for a card Google Wallet already held. */
 function googleWalletCheckProperties(check: GoogleWalletCheck | null) {
-    if (!check) return { walletLookup: 'pending' }
-    const { savedCardStatus, lookup } = check
+    const lookup = check?.lookup
     return {
-        savedCardStatus,
+        savedCardStatus: check?.savedCardStatus,
         walletLookup: !lookup ? 'timeout' : lookup.lookupFailed ? 'failed' : lookup.alreadyInWallet ? 'match' : 'miss',
         lookupErrorCode: lookup?.lookupErrorCode,
         matchedTokens: lookup?.matchedTokens,
@@ -159,7 +159,8 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
         void (async () => {
             const lookup = getPushProvisioningAvailability(card.last4)
             initialAvailability.current = lookup
-            const { available, alreadyInWallet: suffixMatch } = await lookup
+            const availability = await lookup
+            const { available, alreadyInWallet: suffixMatch } = availability
             if (cancelled) return
             clearTimeout(timeout)
             // A pending refresh can use initial suffix evidence; a completed newer result wins.
@@ -171,6 +172,7 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
             }
             if (wallet === 'google') {
                 appliedStatusSequence.current = sequence
+                lastGoogleCheck.current = { ...lastGoogleCheck.current, lookup: availability }
                 presenceSource.current = suffixMatch ? 'suffix' : null
                 setAlreadyInWallet(suffixMatch)
             }
@@ -308,7 +310,7 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
                 failureClass: terminal ? 'terminal' : disablesPush ? 'second_failure' : 'temporary',
             })
         }
-        // Google's sheet sends the app to the background, and the return runs a new check.
+        // A passkey prompt can send the app to the background, and the return runs a new check.
         const googleCheckAtTap = lastGoogleCheck.current
         posthog.capture(ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_TAPPED, { wallet })
         setIsAdding(true)

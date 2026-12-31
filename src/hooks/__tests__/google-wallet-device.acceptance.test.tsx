@@ -136,28 +136,64 @@ describe('what the check saw when the card turns out to be in Google Wallet alre
 
     it.each([
         {
+            status: 'absent' as const,
             lookup: { ...suffixAbsent, matchedTokens: 0 },
             expected: { walletLookup: 'miss', matchedTokens: 0 },
         },
         {
+            status: 'unknown' as const,
             lookup: { ...suffixAbsent, lookupFailed: true, lookupErrorCode: 701 },
             expected: { walletLookup: 'failed', lookupErrorCode: 701 },
         },
-    ])('reports a $expected.walletLookup lookup', async ({ lookup, expected }) => {
-        exactStatus.mockResolvedValue('unknown')
+    ])('reports a $expected.walletLookup lookup', async ({ status, lookup, expected }) => {
+        exactStatus.mockResolvedValue(status)
         availability.mockResolvedValue(lookup)
         const { result } = renderHook(() => usePushProvisioning(card))
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {})
+        await act(async () => {
+            await result.current.addToWallet()
+        })
+        expect(alreadyAddedEvent()).toMatchObject({ wallet: 'google', savedCardStatus: status, ...expected })
+    })
+
+    it('reports a lookup that landed after the timeout', async () => {
+        jest.useFakeTimers()
+        const slow = deferred<Availability>()
+        availability.mockReturnValue(slow.promise)
+        const { result } = renderHook(() => usePushProvisioning(card))
+        await act(async () => jest.advanceTimersByTimeAsync(5000))
+        await act(async () => slow.resolve({ ...suffixAbsent, lookupFailed: true, lookupErrorCode: 701 }))
+        await act(async () => {
+            await result.current.addToWallet()
+        })
+        expect(alreadyAddedEvent()).toMatchObject({
+            savedCardStatus: 'unknown',
+            walletLookup: 'failed',
+            lookupErrorCode: 701,
+        })
+    })
+
+    it("reports the lookup, and not the last card's status, while the saved card check still runs", async () => {
+        exactStatus.mockResolvedValue('absent')
+        availability.mockResolvedValue({ ...suffixAbsent, matchedTokens: 0 })
+        const { result, rerender } = renderHook((selected) => usePushProvisioning(selected), { initialProps: card })
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {})
+        exactStatus.mockReturnValue(new Promise(() => {}))
+        rerender(otherCard)
         await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
         await act(async () => {
             await result.current.addToWallet()
         })
-        expect(alreadyAddedEvent()).toMatchObject({ wallet: 'google', savedCardStatus: 'unknown', ...expected })
+        expect(alreadyAddedEvent()).toMatchObject({ walletLookup: 'miss', matchedTokens: 0 })
+        expect(alreadyAddedEvent()?.savedCardStatus).toBeUndefined()
     })
 
-    it('reports the check from before the tap, not one that runs behind the Google sheet', async () => {
+    it('reports the check from before the tap, not one that runs during the add', async () => {
         availability.mockResolvedValue({ ...suffixAbsent, matchedTokens: 0 })
-        const sheet = deferred<{ added: boolean; alreadyInWallet: boolean }>()
-        mockAddCard.mockReturnValue(sheet.promise)
+        const add = deferred<{ added: boolean; alreadyInWallet: boolean }>()
+        mockAddCard.mockReturnValue(add.promise)
         const { result } = renderHook(() => usePushProvisioning(card))
         await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
         await act(async () => {})
@@ -168,7 +204,7 @@ describe('what the check saw when the card turns out to be in Google Wallet alre
         availability.mockResolvedValue({ ...suffixPresent, matchedTokens: 1 })
         await foreground()
         await act(async () => {
-            sheet.resolve({ added: false, alreadyInWallet: true })
+            add.resolve({ added: false, alreadyInWallet: true })
             await adding
         })
         expect(alreadyAddedEvent()).toMatchObject({ walletLookup: 'miss', matchedTokens: 0 })
