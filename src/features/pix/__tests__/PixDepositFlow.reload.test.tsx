@@ -256,10 +256,14 @@ describe('PixDepositFlow and the URL', () => {
         expect(screen.queryByTestId('code-step')).toBeNull()
     })
 
-    it('another method opens the Add money picker, not the Pix amount step', () => {
-        renderAt('?step=showQR&intentId=d3', {})
+    it.each([
+        ['', '/add-money'],
+        ['&returnTo=%2Fadd-money', '/add-money'],
+        ['&returnTo=%2Fexchange-rate', '/add-money?returnTo=%2Fexchange-rate'],
+    ])('another method opens the Add money picker and keeps where the user came from (%s)', (query, target) => {
+        renderAt(`?step=showQR&intentId=d3${query}`)
         fireEvent.click(screen.getByText('other method'))
-        expect(mockPush).toHaveBeenCalledWith('/add-money')
+        expect(mockPush).toHaveBeenCalledWith(target)
     })
 
     // the route states the provider's minimum: the amount step refuses an amount under it before any quote

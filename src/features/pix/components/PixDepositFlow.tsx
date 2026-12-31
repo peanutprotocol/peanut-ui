@@ -27,7 +27,7 @@ import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { formatBankAmount } from '@/utils/currency'
 import { pixProviderId } from '@/utils/provider.utils'
-import { originPastHubs, readReturnTo, RETURN_TO_PARAM } from '@/utils/return-to.utils'
+import { originPastHubs, readReturnTo, RETURN_TO_PARAM, withReturnTo } from '@/utils/return-to.utils'
 
 type PixDepositStep = 'inputAmount' | 'showQR'
 type Denomination = 'USD' | 'BRL'
@@ -68,7 +68,8 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
         new URLSearchParams(urlState.returnTo ? { [RETURN_TO_PARAM]: urlState.returnTo } : {})
     )
     // Done after a paid deposit never reopens a hub or the paid code: Home, or the origin a caller stated
-    const leaveToHome = useReturnTo(originPastHubs(returnTo, ADD_MONEY_HUBS) ?? '/home')
+    const origin = originPastHubs(returnTo, ADD_MONEY_HUBS)
+    const leaveToHome = useReturnTo(origin ?? '/home')
     const onBack = useSafeBack(returnTo ?? '/add-money?method=bank')
     const step: PixDepositStep = urlState.step ?? 'inputAmount'
     const ready = route.state === 'ready'
@@ -188,7 +189,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
                 onBack={onBack}
                 onDone={leaveToHome}
                 onNewDeposit={startNewDeposit}
-                onOtherMethod={() => router.push('/add-money')}
+                onOtherMethod={() => router.push(origin ? withReturnTo('/add-money', origin) : '/add-money')}
                 onComplete={() => {
                     void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
                     // the success view says the balance has it; the cached balanceOf would lag up to 30 s

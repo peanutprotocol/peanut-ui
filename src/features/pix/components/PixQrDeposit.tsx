@@ -112,16 +112,16 @@ export function PixQrDeposit({
     if (phase === 'returned') {
         // the provider takes no Pix from this user: another code would only come back too
         const canPayAgain = deposit.returnReason !== 'payer_not_accepted'
+        // no reason sent: the provider gives none, so the money is not said to be back
+        const advice = deposit.returnReason
+            ? (pixReturnAdviceKey(deposit.returnReason) ?? 'returnedOther')
+            : 'returnedBody'
         return (
             <PageStack>
                 <NavHeader title={t('title')} onPrev={onBack} />
                 <PageStack.Center className="items-center text-center">
                     <IconBubble icon="alert" size="l" color="red" />
-                    <TitleBlock
-                        align="center"
-                        title={tDeposit('returnedTitle')}
-                        description={tDeposit(pixReturnAdviceKey(deposit.returnReason) ?? 'returnedOther')}
-                    />
+                    <TitleBlock align="center" title={tDeposit('returnedTitle')} description={tDeposit(advice)} />
                     <Button variant="primary" className="w-full" onClick={canPayAgain ? onNewDeposit : onOtherMethod}>
                         {canPayAgain ? tDeposit('startNew') : t('anotherWay')}
                     </Button>

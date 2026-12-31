@@ -145,8 +145,8 @@ describe('PixQrDeposit', () => {
         ['third_party', en.pix.deposit.returnedBody],
         ['bank_not_accepted', en.pix.deposit.returnedBankNotAccepted],
         ['other', en.pix.deposit.returnedOther],
-        // an API that does not send the reason yet
-        [undefined, en.pix.deposit.returnedOther],
+        // a provider that gives no reason, or an API that does not send it yet
+        [undefined, en.pix.deposit.returnedBody],
     ] as const)('returned for %s: says what to change, and offers a new deposit', (returnReason, line) => {
         state('returned', read({ status: 'FAILED', codePayable: false, brCode: undefined, returnReason }))
         renderScreen()
