@@ -1,4 +1,5 @@
 import EvmChainChips from './EvmChainChips'
+import UsdcDepositHelp from './UsdcDepositHelp'
 import Card from '@/components/Global/Card'
 import { useTranslations } from 'next-intl'
 
@@ -11,6 +12,7 @@ const SupportedEvmNetworksCard = () => {
             <div className="flex flex-wrap gap-2">
                 <EvmChainChips />
             </div>
+            <UsdcDepositHelp />
         </Card>
     )
 }
