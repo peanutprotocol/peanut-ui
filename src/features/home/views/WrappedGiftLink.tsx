@@ -25,7 +25,7 @@ export function WrappedGiftLink() {
                 prefetch('/home/wrapped')
                 void jumpIntoWrapped(picture.current!, () => push('/home/wrapped'))
             }}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-[3px] focus-visible:outline-action-focus"
+            className="relative flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-[3px] focus-visible:outline-action-focus"
         >
             <Image
                 ref={picture}
