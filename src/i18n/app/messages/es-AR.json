@@ -1363,6 +1363,13 @@
         },
         "fixSignature": {
             "noActiveCard": "No se encontró una tarjeta activa en esta cuenta. Contactá a soporte."
+        },
+        "walletRefusal": {
+            "waitingBody": "Te recordaremos intentarlo de nuevo el {day}. Hasta entonces, podés pagar en línea.",
+            "supportBody": "Contactá a soporte y lo revisaremos. Podés seguir pagando en línea.",
+            "countryBody": "Podés seguir pagando en línea con tu tarjeta.",
+            "wrongCode": "El código de seguridad no coincide. Revisalo e intentá de nuevo.",
+            "googleRetry": "Google aún no pudo agregarla. Ya podés intentarlo de nuevo."
         }
     },
     "addMoney": {

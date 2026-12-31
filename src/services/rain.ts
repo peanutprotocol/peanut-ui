@@ -125,6 +125,11 @@ export type RainFundingAccess =
 export type EnrollRainFundingInput =
     paths['/rain/cards/funding/enroll']['post']['requestBody']['content']['application/json']
 
+/** Apple or Google refused the card, and the usual wallet row alone would not help (api: rain/card-wallet-state.ts). */
+export type RainCardWalletRefusal = NonNullable<
+    paths['/rain/cards']['get']['responses']['200']['content']['application/json']['cards'][number]['walletRefusal']
+>
+
 export interface RainCardSummary {
     id: string
     rainCardId: string
@@ -150,6 +155,8 @@ export interface RainCardSummary {
      *  an older backend omits it, and the gate then falls back to the cached
      *  snapshot's own evidence. Never carries the approval itself. */
     hasStoredWithdrawApproval?: boolean
+    /** Absent when the usual wallet row is right. An older backend omits it too. */
+    walletRefusal?: RainCardWalletRefusal
 }
 
 export interface RainCardOverview {

@@ -2572,6 +2572,17 @@
             "bankSentPendingNoAmount": "你的转账正在处理中。到账后我们会通知你。",
             "statusCheckFailedTitle": "我们无法核对此地址",
             "statusCheckFailedBody": "可能已有一笔存款在途中。发送前请再试一次。"
+        },
+        "walletRefusal": {
+            "waitingTitle": "Apple 暂时未能添加你的卡",
+            "waitingBody": "我们会在 {day} 提醒你重试。在此之前，你可以在线付款。",
+            "supportTitle": "Apple 未能添加你的卡",
+            "supportBody": "请联系客服，我们会帮你查看。你仍可在线付款。",
+            "supportMessage": "Apple 未能将我的卡添加到 Apple 钱包。",
+            "countryTitle": "Apple Pay 尚未在你所在的国家/地区推出",
+            "countryBody": "你仍可用卡在线付款。",
+            "wrongCode": "安全码不匹配。请检查后重试。",
+            "googleRetry": "Google 暂时未能添加。你现在可以重试。"
         }
     },
     "addMoney": {

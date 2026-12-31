@@ -15,7 +15,12 @@ import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
-import type { RainCardFunding, RainFundingAccess, RainFundingManagementStatus } from '@/services/rain'
+import type {
+    RainCardFunding,
+    RainCardWalletRefusal,
+    RainFundingAccess,
+    RainFundingManagementStatus,
+} from '@/services/rain'
 import { DEMO_RESIDENCE_RESTRICTIONS } from '@/utils/demo-kyc'
 import { suggestionCandidates } from '@/features/setup/username-suggestions'
 import {
@@ -2626,6 +2631,19 @@ const CARD_HOLDER_OVERVIEW = {
         },
     ],
 }
+
+/** A cardholder whose card Apple or Google refused, seen on that wallet's phone. */
+const walletRefused = (walletRefusal: RainCardWalletRefusal): Fixture => ({
+    route: '/card',
+    about: `Cardholder whose card ${walletRefusal.wallet} refused: ${walletRefusal.state}.`,
+    responses: {
+        'GET /card': { isEligible: true, geoProhibited: false },
+        'GET /rain/cards': {
+            ...CARD_HOLDER_OVERVIEW,
+            cards: [{ ...CARD_HOLDER_OVERVIEW.cards[0], hasWithdrawApproval: true, walletRefusal }],
+        },
+    },
+})
 
 /** $25.00 the provider can release; holds already excluded. */
 const CARD_HOLDER_COLLATERAL = {
@@ -7385,6 +7403,11 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /rain/cards/funding': cardFunding('ready'),
         },
     },
+    'card-wallet-waiting': walletRefused({ wallet: 'apple', state: 'waiting', retryAt: '2027-01-06T10:00:00.000Z' }),
+    'card-wallet-support': walletRefused({ wallet: 'apple', state: 'support' }),
+    'card-wallet-country': walletRefused({ wallet: 'apple', state: 'country' }),
+    'card-wallet-wrong-code': walletRefused({ wallet: 'apple', state: 'wrong_code' }),
+    'card-wallet-google': walletRefused({ wallet: 'google', state: 'retry_now' }),
     'card-verification-open': {
         capture: { expectSelector: '[data-testid="card-verification-continue"]' },
         route: '/card',
