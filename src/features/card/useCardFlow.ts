@@ -211,8 +211,8 @@ export function useCardFlow() {
     const [refusalDismissed, setRefusalDismissed] = useState(false)
     const cardRefusal = refusalOf(capabilities.features?.card)
     // The card is closed for the person's document. Not a plan refusal: Back leaves the page, so nothing dismisses it.
-    const [appliedClosed, setAppliedClosed] = useState(false)
-    const cardClosed = cardRefusal === CARD_CLOSED_REASON || appliedClosed
+    const [closedForUser, setClosedForUser] = useState<string | null>(null)
+    const cardClosed = cardRefusal === CARD_CLOSED_REASON || (closedForUser !== null && closedForUser === userId)
     const reportedRefusal = cardRefusal && !cardClosed && reasonCodeKey(cardRefusal) ? cardRefusal : null
     const planRefusal = refusalDismissed ? null : (reportedRefusal ?? appliedRefusal)
     const setPlanRefusal = useCallback((reason: string | null) => {
@@ -304,7 +304,9 @@ export function useCardFlow() {
         },
         onKycSuccess: () => {
             setPlanRefusal(null)
-            setAppliedClosed(false)
+            setClosedForUser(null)
+            // Reset, not refetch: the stored answer is about the replaced document, and its region block would show meanwhile.
+            void queryClient.resetQueries({ queryKey: ['card-info', userId] })
             invalidateOverview()
         },
         // The card's own Sumsub resumes from `kyc`; replaying it here started a legacy identity check.
@@ -546,7 +548,7 @@ export function useCardFlow() {
             if ('reason' in res && res.reason === CARD_CLOSED_REASON) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setAppliedClosed(true)
+                setClosedForUser(userId ?? null)
                 void fetchUser()
                 return true
             }

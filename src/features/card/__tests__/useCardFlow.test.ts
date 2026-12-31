@@ -53,6 +53,7 @@ const mockInvalidateQueries = jest.fn()
 let mockUserFetching = 0
 const mockQueryClient = {
     invalidateQueries: mockInvalidateQueries,
+    resetQueries: jest.fn(),
     isFetching: () => mockUserFetching,
     setQueryData: jest.fn(),
 }
