@@ -80,7 +80,7 @@ jobs:
                       echo "::error::run this on main" >&2
                       exit 1
                   fi
-                  if [ -n "$OVERRIDE_REASON" ]; then
+                  if [[ "$OVERRIDE_REASON" =~ [A-Za-z0-9] ]]; then
                       echo "::warning::tag and smoke test checks skipped for v$VERSION"
                       printf '**Tag and smoke test checks skipped for v%s.** %s\n' "$VERSION" "$OVERRIDE_REASON" >> "$GITHUB_STEP_SUMMARY"
                       exit 0
