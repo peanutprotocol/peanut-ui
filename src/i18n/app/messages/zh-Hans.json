@@ -3050,7 +3050,7 @@
             "returnedTitle": "Pix 已退回",
             "returnedBody": "请从你 CPF 名下的账户重新支付。",
             "returnedBankNotAccepted": "我们的服务商不接受来自该银行的 Pix。请从你 CPF 名下的其他银行账户重新支付。",
-            "returnedPayerNotAccepted": "我们的服务商无法接受你的 Pix 充值，重新支付也不会成功。请用其他方式充值。",
+            "returnedPayerNotAccepted": "我们的服务商无法接受你的 Pix 充值，重新支付也不会成功。",
             "returnedOther": "款项已退回付款账户。如果再次发生，请联系客服。"
         },
         "withdraw": {
