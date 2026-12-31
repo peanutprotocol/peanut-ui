@@ -17,7 +17,7 @@ export async function waitForGift(ms: number, ...spots: GiftSpot[]) {
     return gift
 }
 
-export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const PICTURE = '/wrapped/gift.webp'
 const FADE = 200
@@ -27,7 +27,6 @@ const COVERED = 0.72
 const BACK = 700
 
 let flying = false
-export const giftIsFlying = () => flying
 
 // True from a jump until the member leaves the page by any way but the X, which reads it first.
 let cameFromHome = false
@@ -43,8 +42,8 @@ function placeOf(element: HTMLElement): Place {
         x: box.left + box.width / 2,
         // a gift below the fold flies from the edge of the screen
         y: Math.min(window.innerHeight, Math.max(0, box.top + box.height / 2)),
-        // offsetWidth ignores the tilt; the rest is how far the invitation has grown
-        size: element.offsetWidth * (parseFloat(getComputedStyle(element.parentElement!).scale) || 1),
+        // offsetWidth ignores the tilt of the sticker.
+        size: element.offsetWidth,
     }
 }
 /** About where the story draws its gift. The landing corrects the rest. */
