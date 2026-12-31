@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsString, parseAsStringEnum, useQueryStates } from 'nuqs'
 import posthog from 'posthog-js'
@@ -51,6 +52,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const tDeposit = useTranslations('pix.deposit')
     const tShared = useTranslations('pix')
     const tErrors = useTranslations('errors')
+    const router = useRouter()
     const queryClient = useQueryClient()
     const { fetchUser } = useAuth()
     // nuqs default history (replace): the amount is rewritten on every keystroke
@@ -186,6 +188,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
                 onBack={onBack}
                 onDone={leaveToHome}
                 onNewDeposit={startNewDeposit}
+                onOtherMethod={() => router.push('/add-money')}
                 onComplete={() => {
                     void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
                     // the success view says the balance has it; the cached balanceOf would lag up to 30 s

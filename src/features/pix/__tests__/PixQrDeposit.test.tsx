@@ -36,12 +36,14 @@ const read = (overrides: Partial<PixDeposit> = {}): PixDeposit => ({
 const state = (phase: PixDepositPhase, deposit: PixDeposit | undefined = read()) =>
     mockDeposit.mockReturnValue({ deposit, phase, isError: false })
 const onNewDeposit = jest.fn()
+const onOtherMethod = jest.fn()
 const screenElement = () => (
     <PixQrDeposit
         intentId="d1"
         onBack={jest.fn()}
         onDone={jest.fn()}
         onNewDeposit={onNewDeposit}
+        onOtherMethod={onOtherMethod}
         onComplete={jest.fn()}
     />
 )
@@ -137,6 +139,37 @@ describe('PixQrDeposit', () => {
         expect(screen.queryByTestId('qr')).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: en.pix.deposit.startNew }))
         expect(onNewDeposit).toHaveBeenCalled()
+    })
+
+    it.each([
+        ['third_party', en.pix.deposit.returnedBody],
+        ['bank_not_accepted', en.pix.deposit.returnedBankNotAccepted],
+        ['other', en.pix.deposit.returnedOther],
+        // an API that does not send the reason yet
+        [undefined, en.pix.deposit.returnedOther],
+    ] as const)('returned for %s: says what to change, and offers a new deposit', (returnReason, line) => {
+        state('returned', read({ status: 'FAILED', codePayable: false, brCode: undefined, returnReason }))
+        renderScreen()
+        expect(screen.getByText(line)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.pix.deposit.startNew })).toBeInTheDocument()
+    })
+
+    it('a payer the provider refuses is sent to another method, never to a new code', () => {
+        state(
+            'returned',
+            read({
+                status: 'FAILED',
+                codePayable: false,
+                brCode: undefined,
+                returnReason: 'payer_not_accepted',
+            })
+        )
+        renderScreen()
+        expect(screen.getByText(en.pix.deposit.returnedPayerNotAccepted)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: en.pix.deposit.startNew })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: en.addMoney.anotherWay }))
+        expect(onOtherMethod).toHaveBeenCalled()
+        expect(onNewDeposit).not.toHaveBeenCalled()
     })
 
     it('shows a received deposit, and no new-deposit offer while the Pix is processing', () => {

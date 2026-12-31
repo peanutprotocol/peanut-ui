@@ -3048,7 +3048,10 @@
             "limitExceeded": "Este depósito supera el límite mensual de Pix.",
             "ownCpf": "Desde una cuenta con tu CPF {cpf}",
             "returnedTitle": "Pix devuelto",
-            "returnedBody": "Paga de nuevo desde una cuenta con tu CPF."
+            "returnedBody": "Paga de nuevo desde una cuenta con tu CPF.",
+            "returnedBankNotAccepted": "Nuestro proveedor no acepta Pix de este banco. Paga de nuevo desde otro banco, con una cuenta con tu CPF.",
+            "returnedPayerNotAccepted": "Nuestro proveedor no puede aceptar tus depósitos por Pix, así que pagar de nuevo no va a funcionar. Agrega dinero de otra forma.",
+            "returnedOther": "El dinero volvió a la cuenta que lo envió. Si te vuelve a pasar, escríbele a soporte."
         },
         "withdraw": {
             "stuck": "Este retiro no se completó. Contacta a soporte antes de volver a intentarlo.",

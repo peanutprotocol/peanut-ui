@@ -10,6 +10,11 @@ import en from '@/i18n/app/messages/en.json'
 
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({
+    ...jest.requireActual('next/navigation'),
+    useRouter: () => ({ push: mockPush }),
+}))
 const mockFetchUser = jest.fn(() => Promise.resolve(null))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: mockFetchUser }) }))
 let mockRateAndFee: { exchangeRate: number; providerFeeBrl: string } | null | undefined = null
@@ -57,10 +62,19 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
     },
 }))
 jest.mock('@/features/pix/components/PixQrDeposit', () => ({
-    PixQrDeposit: ({ intentId, onNewDeposit }: { intentId: string; onNewDeposit: () => void }) => (
+    PixQrDeposit: ({
+        intentId,
+        onNewDeposit,
+        onOtherMethod,
+    }: {
+        intentId: string
+        onNewDeposit: () => void
+        onOtherMethod: () => void
+    }) => (
         <div data-testid="code-step">
             {intentId}
             <button onClick={onNewDeposit}>new deposit</button>
+            <button onClick={onOtherMethod}>other method</button>
         </div>
     ),
 }))
@@ -240,6 +254,12 @@ describe('PixDepositFlow and the URL', () => {
         // the route may still name the left code payable: it does not open again
         expect(await screen.findByTestId('amount-step')).toBeInTheDocument()
         expect(screen.queryByTestId('code-step')).toBeNull()
+    })
+
+    it('another method opens the Add money picker, not the Pix amount step', () => {
+        renderAt('?step=showQR&intentId=d3', {})
+        fireEvent.click(screen.getByText('other method'))
+        expect(mockPush).toHaveBeenCalledWith('/add-money')
     })
 
     // the route states the provider's minimum: the amount step refuses an amount under it before any quote

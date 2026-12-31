@@ -1569,6 +1569,9 @@
             "residenceUnavailable": "Los depósitos con Pix solo están disponibles si vivís en Brasil. Podés seguir pagando con Pix.",
             "youGet": "Recibís ≈ {amount}",
             "returnedBody": "Pagá de nuevo desde una cuenta con tu CPF.",
+            "returnedBankNotAccepted": "Nuestro proveedor no acepta Pix de este banco. Pagá de nuevo desde otro banco, con una cuenta con tu CPF.",
+            "returnedPayerNotAccepted": "Nuestro proveedor no puede aceptar tus depósitos por Pix, así que pagar de nuevo no va a funcionar. Agregá dinero de otra forma.",
+            "returnedOther": "El dinero volvió a la cuenta que lo envió. Si te vuelve a pasar, escribile a soporte.",
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {

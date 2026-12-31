@@ -6146,13 +6146,33 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'An Avenia Pix code that lapsed: no code is drawn, and a new deposit is offered.',
         responses: aveniaResponses('enabled', { [`GET /pix/deposit/${AVENIA_DEPOSIT_ID}`]: aveniaDepositRead() }),
     },
-    'pix-deposit-returned': {
-        route: AVENIA_DEPOSIT_CODE_ROUTE,
-        about: 'A Pix Avenia sent back to the payer: it says so and offers a new deposit.',
-        responses: aveniaResponses('enabled', {
-            [`GET /pix/deposit/${AVENIA_DEPOSIT_ID}`]: aveniaDepositRead({ status: 'FAILED', pixReceived: true }),
-        }),
-    },
+    ...Object.fromEntries(
+        (
+            [
+                ['', 'third_party', "paid from someone else's account: it asks for one under the user's CPF"],
+                ['-bank', 'bank_not_accepted', 'from a bank the provider does not accept: it asks for another bank'],
+                [
+                    '-payer',
+                    'payer_not_accepted',
+                    'from a user the provider takes no Pix from: it offers another method',
+                ],
+                ['-other', 'other', 'for a reason with no advice of its own: it says where the money went'],
+            ] as const
+        ).map(([suffix, returnReason, about]) => [
+            `pix-deposit-returned${suffix}`,
+            {
+                route: AVENIA_DEPOSIT_CODE_ROUTE,
+                about: `A Pix Avenia sent back, ${about}.`,
+                responses: aveniaResponses('enabled', {
+                    [`GET /pix/deposit/${AVENIA_DEPOSIT_ID}`]: aveniaDepositRead({
+                        status: 'FAILED',
+                        pixReceived: true,
+                        returnReason,
+                    }),
+                }),
+            },
+        ])
+    ),
     'pix-deposit-processing': {
         route: AVENIA_DEPOSIT_CODE_ROUTE,
         about: "The Pix left the payer's bank: the code screen waits while Avenia credits the deposit.",
@@ -6246,6 +6266,28 @@ export const FIXTURES: Record<string, Fixture> = {
             [`GET /history/${AVENIA_RETURNED_DEPOSIT.uuid}`]: AVENIA_RETURNED_DEPOSIT,
         },
     },
+    ...Object.fromEntries(
+        (['bank', 'payer'] as const).map((who) => [
+            `pix-deposit-receipt-returned-${who}`,
+            {
+                route: `/history?tx=${AVENIA_RETURNED_DEPOSIT.uuid}`,
+                about: `The receipt of a Pix deposit sent back because the provider does not accept the ${who}: the deposit screen's sentence.`,
+                responses: (() => {
+                    const entry = {
+                        ...AVENIA_RETURNED_DEPOSIT,
+                        extraData: {
+                            ...AVENIA_RETURNED_DEPOSIT.extraData,
+                            returnReason: { code: `${who}_not_accepted`, text: null },
+                        },
+                    }
+                    return {
+                        'GET /users/history': { entries: [entry], hasMore: false },
+                        [`GET /history/${entry.uuid}`]: entry,
+                    }
+                })(),
+            },
+        ])
+    ),
     'pix-deposit-returned-row': {
         route: '/history',
         about: 'The Activity row of a Pix deposit Avenia gave back: "Returned to sender", the amount struck through.',

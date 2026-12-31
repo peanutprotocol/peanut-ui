@@ -420,6 +420,7 @@ function PixDepositSurface() {
                 onBack={noop}
                 onDone={noop}
                 onNewDeposit={noop}
+                onOtherMethod={noop}
                 onComplete={noop}
             />
         </AppPageSurface>

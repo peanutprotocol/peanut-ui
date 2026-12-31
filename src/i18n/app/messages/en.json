@@ -3048,7 +3048,10 @@
             "limitExceeded": "This deposit is over the monthly Pix limit.",
             "ownCpf": "From an account under your CPF {cpf}",
             "returnedTitle": "Pix returned",
-            "returnedBody": "Pay again from an account under your CPF."
+            "returnedBody": "Pay again from an account under your CPF.",
+            "returnedBankNotAccepted": "Our provider doesn't accept Pix from this bank. Pay again from another bank, with an account under your CPF.",
+            "returnedPayerNotAccepted": "Our provider can't accept Pix deposits from you, so paying again won't work. Add money another way.",
+            "returnedOther": "The money went back to the account that sent it. Talk to support if it happens again."
         },
         "withdraw": {
             "stuck": "This withdrawal did not finish. Contact support before you try again.",
