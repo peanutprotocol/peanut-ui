@@ -14,6 +14,9 @@ export interface PushProvisioningAvailability {
     alreadyInWallet: boolean
     /** The wallet could not be read, so `alreadyInWallet: false` is not a confirmed miss. */
     lookupFailed?: boolean
+    /** Android: SDK code of a failed lookup, and how many tokens in any state a completed one matched. */
+    lookupErrorCode?: number
+    matchedTokens?: number
 }
 
 export interface AddCardToWalletArgs {
@@ -130,7 +133,7 @@ export async function syncWalletAuthorizationToken(cardId: string, token: string
     await PushProvisioning.call('setWalletAuthorizationToken', { cardId, token, expiresIn }, () => undefined)
 }
 
-/** Remove the Wallet extension's bearer credential and card metadata on logout. */
+/** End the native Wallet session on logout. iOS also removes the extension's credential and card metadata. */
 export async function clearWalletSession(): Promise<void> {
     await PushProvisioning.call('clearWalletSession', {}, () => undefined)
 }

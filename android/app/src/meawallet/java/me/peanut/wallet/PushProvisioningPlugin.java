@@ -80,11 +80,15 @@ public class PushProvisioningPlugin extends Plugin {
         }
     }
 
+    /**
+     * Session end: drops in-flight work but keeps the saved token. The token stays in
+     * Google Wallet after a logout, so without it the card screen offers Add again.
+     * It holds no credential, and it only answers for the card id it was saved with.
+     */
     @PluginMethod
     public void clearWalletSession(PluginCall call) {
         synchronized (BINDING_LOCK) {
             bindingGeneration++;
-            bindingFile().delete();
         }
         call.resolve();
     }
@@ -229,6 +233,7 @@ public class PushProvisioningPlugin extends Plugin {
                     JSObject out = new JSObject();
                     out.put("available", !provisioned);
                     out.put("alreadyInWallet", provisioned);
+                    out.put("matchedTokens", tokens.size());
                     call.resolve(out);
                 }
 
@@ -240,6 +245,7 @@ public class PushProvisioningPlugin extends Plugin {
                     out.put("available", true);
                     out.put("alreadyInWallet", false);
                     out.put("lookupFailed", true);
+                    out.put("lookupErrorCode", error.getCode());
                     call.resolve(out);
                 }
             });

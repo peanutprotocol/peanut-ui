@@ -21,6 +21,8 @@ import {
     rememberCardForWallet,
     syncWalletAuthorizationToken,
     type AddCardToWalletResult,
+    type GoogleWalletCardStatus,
+    type PushProvisioningAvailability,
 } from '@/utils/push-provisioning'
 
 const AVAILABILITY_TIMEOUT_MS = 5000
@@ -53,6 +55,20 @@ export function isTerminalWalletFailure({ status, code, mppErrorCode }: WalletFa
         (code !== undefined && terminalPluginCodes.has(code)) ||
         (mppErrorCode !== undefined && terminalMppCodes.has(mppErrorCode))
     )
+}
+
+/** `savedCardStatus` is missing while the saved card check still runs. */
+type GoogleWalletCheck = { savedCardStatus?: GoogleWalletCardStatus; lookup: PushProvisioningAvailability | null }
+
+/** Says why the button was on screen for a card Google Wallet already held. */
+function googleWalletCheckProperties(check: GoogleWalletCheck | null) {
+    const lookup = check?.lookup
+    return {
+        savedCardStatus: check?.savedCardStatus,
+        walletLookup: !lookup ? 'timeout' : lookup.lookupFailed ? 'failed' : lookup.alreadyInWallet ? 'match' : 'miss',
+        lookupErrorCode: lookup?.lookupErrorCode,
+        matchedTokens: lookup?.matchedTokens,
+    }
 }
 
 function isPasskeyCancel(error: unknown): boolean {
@@ -103,6 +119,7 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
     const appliedStatusSequence = useRef(0)
     const presenceSource = useRef<'exact' | 'suffix' | null>(null)
     const initialAvailability = useRef<ReturnType<typeof getPushProvisioningAvailability> | null>(null)
+    const lastGoogleCheck = useRef<GoogleWalletCheck | null>(null)
     const [checkedScope, setCheckedScope] = useState('')
     const availabilityScope = `${wallet}:${flagOn}:${card.id}:${card.last4}`
     const availabilityScopeRef = useRef(availabilityScope)
@@ -125,6 +142,7 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
         const sequence = ++statusSequence.current
         presenceSource.current = null
         initialAvailability.current = null
+        lastGoogleCheck.current = null
         setCheckedScope('')
         setAlreadyInWallet(false)
         if (!flagOn || wallet === null) {
@@ -141,7 +159,8 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
         void (async () => {
             const lookup = getPushProvisioningAvailability(card.last4)
             initialAvailability.current = lookup
-            const { available, alreadyInWallet: suffixMatch } = await lookup
+            const availability = await lookup
+            const { available, alreadyInWallet: suffixMatch } = availability
             if (cancelled) return
             clearTimeout(timeout)
             // A pending refresh can use initial suffix evidence; a completed newer result wins.
@@ -153,6 +172,7 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
             }
             if (wallet === 'google') {
                 appliedStatusSequence.current = sequence
+                lastGoogleCheck.current = { ...lastGoogleCheck.current, lookup: availability }
                 presenceSource.current = suffixMatch ? 'suffix' : null
                 setAlreadyInWallet(suffixMatch)
             }
@@ -201,12 +221,14 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
             const sequence = initialLookup ? statusSequence.current : ++statusSequence.current
             void Promise.all([
                 bounded(() => getGoogleWalletCardStatus(card.id), 'unknown'),
-                bounded(async () => {
-                    const result = await (initialLookup ?? getPushProvisioningAvailability(card.last4))
-                    return result.lookupFailed ? null : result
-                }, null),
-            ]).then(([status, availability]) => {
+                bounded<PushProvisioningAvailability | null>(
+                    () => initialLookup ?? getPushProvisioningAvailability(card.last4),
+                    null
+                ),
+            ]).then(([status, lookup]) => {
                 if (cancelled || sequence !== statusSequence.current || getClearEpoch() !== authEpochAtStart) return
+                lastGoogleCheck.current = { savedCardStatus: status, lookup }
+                const availability = lookup?.lookupFailed ? null : lookup
                 appliedStatusSequence.current = sequence
                 if (availability) setNativeAvailable(availability.available || availability.alreadyInWallet)
                 setCheckedScope(availabilityScope)
@@ -288,6 +310,8 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
                 failureClass: terminal ? 'terminal' : disablesPush ? 'second_failure' : 'temporary',
             })
         }
+        // A passkey prompt can send the app to the background, and the return runs a new check.
+        const googleCheckAtTap = lastGoogleCheck.current
         posthog.capture(ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_TAPPED, { wallet })
         setIsAdding(true)
         const cancelStaleAdd = async (nativeWriteStarted: boolean): Promise<AddCardToWalletResult | null> => {
@@ -366,7 +390,13 @@ export function usePushProvisioning(card: { id: string; last4: string }) {
                 result.alreadyInWallet
                     ? ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_ALREADY_ADDED
                     : ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_SUCCEEDED,
-                { wallet, error: result.error }
+                {
+                    wallet,
+                    error: result.error,
+                    ...(wallet === 'google' && result.alreadyInWallet
+                        ? googleWalletCheckProperties(googleCheckAtTap)
+                        : {}),
+                }
             )
             consecutiveAddFailures.current = 0
             setPushDisabledScope('')
