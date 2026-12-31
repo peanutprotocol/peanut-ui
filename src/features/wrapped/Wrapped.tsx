@@ -7,7 +7,6 @@ import { useSafeBack } from '@/hooks/useSafeBack'
 import { avatarSrc, letterAvatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { claimWrappedBadge } from '@/services/wrapped-badge'
-import { updateUserPreferences } from '@/utils/general.utils'
 import { jumpBackHome } from './giftJump'
 import { badgeCode, badgeTitle } from './story'
 import { useWrappedFacts } from './useWrappedFacts'
@@ -21,11 +20,6 @@ export function Wrapped() {
     const { facts, unwrap, error, tooLong, retry, ineligible } = useWrappedFacts()
     const back = useSafeBack('/home')
     const exit = useCallback(() => void jumpBackHome(back), [back])
-    const userId = user?.user.userId
-    const opened = useCallback(() => {
-        unwrap()
-        updateUserPreferences(userId, { wrappedOpened: true })
-    }, [unwrap, userId])
     const code = facts && badgeCode(facts)
     const badge = badgeTitle(user?.user.badges)
     const claim = useCallback(async () => {
@@ -51,7 +45,7 @@ export function Wrapped() {
             avatar={avatar}
             badge={badge}
             exit={exit}
-            onOpen={opened}
+            onOpen={unwrap}
             onFinish={claim}
         />
     )
