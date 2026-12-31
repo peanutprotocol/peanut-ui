@@ -39,11 +39,11 @@ const WalletRefusal: FC<Props> = ({ refusal: { state, retryAt }, walletRow }) =>
         support: { title: t('supportTitle'), body: t('supportBody') },
         country: { title: t('countryTitle'), body: t('countryBody') },
     }[state]
-    // an installed app can meet a state a newer API added
-    if (!note) return walletRow
+    // an installed app can meet a state a newer API added, or a wait without its day
+    if (!note || (state === 'waiting' && !retryAt)) return walletRow
     return (
         <div className="flex flex-col gap-4" data-testid="wallet-refusal">
-            <Card className="gap-4 p-4">
+            <Card className="gap-4 p-6">
                 <div className="flex flex-col gap-1">
                     <h2 className="text-heading-card">{note.title}</h2>
                     <p className="text-body-s text-foreground-secondary">{note.body}</p>

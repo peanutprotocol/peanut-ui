@@ -82,6 +82,12 @@ it('while waiting, a note with the day takes the place of the row and asks for n
     expect(appleRow()).toBeNull()
 })
 
+it('a wait without its day shows the usual row, never a sentence with a gap', () => {
+    show({ wallet: 'apple', state: 'waiting' })
+    expect(screen.queryByTestId('wallet-refusal')).toBeNull()
+    expect(appleRow()).toBeInTheDocument()
+})
+
 it('where Apple Pay is closed, a note takes the place of the row', () => {
     show({ wallet: 'apple', state: 'country' })
     expect(screen.getByText("Apple Pay isn't in your country yet")).toBeInTheDocument()
