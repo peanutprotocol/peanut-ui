@@ -125,9 +125,7 @@ describe('CardPage — a card the plan does not send to Rain', () => {
         mockFlow = flow({ cardClosed: true, state: 'geo-blocked', onBack })
         renderPage()
 
-        expect(
-            screen.getByRole('heading', { name: "We can't open a card with a Chinese passport" })
-        ).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: /^Open a card with a local\sID$/ })).toBeInTheDocument()
         expect(screen.queryByText("Cards aren't available in this region yet")).not.toBeInTheDocument()
         expect(screen.queryByText('Contact support')).not.toBeInTheDocument()
 
@@ -135,7 +133,7 @@ describe('CardPage — a card the plan does not send to Rain', () => {
         expect(onBack).toHaveBeenCalledTimes(1)
         expect(handleRestartIdentity).not.toHaveBeenCalled()
 
-        fireEvent.click(screen.getByRole('button', { name: 'I have an ID from where I live' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Verify with a local ID' }))
         expect(handleRestartIdentity).toHaveBeenCalledTimes(1)
         expect(setPlanRefusal).not.toHaveBeenCalled()
     })

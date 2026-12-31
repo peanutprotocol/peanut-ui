@@ -78,13 +78,13 @@ describe('rainApi.applyForCard — geo-blocked normalization', () => {
                 status: 'error',
                 code: 'geo-blocked',
                 reason: 'document_country_closed',
-                message: "We can't open a card with a Chinese passport.",
+                message: 'To open a card, use a residence permit or ID card issued where you live.',
             })
         )
         await expect(rainApi.applyForCard()).resolves.toEqual({
             status: 'geo-blocked',
             reason: 'document_country_closed',
-            message: "We can't open a card with a Chinese passport.",
+            message: 'To open a card, use a residence permit or ID card issued where you live.',
         })
     })
 

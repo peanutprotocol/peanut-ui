@@ -28,7 +28,7 @@ it.each([
     ['not_approved', 'The card issuer did not approve this.'],
     ['available', 'Pay in shops and online with the card.'],
     // TASK-26372: closed for the document, the texts of the card page
-    ['not_available', "We can't open a card with a Chinese passport. This doesn't affect the rest of your account."],
+    ['not_available', 'To open a card, use a residence permit or ID card issued where you live.'],
 ] as const)('%s: %s', (word, body) => {
     render(word)
     expect(screen.getByTestId('verification-card-drawer')).toHaveTextContent(body)
@@ -82,8 +82,11 @@ describe('a card wait escalates after a week', () => {
     })
 })
 
-it('not_available: Got it closes the drawer, and support is not offered', () => {
-    render('not_available')
+it('not_available: Got it closes the drawer, a link opens the card page, and support is not offered', () => {
+    const onStep = jest.fn()
+    render('not_available', onStep)
+    fireEvent.click(screen.getByRole('button', { name: /^Open a card with a local\sID$/ }))
+    expect(onStep).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
 })

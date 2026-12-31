@@ -10,8 +10,8 @@ import NavHeader from '@/components/Global/NavHeader'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 
 /**
- * The card is closed for the person's document (TASK-26372). Nothing is asked of them. An ID issued where they
- * live does open a card, so the ID check stays a quiet choice, with what it costs said beside it.
+ * The card is closed for the person's document (TASK-26372). An ID issued where they live does open a card, so the
+ * screen says which one. The ID check stays a quiet choice, with what it costs said beside it: many hold no such ID.
  */
 export function CardClosedScreen({
     onBack,
