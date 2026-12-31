@@ -2292,7 +2292,7 @@
             "geoBlockedBody": "能否使用 Peanut Card 取决于你的居住地。你仍可使用 Peanut 为你提供的其他功能。",
             "geoBlockedPolicyLink": "查看受限制的地区",
             "documentClosedTitle": "用居住地证件开卡",
-            "documentClosedBody": "请使用居住地签发的居留许可或身份证。",
+            "documentClosedBody": "使用居住地签发的居留许可或身份证。",
             "documentClosedOtherId": "用居住地证件验证",
             "documentClosedOtherIdNote": "验证期间可能会暂停扫码付款。",
             "pendingIdentityBody": "身份验证完成后，我们会为你设置卡片。",
