@@ -936,10 +936,10 @@ describe('usePushProvisioning', () => {
 
             expect(result.current.alreadyInWallet).toBe(true)
             expect(result.current.nativeAvailable).toBe(false)
-            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_ALREADY_ADDED, {
-                wallet: 'google',
-                error: undefined,
-            })
+            expect(posthog.capture).toHaveBeenCalledWith(
+                ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_ALREADY_ADDED,
+                expect.objectContaining({ wallet: 'google', walletLookup: 'miss' })
+            )
             expect(posthog.capture).not.toHaveBeenCalledWith(
                 ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_FAILED,
                 expect.anything()

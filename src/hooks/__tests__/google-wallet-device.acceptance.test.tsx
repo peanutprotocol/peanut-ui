@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { App } from '@capacitor/app'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { getGoogleWalletCardStatus, getPushProvisioningAvailability } from '@/utils/push-provisioning'
 import { usePushProvisioning } from '@/hooks/usePushProvisioning'
 
@@ -120,6 +122,70 @@ it('hides Add on exact presence after a suffix miss', async () => {
     await act(async () => pending.resolve('present'))
     await waitFor(() => expect(result.current.alreadyInWallet).toBe(true))
     expect(result.current.nativeAvailable).toBe(false)
+})
+
+describe('what the check saw when the card turns out to be in Google Wallet already', () => {
+    const alreadyAddedEvent = () =>
+        jest
+            .mocked(posthog.capture)
+            .mock.calls.find(([event]) => event === ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_ALREADY_ADDED)?.[1]
+
+    beforeEach(() => {
+        mockAddCard.mockResolvedValue({ added: false, alreadyInWallet: true })
+    })
+
+    it.each([
+        {
+            lookup: { ...suffixAbsent, matchedTokens: 0 },
+            expected: { walletLookup: 'miss', matchedTokens: 0 },
+        },
+        {
+            lookup: { ...suffixAbsent, lookupFailed: true, lookupErrorCode: 701 },
+            expected: { walletLookup: 'failed', lookupErrorCode: 701 },
+        },
+    ])('reports a $expected.walletLookup lookup', async ({ lookup, expected }) => {
+        exactStatus.mockResolvedValue('unknown')
+        availability.mockResolvedValue(lookup)
+        const { result } = renderHook(() => usePushProvisioning(card))
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {
+            await result.current.addToWallet()
+        })
+        expect(alreadyAddedEvent()).toMatchObject({ wallet: 'google', savedCardStatus: 'unknown', ...expected })
+    })
+
+    it('reports the check from before the tap, not one that runs behind the Google sheet', async () => {
+        availability.mockResolvedValue({ ...suffixAbsent, matchedTokens: 0 })
+        const sheet = deferred<{ added: boolean; alreadyInWallet: boolean }>()
+        mockAddCard.mockReturnValue(sheet.promise)
+        const { result } = renderHook(() => usePushProvisioning(card))
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {})
+        let adding!: Promise<unknown>
+        await act(async () => {
+            adding = result.current.addToWallet()
+        })
+        availability.mockResolvedValue({ ...suffixPresent, matchedTokens: 1 })
+        await foreground()
+        await act(async () => {
+            sheet.resolve({ added: false, alreadyInWallet: true })
+            await adding
+        })
+        expect(alreadyAddedEvent()).toMatchObject({ walletLookup: 'miss', matchedTokens: 0 })
+    })
+
+    it('leaves the check out of a normal add', async () => {
+        mockAddCard.mockResolvedValue({ added: true })
+        const { result } = renderHook(() => usePushProvisioning(card))
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {
+            await result.current.addToWallet()
+        })
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_SUCCEEDED, {
+            wallet: 'google',
+            error: undefined,
+        })
+    })
 })
 
 it('rechecks both lookups after a manual Wallet add and restores Add on the next suffix removal', async () => {
