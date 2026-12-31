@@ -103,7 +103,7 @@
         "features/rewards/v3/RewardsV3Screen.tsx": 100,
         "features/verification/components/AccountDrawer.tsx": 98,
         "features/verification/components/AccountsDrawer.tsx": 138,
-        "features/verification/components/CardDrawer.tsx": 76,
+        "features/verification/components/CardDrawer.tsx": 98,
         "features/verification/components/QrPaymentsDrawer.tsx": 64,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 232,
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,

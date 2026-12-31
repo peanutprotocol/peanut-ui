@@ -34,6 +34,9 @@ export const MANTECA_ACCOUNT_REJECTED_REASON = 'manteca_account_rejected'
  */
 export const LOCAL_SERVED_ELSEWHERE_REASON = 'local_served_elsewhere'
 
+/** The card is closed for the approved document. Nobody refused the person, and support cannot change it. */
+export const CARD_CLOSED_REASON = 'document_country_closed'
+
 /**
  * A local refusal that is the residence's answer, not a closed account: no account for this
  * residence (`local_residence_unsupported`), or another entry serves it.
@@ -257,6 +260,7 @@ function entryWord(entry: FeatureReportEntry | undefined): StatusWord | null {
         case 'action_required':
             return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
         case 'refused':
+            if (entry.reason === CARD_CLOSED_REASON) return 'not_available'
             return isBankPostalCodeStep(entry) ? 'action_needed' : 'not_approved'
         case 'ready':
             return 'not_set_up'
@@ -273,6 +277,15 @@ function entryWord(entry: FeatureReportEntry | undefined): StatusWord | null {
 export function offeredStatusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
     const word = statusWord(entry)
     return word === 'not_available' ? null : word
+}
+
+/**
+ * The card's word on Verification, its drawer and Home. A card closed for the approved document keeps its row
+ * as Not available, and the drawer says why (Aleks, 31 Dec 2026). A card not offered where the user lives has none.
+ */
+export function cardStatusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const closed = !!entry && isOffered(entry) && refusalOf(entry) === CARD_CLOSED_REASON
+    return closed ? statusWord(entry) : offeredStatusWord(entry)
 }
 
 /**

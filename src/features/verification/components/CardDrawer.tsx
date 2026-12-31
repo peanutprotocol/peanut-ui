@@ -11,7 +11,10 @@ import { useTranslations } from 'next-intl'
 import { waitIsLate } from '../waitIsLate'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
-/** The Peanut Card (spec 5.2): what it does, the card issuer's review or refusal, or the step it asks for. */
+/**
+ * The Peanut Card (spec 5.2): what it does, the card issuer's review or refusal, why it is closed for the
+ * approved document, or the step it asks for.
+ */
 export function CardDrawer({
     open,
     onClose,
@@ -28,7 +31,7 @@ export function CardDrawer({
     /** the card entry's `since`: when the wait last changed; a week without change offers support */
     since?: string
     onContactSupport: () => void
-    /** the card screen, which holds the step an Action needed card asks for */
+    /** the card screen, which holds the step an Action needed card asks for, and the ID check a closed one offers */
     onStep: () => void
 }) {
     const t = useTranslations('verification.drawers')
@@ -36,6 +39,7 @@ export function CardDrawer({
     const tCommon = useTranslations('common')
     const refused = word === 'not_approved'
     const step = word === 'action_needed'
+    const closed = word === 'not_available'
     const waiting = word === 'under_review' || word === 'getting_ready'
     // a week without change reads late and offers support, in the account drawers' words (Release 171 review)
     const late = waiting && waitIsLate(since)
@@ -43,15 +47,17 @@ export function CardDrawer({
     // accounts do (design.md)
     const body = refused
         ? t('cardRefused')
-        : step
-          ? t('cardStepBody')
-          : late
-            ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
-            : word === 'under_review'
-              ? t('cardReviewing')
-              : word === 'getting_ready'
-                ? `${t('settingUp')} ${t('nothingToDo')}`
-                : t('cardBody')
+        : closed
+          ? tRoot('identity.reasons.document_country_closed')
+          : step
+            ? t('cardStepBody')
+            : late
+              ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
+              : word === 'under_review'
+                ? t('cardReviewing')
+                : word === 'getting_ready'
+                  ? `${t('settingUp')} ${t('nothingToDo')}`
+                  : t('cardBody')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
@@ -78,6 +84,11 @@ export function CardDrawer({
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}
                         </Button>
+                    )}
+                    {closed && (
+                        <div className="mt-2 flex justify-center">
+                            <LinkButton onClick={onStep}>{tRoot('card.status.documentClosedTitle')}</LinkButton>
+                        </div>
                     )}
                     {/* the support link sits under the button, as every tertiary does (design.md, tertiary CTA) */}
                     {late && (

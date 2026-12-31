@@ -99,6 +99,8 @@ export const REASON_CODE_KEYS = {
     // Parked for a need the approved identity cannot meet: another document (restart-identity) or one only support can collect.
     identity_document_insufficient: 'reasons.identity_document_insufficient',
     document_country_unsupported: 'reasons.document_country_unsupported',
+    // The card is closed for this passport: nothing to do, and no other ID is asked for.
+    document_country_closed: 'reasons.document_country_closed',
     requirements_uncollectable: 'reasons.requirements_uncollectable',
     uk_resident_blocked: 'reasons.uk_resident_blocked',
     // Any other residence the bank rails are closed to (api#1738). Country-

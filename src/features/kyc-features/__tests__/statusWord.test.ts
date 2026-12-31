@@ -21,6 +21,8 @@ describe('statusWord: the table "a method or an account" of design.md', () => {
         ['refused', { reason: 'provider_rejected', offered: true }, 'not_approved'],
         // dev's API: a refusal may carry a step; the word stays Not approved
         ['refused', { reason: 'provider_rejected', action: 'identity' }, 'not_approved'],
+        // closed for the document, not refused by anybody (TASK-26372)
+        ['refused', { reason: 'document_country_closed', offered: true }, 'not_available'],
         ['ready', {}, 'not_set_up'],
         ['ready', { action: 'activate' }, 'not_set_up'],
         ['ready', { offered: true }, 'not_set_up'],

@@ -691,6 +691,7 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
         it.each([
             ['under_review', 'Peanut Card · Under review'],
             ['not_approved', 'Peanut Card · Not approved'],
+            ['not_available', 'Peanut Card · Not available'],
         ] as const)('the First payment row with a declared card, %s', (cardWord, line) => {
             render({ verify: 'done', step: 'add_money' }, true, 'card', { cardWord })
             expect(screen.getByText(line)).toBeInTheDocument()

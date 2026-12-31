@@ -193,6 +193,21 @@ const CASES: Record<string, Case> = {
         step: OTHER_DOCUMENT_STEP,
         after: 'the one card, for a document with no name of its own: "We need one more step to open this account."',
     },
+    'card-closed': {
+        about: 'The card is closed for the approved document.',
+        activityOnly: true,
+        state: {
+            residence: 'DE',
+            card: {
+                state: 'refused',
+                reason: 'document_country_closed',
+                offered: true,
+                since: '2026-12-20T10:00:00.000Z',
+            },
+        },
+        intent: 'bankcard',
+        after: 'the card row in Activity: Not available, and a tap says why.',
+    },
     'documents-refused': {
         about: 'Documents not accepted: the one card that replaces the list, with Contact support.',
         state: { residence: 'DE', identity: 'failed' },

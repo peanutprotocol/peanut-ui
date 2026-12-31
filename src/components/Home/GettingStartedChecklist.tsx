@@ -78,7 +78,7 @@ export interface ChecklistVerification {
     idRow: IdCheckRow
     addMoney: AddMoneyRow
     /** the declared card's word, or null for today's line */
-    cardWord: 'under_review' | 'not_approved' | null
+    cardWord: 'under_review' | 'not_approved' | 'not_available' | null
 }
 
 const ID_ROW_KEY = {

@@ -53,6 +53,7 @@ const mockInvalidateQueries = jest.fn()
 let mockUserFetching = 0
 const mockQueryClient = {
     invalidateQueries: mockInvalidateQueries,
+    resetQueries: jest.fn(),
     isFetching: () => mockUserFetching,
     setQueryData: jest.fn(),
 }
@@ -149,8 +150,12 @@ jest.mock('@/hooks/useSumsubReloadResume', () => ({
 }))
 const mockStartAction = jest.fn()
 const mockBlockIfFinal = jest.fn(() => false)
+let mockKycOptions: { onKycSuccess?: () => void } = {}
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }),
+    useMultiPhaseKycFlow: (options: { onKycSuccess?: () => void }) => {
+        mockKycOptions = options
+        return { handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }
+    },
 }))
 
 const mockApplyForCard = rainApi.applyForCard as jest.Mock
@@ -242,6 +247,40 @@ describe('useCardFlow', () => {
             expect(mockApplyForCard).not.toHaveBeenCalled()
         }
     )
+
+    // TASK-26372: Back leaves the page, so there is nothing to dismiss and no region screen behind it
+    it('reads a card closed for the passport as its own state, not as a plan refusal', () => {
+        mockCardPlanReason = 'document_country_closed'
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.cardClosed).toBe(true)
+        expect(result.current.planRefusal).toBeNull()
+        expect(mockApplyForCard).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [{ status: 'geo-blocked', reason: 'document_country_closed', message: 'no' }, true, false],
+        [{ status: 'provider-not-in-plan', reason: 'document_country_closed', message: 'no' }, true, false],
+        [{ status: 'geo-blocked', message: 'no' }, false, true],
+    ])('the application answers %j: closed for the passport %s, region %s', async (answer, cardClosed, geoBlocked) => {
+        mockApplyForCard.mockResolvedValue(answer)
+        const { result } = renderHook(() => useCardFlow())
+        await act(async () => {
+            await result.current.handleApply()
+        })
+        expect(result.current).toMatchObject({ cardClosed, geoBlocked, planRefusal: null, applyError: null })
+    })
+
+    it('an ID check that passes on the page ends the closed screen of the application answer', async () => {
+        mockApplyForCard.mockResolvedValue({ status: 'geo-blocked', reason: 'document_country_closed', message: 'no' })
+        const { result } = renderHook(() => useCardFlow())
+        await act(async () => {
+            await result.current.handleApply()
+        })
+        expect(result.current.cardClosed).toBe(true)
+        act(() => mockKycOptions.onKycSuccess?.())
+        expect(result.current.cardClosed).toBe(false)
+    })
 
     // the API refuses a legacy applicant to a Smart Paperwork Verification user
     it('an application the API sends to /verify goes there, never to an error or the legacy check', async () => {

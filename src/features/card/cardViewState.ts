@@ -8,6 +8,7 @@ export type CardViewState =
     | { kind: 'issuance-still-creating' }
     | { kind: 'support-required'; reasonCode: string }
     | { kind: 'identity-rejected' }
+    | { kind: 'card-closed' }
     | { kind: 'residence-address' }
     | { kind: 'feature-activation' }
     | { kind: 'issuing' }
@@ -44,6 +45,7 @@ export interface CardViewInput {
     hasActivationOverlay: boolean
     isIssuing: boolean
     pendingApplication: CardPendingApplication | null
+    cardClosed: boolean
     geoBlocked: boolean
     terminalKycError: string | null
     hasPendingQuestions: boolean
@@ -81,6 +83,8 @@ export function resolveCardViewState(input: CardViewInput): CardViewState {
     if (input.state !== 'active' && input.isIdentityRejected) {
         return { kind: 'identity-rejected' }
     }
+    // Before every step and refusal: for this document the API also reports the region as closed (`GET /card`).
+    if (input.cardClosed && input.state !== 'active' && !input.hasApplication) return { kind: 'card-closed' }
     if (
         input.hasResidenceAddressStep &&
         input.state !== 'active' &&

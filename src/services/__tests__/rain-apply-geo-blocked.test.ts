@@ -72,6 +72,22 @@ describe('rainApi.applyForCard — geo-blocked normalization', () => {
         })
     })
 
+    it('keeps the reason of the 403, so a card closed for the passport is not read as the region (TASK-26372)', async () => {
+        mockFetchWithSentry.mockResolvedValue(
+            jsonResponse(403, {
+                status: 'error',
+                code: 'geo-blocked',
+                reason: 'document_country_closed',
+                message: 'To open a card, use a residence permit or ID card issued where you live.',
+            })
+        )
+        await expect(rainApi.applyForCard()).resolves.toEqual({
+            status: 'geo-blocked',
+            reason: 'document_country_closed',
+            message: 'To open a card, use a residence permit or ID card issued where you live.',
+        })
+    })
+
     // The send gate refused Rain for this user's plan; `reason` names the step the card screen offers.
     it("maps 403 code 'provider-not-in-plan' with its reason into the union", async () => {
         mockFetchWithSentry.mockResolvedValue(

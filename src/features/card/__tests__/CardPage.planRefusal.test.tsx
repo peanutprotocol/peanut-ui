@@ -119,6 +119,31 @@ describe('CardPage — a card the plan does not send to Rain', () => {
         expect(handleRestartIdentity).toHaveBeenCalled()
     })
 
+    // TASK-26372: the person may have started nothing, so no ID check is pushed and Back leaves the page
+    it('says the card is closed for the passport, with the ID check only as a choice', () => {
+        const onBack = jest.fn()
+        mockFlow = flow({ cardClosed: true, state: 'geo-blocked', onBack })
+        renderPage()
+
+        expect(screen.getByRole('heading', { name: /^Open a card with a local\sID$/ })).toBeInTheDocument()
+        expect(screen.queryByText("Cards aren't available in this region yet")).not.toBeInTheDocument()
+        expect(screen.queryByText('Contact support')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+        expect(onBack).toHaveBeenCalledTimes(1)
+        expect(handleRestartIdentity).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Verify with a local ID' }))
+        expect(handleRestartIdentity).toHaveBeenCalledTimes(1)
+        expect(setPlanRefusal).not.toHaveBeenCalled()
+    })
+
+    it('says why the ID check did not start from this screen', () => {
+        mockFlow = flow({ cardClosed: true, kycFlow: kycFlow({ error: 'Please try again.' }) })
+        renderPage()
+        expect(screen.getByText('Please try again.')).toBeInTheDocument()
+    })
+
     it('sends a need the app cannot collect to support, with no self-serve button', () => {
         mockFlow = flow({ planRefusal: 'requirements_uncollectable' })
         renderPage()

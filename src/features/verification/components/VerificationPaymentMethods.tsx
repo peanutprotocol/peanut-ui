@@ -5,7 +5,7 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
-import { offeredStatusWord, UNKNOWN_REPORT, type StatusWord } from '@/features/kyc-features/report'
+import { cardStatusWord, offeredStatusWord, UNKNOWN_REPORT, type StatusWord } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useTranslations } from 'next-intl'
@@ -34,7 +34,7 @@ export function VerificationPaymentMethods() {
     const rows: MethodRow[] = [
         { drawer: 'accounts', title: t('depositAccounts.list.heldTitle'), concept: 'bank', word: model?.word ?? null },
         { drawer: 'qr', title: t('kyc.documents.qr'), concept: 'qrPay', word: offeredStatusWord(report.qr) },
-        { drawer: 'card', title: t('card.entry.navTitle'), concept: 'card', word: offeredStatusWord(report.card) },
+        { drawer: 'card', title: t('card.entry.navTitle'), concept: 'card', word: cardStatusWord(report.card) },
         // crypto needs no ID check and no approval
         { drawer: 'crypto', title: t('verification.drawers.cryptoTitle'), concept: 'crypto', word: 'available' },
     ]
