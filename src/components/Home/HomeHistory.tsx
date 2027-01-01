@@ -7,24 +7,22 @@ import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntry, useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { useTransactionDetailsDrawer } from '@/hooks/useTransactionDetailsDrawer'
-import type { IntentKind } from '@/components/TransactionDetails/strategies/registry'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import * as Sentry from '@sentry/nextjs'
 import { useAuth } from '@/context/authContext'
-import { useQueryClient } from '@tanstack/react-query'
-import { TRANSACTIONS } from '@/constants/query.consts'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useActivityArrival } from '@/features/home/useActivityArrival'
+import { HomeMotion } from '@/components/Global/AppShell/motion'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { twMerge } from '@/utils/tw'
 import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
 import { KycStatusItem, isKycStatusItem, type KycHistoryEntry } from '../Kyc/KycStatusItem'
 import { buildKycHistoryEntry } from '@/utils/kyc-grouping.utils'
-import { useWallet } from '@/hooks/wallet/useWallet'
 import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
-import { completeHistoryEntry } from '@/utils/history.utils'
+import { completeHistoryEntry, dedupeHistoryEntriesByUuid } from '@/utils/history.utils'
 import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid } from './homeHistory.utils'
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -38,28 +36,21 @@ import {
     type VerificationActivityEntry,
 } from '@/features/home/verificationActivityEntry'
 
-/** Kinds that affect the user's wallet balance. Hoisted to module scope to avoid re-allocation. */
-const BALANCE_AFFECTING_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>([
-    'DIRECT_TRANSFER',
-    'CRYPTO_DEPOSIT',
-    'CRYPTO_WITHDRAW',
-    'OFFRAMP',
-    'ONRAMP',
-    'SEND_LINK',
-    'PERK_REWARD',
-])
-
 /**
  * component to display a preview of the most recent transactions on the home page.
  */
 const HomeHistory = ({
     username,
+    onHome = false,
     hideTxnAmount = false,
+    settledBalance,
     hideEmptyState = false,
     activityAction,
 }: {
     username?: string
+    onHome?: boolean
     hideTxnAmount?: boolean
+    settledBalance?: bigint
     /** when true, hides the "No activity yet" empty state (pre-activation users) but still shows history if exists */
     hideEmptyState?: boolean
     activityAction?: React.ReactNode
@@ -75,6 +66,7 @@ const HomeHistory = ({
     const filterMutualTxs = username !== user?.user.username
     const {
         data: historyData,
+        dataUpdatedAt,
         isLoading,
         isError,
         error,
@@ -86,14 +78,23 @@ const HomeHistory = ({
         filterMutualTxs,
         enabled: isLoggedIn,
     })
-    // check if the username is the same as the current user
-    const { fetchBalance } = useWallet()
-    const queryClient = useQueryClient()
     const { fetchUser } = useAuth()
     const isViewingOwnHistory = useMemo(
         () => (isLoggedIn && !username) || (isLoggedIn && username === user?.user.username),
         [isLoggedIn, username, user?.user.username]
     )
+    // The regular wallet check can discover a deposit even when a push was
+    // lost. Skip the extra read if Activity just caught up with the same event.
+    const lastBalance = useRef<bigint | undefined>(undefined)
+    useEffect(() => {
+        if (!onHome || !isViewingOwnHistory || settledBalance === undefined) return
+        const previous = lastBalance.current
+        lastBalance.current = settledBalance
+        if (previous !== undefined && previous !== settledBalance && Date.now() - dataUpdatedAt > 2000) {
+            void refetch({ cancelRefetch: false })
+        }
+    }, [settledBalance, onHome, isViewingOwnHistory, dataUpdatedAt, refetch])
+
     // Pull /card response to derive the synthetic "card unlocked" history
     // entry. Mirrors how kyc derives from user state. Only meaningful when
     // viewing your own history.
@@ -114,25 +115,16 @@ const HomeHistory = ({
     // The list itself is unaffected: it still comes from useTransactionHistory
     // above, keyed on `username` with filterMutualTxs, which is what makes a
     // profile show transactions mutual to the viewer.
+    // A socket snapshot is only newer than the read it interrupted. Give the
+    // next successful response precedence for the same ID, including refunds.
+    const readAtPush = useRef(new WeakMap<HistoryEntry, number>())
     const { historyEntries: wsHistoryEntries } = useWebSocket({
         username: user?.user.username ?? undefined,
         onHistoryEntry: useCallback(
             (entry: HistoryEntry) => {
-                const isCompleted = entry.status?.toUpperCase() === 'COMPLETED'
-                const kind = entry.extraData?.kind as IntentKind | undefined
-                const isBalanceAffecting = !!kind && BALANCE_AFFECTING_KINDS.has(kind) && isCompleted
-
-                if (isBalanceAffecting || (kind === 'P2P_REQUEST_FULFILL' && isCompleted)) {
-                    fetchBalance()
-                }
-                // Any history-entry event invalidates the cached transactions
-                // query, so the Activity widget refetches immediately instead
-                // of waiting up to 30s tanstack staleTime. Covers OFFRAMP /
-                // ONRAMP / SEND_LINK / SEND_LINK_CLAIM / DIRECT_SEND / DEPOSIT
-                // / WITHDRAW / PERK_REWARD / etc — every WS-broadcast event.
-                queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+                readAtPush.current.set(entry, dataUpdatedAt)
             },
-            [fetchBalance, queryClient]
+            [dataUpdatedAt]
         ),
         onKycStatusUpdate: useCallback(
             async (newStatus: string) => {
@@ -160,10 +152,122 @@ const HomeHistory = ({
         [isViewingOwnHistory, wsHistoryEntries]
     )
 
-    // Combine fetched history with real-time updates
-    const [combinedEntries, setCombinedEntries] = useState<
-        Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry>
+    // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
+    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
+    const memory = useContext(HomeMotion)
+
+    const hasNewerRead = useCallback(
+        (uuid: string, readAt?: number) =>
+            readAt !== dataUpdatedAt && historyData?.entries.some((item) => item.uuid === uuid),
+        [dataUpdatedAt, historyData?.entries]
+    )
+
+    // Only socket rows need asynchronous formatting. Cached Activity can be
+    // shown on the first render after Back, with no intermediate empty list.
+    const [updates, setUpdates] = useState<
+        Array<{
+            source: HistoryEntry
+            entry: HistoryEntry
+            readAt?: number
+        }>
     >([])
+    useEffect(() => {
+        if (!liveEntries.length) return
+        let cancelled = false
+        const processUpdates = async () => {
+            const formatted: typeof updates = []
+            // The socket prepends messages. Keep its most recent one per
+            // transaction even when all updates carry the same payment time.
+            for (const wsEntry of dedupeHistoryEntriesByUuid(liveEntries)) {
+                if (cancelled) return
+                // A superseded entry can still need a network quote. Never
+                // let that request delay another payment.
+                const readAt = readAtPush.current.get(wsEntry)
+                if (hasNewerRead(wsEntry.uuid, readAt)) continue
+
+                let completedEntry
+                try {
+                    completedEntry = await completeHistoryEntry(wsEntry)
+                } catch (error) {
+                    console.error('[HomeHistory] Failed to process WebSocket entry:', error)
+                    Sentry.captureException(error, {
+                        tags: { feature: 'websocket-home-history' },
+                        extra: { entryType: wsEntry.type, entryUuid: wsEntry.uuid },
+                    })
+
+                    // Fallback: Use raw entry with proper amount formatting
+                    let fallbackAmount = wsEntry.amount.toString()
+
+                    if (wsEntry.extraData?.kind === 'CRYPTO_DEPOSIT' && wsEntry.extraData?.blockNumber) {
+                        try {
+                            fallbackAmount = formatUnits(BigInt(wsEntry.amount), PEANUT_WALLET_TOKEN_DECIMALS)
+                        } catch (formatError) {
+                            console.error('[HomeHistory fallback] Failed to format deposit amount:', formatError)
+                            fallbackAmount = '0.00' // Safer than showing wei
+                        }
+                    }
+
+                    completedEntry = {
+                        ...wsEntry,
+                        timestamp: new Date(wsEntry.timestamp),
+                        extraData: {
+                            ...wsEntry.extraData,
+                            usdAmount: fallbackAmount,
+                        },
+                    }
+                }
+
+                formatted.push({ source: wsEntry, entry: completedEntry, readAt })
+            }
+            if (!cancelled && formatted.length) setUpdates(formatted)
+        }
+        void processUpdates()
+        return () => {
+            cancelled = true
+        }
+    }, [liveEntries, hasNewerRead])
+
+    const recentEntries = useMemo(() => {
+        if (isLoading || !historyData?.entries) return
+        // Start with the fetched entries
+        const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry> = [
+            ...historyData.entries,
+        ]
+
+        // inject badge entries using user's badges (newest first) and earnedAt chronology
+        // filter out beta tester badge — it creates confusing first impressions for new users
+        if (isViewingOwnHistory) {
+            const badges = displayableBadges(user?.user?.badges ?? []).filter((b) => b.code !== 'BETA_TESTER')
+            badges.forEach((b) => {
+                if (!b.earnedAt) return
+                entries.push({
+                    isBadge: true,
+                    uuid: b.id ?? b.code,
+                    timestamp: new Date(b.earnedAt).toISOString(),
+                    code: b.code,
+                    name: b.name,
+                    description: b.description ?? undefined,
+                    shareLine: b.shareLine,
+                    iconUrl: b.iconUrl ?? undefined,
+                })
+            })
+        }
+
+        for (const { source, entry, readAt } of updates) {
+            if (!liveEntries.includes(source)) continue
+            if (hasNewerRead(entry.uuid, readAt)) continue
+            upsertEntryByUuid(entries, entry)
+        }
+        // add the single identity-verification row (provider-agnostic)
+        if (isViewingOwnHistory && user) {
+            const kycEntry = buildKycHistoryEntry(user)
+            if (kycEntry) entries.push(kycEntry)
+        }
+
+        // A verification row can displace an existing payment without changing it.
+        return mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_FETCH_LIMIT })
+    }, [historyData, hasNewerRead, updates, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
+    const combinedEntries = useMemo(() => recentEntries?.slice(0, RECENT_ACTIVITY_LIMIT) ?? [], [recentEntries])
 
     // get all the user ids from the combined entries to check for interactions
     const userIds = useMemo(() => {
@@ -185,106 +289,6 @@ const HomeHistory = ({
 
     // fetch the interaction status for the user ids
     const { interactions } = useUserInteractions(userIds)
-    // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
-    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
-
-    useEffect(() => {
-        if (!isLoading && historyData?.entries) {
-            let cancelled = false
-
-            // Process entries asynchronously to handle completeHistoryEntry
-            const processEntries = async () => {
-                // Start with the fetched entries
-                const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry> = [
-                    ...historyData.entries,
-                ]
-
-                // inject badge entries using user's badges (newest first) and earnedAt chronology
-                // filter out beta tester badge — it creates confusing first impressions for new users
-                if (isViewingOwnHistory) {
-                    const badges = displayableBadges(user?.user?.badges ?? []).filter((b) => b.code !== 'BETA_TESTER')
-                    badges.forEach((b) => {
-                        if (!b.earnedAt) return
-                        entries.push({
-                            isBadge: true,
-                            uuid: b.id ?? b.code,
-                            timestamp: new Date(b.earnedAt).toISOString(),
-                            code: b.code,
-                            name: b.name,
-                            description: b.description ?? undefined,
-                            shareLine: b.shareLine,
-                            iconUrl: b.iconUrl ?? undefined,
-                        })
-                    })
-                }
-
-                // process websocket entries: update existing or add new ones
-                // Sort by timestamp ascending to process oldest entries first
-                const sortedWsEntries = [...liveEntries].sort(
-                    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-                )
-
-                // Process WebSocket entries through completeHistoryEntry to format amounts correctly
-                for (const wsEntry of sortedWsEntries) {
-                    // Check cancellation before processing each entry
-                    if (cancelled) return
-
-                    let completedEntry
-                    try {
-                        completedEntry = await completeHistoryEntry(wsEntry)
-                    } catch (error) {
-                        console.error('[HomeHistory] Failed to process WebSocket entry:', error)
-                        Sentry.captureException(error, {
-                            tags: { feature: 'websocket-home-history' },
-                            extra: { entryType: wsEntry.type, entryUuid: wsEntry.uuid },
-                        })
-
-                        // Fallback: Use raw entry with proper amount formatting
-                        let fallbackAmount = wsEntry.amount.toString()
-
-                        if (wsEntry.extraData?.kind === 'CRYPTO_DEPOSIT' && wsEntry.extraData?.blockNumber) {
-                            try {
-                                fallbackAmount = formatUnits(BigInt(wsEntry.amount), PEANUT_WALLET_TOKEN_DECIMALS)
-                            } catch (formatError) {
-                                console.error('[HomeHistory fallback] Failed to format deposit amount:', formatError)
-                                fallbackAmount = '0.00' // Safer than showing wei
-                            }
-                        }
-
-                        completedEntry = {
-                            ...wsEntry,
-                            timestamp: new Date(wsEntry.timestamp),
-                            extraData: {
-                                ...wsEntry.extraData,
-                                usdAmount: fallbackAmount,
-                            },
-                        }
-                    }
-
-                    upsertEntryByUuid(entries, completedEntry)
-                }
-
-                // add the single identity-verification row (provider-agnostic)
-                if (isViewingOwnHistory && user) {
-                    const kycEntry = buildKycHistoryEntry(user)
-                    if (kycEntry) entries.push(kycEntry)
-                }
-
-                // Check cancellation before setting state
-                if (cancelled) return
-
-                setCombinedEntries(mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_LIMIT }))
-            }
-
-            processEntries()
-
-            // Cleanup function to prevent state updates after unmount
-            return () => {
-                cancelled = true
-            }
-        }
-        return undefined
-    }, [historyData, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
 
     // Memoize per-row drawer projection — `mapTransactionDataForDrawer`
     // dispatches a strategy + builds derived view-model state per call;
@@ -305,12 +309,19 @@ const HomeHistory = ({
 
     const drawerByUuid = useMemo(() => {
         const m = new Map<string, ReturnType<typeof mapTransactionDataForDrawer>>()
-        for (const item of combinedEntries) {
+        for (const item of recentEntries ?? []) {
             if (isKycStatusItem(item) || isBadgeHistoryItem(item) || isVerificationActivityEntry(item)) continue
             if (!m.has(item.uuid)) m.set(item.uuid, mapTransactionDataForDrawer(item))
         }
         return m
-    }, [combinedEntries])
+    }, [recentEntries])
+
+    const { arrival, onAnimationEnd } = useActivityArrival(
+        onHome && isViewingOwnHistory ? memory : null,
+        isLoading || isError ? undefined : recentEntries,
+        drawerByUuid,
+        RECENT_ACTIVITY_LIMIT
+    )
 
     const activityHeader = !isViewingOwnHistory ? (
         <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
@@ -451,7 +462,7 @@ const HomeHistory = ({
             )}
             {activityHeader}
             {/* container for the transaction cards */}
-            <div className="h-full w-full">
+            <div className="h-full w-full" onAnimationEnd={onAnimationEnd}>
                 {/* map over the latest entries and render transactioncard */}
                 {combinedEntries.map((item, index) => {
                     const position = getCardPosition(index, combinedEntries.length)
@@ -487,6 +498,7 @@ const HomeHistory = ({
                     return (
                         <TransactionCard
                             key={item.uuid}
+                            arriving={arrival === item.uuid && transactionDetails.status === 'completed'}
                             type={transactionCardType}
                             name={transactionDetails.userName}
                             amount={Number(transactionDetails.amount)}

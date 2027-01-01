@@ -12,6 +12,7 @@ import {
 import { useAuth } from '@/context/authContext'
 import { PaymentConfirmingView } from '@/features/payments/shared/components/PaymentConfirmingView'
 import { formatBankAmount } from '@/utils/currency'
+import { isDemoMode } from '@/utils/demo'
 
 import ActionModal from '@/components/Global/ActionModal'
 import SlideToConfirm from '@/components/0_Bruddle/SlideToConfirm'
@@ -134,6 +135,8 @@ export default function WithdrawCryptoPage() {
     // the recovery read the charge as booked: its owner holds the proof, even
     // when neither the marker nor the charge carries the transfer hash
     const [isRecoveredComplete, setIsRecoveredComplete] = useState(false)
+    // Broadcasting an operation or funding a bridge does not prove delivery.
+    const [deliveredChargeId, setDeliveredChargeId] = useState<string | null>(null)
 
     // the one typed amount (USD), carried in the URL from the shared amount step
     const [amountToWithdraw, setAmountToWithdraw] = useWithdrawAmount()
@@ -477,6 +480,7 @@ export default function WithdrawCryptoPage() {
             // while the new attempt is mid-flight (Chip round 7)
             setTransactionHash(null)
             setExecutedAmountUsd(null)
+            setDeliveredChargeId(null)
             setIsRecoveredComplete(false)
             setIsPreparingReview(true)
 
@@ -825,6 +829,10 @@ export default function WithdrawCryptoPage() {
             setTransactionHash(finalTxHash)
             setExecutedAmountUsd(broadcastAmount)
             setPaymentDetails(payment)
+            // A successful simulated debit has no chain receipt. Live sends need proof of delivery.
+            if (isDemoMode() || (!isCrossChainWithdrawal && (strategy === 'collateral-only' || minedTxHash))) {
+                setDeliveredChargeId(chargeDetails.uuid)
+            }
             void stepper.goTo('success')
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_COMPLETED, {
                 // the amount that moved, not the still-editable URL param
@@ -1286,6 +1294,11 @@ export default function WithdrawCryptoPage() {
                         headerTitle={isFromSendFlow ? tNav('send') : tNav('withdraw')}
                         recipientType="ADDRESS"
                         type="SEND"
+                        receiptStatus={
+                            deliveredChargeId === chargeDetails.uuid || chargeDetails.status === 'COMPLETED'
+                                ? 'completed'
+                                : 'processing'
+                        }
                         amount={executedAmountUsd ?? usdAmount}
                         // Stays true even from the send flow: it also suppresses the
                         // recipient render (no recipientName is passed here) and picks

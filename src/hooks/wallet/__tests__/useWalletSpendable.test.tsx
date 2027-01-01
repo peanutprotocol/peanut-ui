@@ -206,10 +206,39 @@ describe('useWallet spendable balance', () => {
             failed: true,
             isRetrying: false,
         })
+        expect(result.current.isSpendableBalanceSettled).toBe(false)
+        expect(result.current.hasSufficientSpendableBalance('10')).toBe(false)
         // ...but a served-stale value must never refresh the last-known-good
         // cache — that is reserved for authoritative live reads.
         expect(readLastKnownSpendable(USER_ID)).toBe(usd(80))
     })
+
+    it.each(['wallet', 'card'])(
+        'rejects an old %s query result on a newly opened payment screen after a failed refresh',
+        async (failed) => {
+            writeLastKnownSpendable(USER_ID, usd(100))
+            mockSmartBalance = usd(100)
+            mockRainOverview = { balance: { spendingPower: 2_000 } }
+            if (failed === 'wallet') mockSmartError = true
+            else mockRainError = new Error('Card read failed')
+
+            const { result, rerender } = renderHook(() => useWallet())
+            await waitFor(() => expect(result.current.totalBalance).toBe(usd(100)))
+            expect(result.current.isSpendableBalanceSettled).toBe(false)
+            expect(result.current.spendableBalanceDecimal).toBeUndefined()
+            expect(result.current.hasSufficientSpendableBalance('110')).toBe(false)
+            expect(readLastKnownSpendable(USER_ID)).toBe(usd(100))
+
+            mockSmartError = false
+            mockRainError = null
+            if (failed === 'wallet') mockSmartBalance = usd(80)
+            else mockRainOverview = { balance: { spendingPower: 0 } }
+            rerender()
+            expect(result.current.isSpendableBalanceSettled).toBe(true)
+            expect(result.current.totalBalance).toBe(usd(100))
+            expect(result.current.spendableBalanceDecimal).toBe(100)
+        }
+    )
 
     it('does not paint the previous user’s settled total after an account switch', async () => {
         mockSmartBalance = usd(100)

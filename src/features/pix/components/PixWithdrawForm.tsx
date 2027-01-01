@@ -161,6 +161,7 @@ export function PixWithdrawForm({
             className="w-full"
             loading={isSubmitting}
             disabled={!canConfirm || isSubmitting}
+            stationary
             onClick={onConfirm}
         >
             {tCommon('confirm')}

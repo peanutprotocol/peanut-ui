@@ -60,9 +60,17 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), repla
 jest.mock(
     'next/dynamic',
     () => () =>
-        function InviteModal({ inviteOffer, onClose }: { inviteOffer: unknown; onClose: () => void }) {
+        function InviteModal({
+            inviteOffer,
+            onClose,
+            visible,
+        }: {
+            inviteOffer: unknown
+            onClose: () => void
+            visible: boolean
+        }) {
             return (
-                <button type="button" onClick={onClose}>
+                <button type="button" hidden={!visible} onClick={onClose}>
                     {inviteOffer ? 'Paid invitation' : 'Plain invitation'}
                 </button>
             )
@@ -248,7 +256,7 @@ describe('the balance card', () => {
             expect(document.body).toHaveTextContent(OFFER_TITLE('$100'))
             expect(document.body).toHaveTextContent(YOU_GET('$20'))
             expect(document.body).toHaveTextContent(FRIEND_GETS('$10'))
-            expect(screen.getByRole('button', { name: 'Share invite' })).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Share invite' }).closest('.app-arrival')).toBeInTheDocument()
             expect(screen.queryByRole('button', { name: 'Invite friends' })).not.toBeInTheDocument()
             fireEvent.click(headerInfo('How invites work'))
             const sheet = screen.getByTestId('rewards-how-it-works')
@@ -265,6 +273,24 @@ describe('the balance card', () => {
             fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
             fireEvent.click(screen.getByTestId('nav-back'))
             expect(mockBack).toHaveBeenCalled()
+        })
+
+        it.each([
+            ['GB', REWARDS_SCREEN_DEFAULT, 'Plain invitation'],
+            ['AR', REWARDS_NEW_INVITER, 'Paid invitation'],
+        ] as const)('keeps the %s invitation mounted for exit and counts a fresh open', async (country, data, name) => {
+            mockCountry = country
+            const card = await renderScreen(data)
+            const invite = within(card).getByRole('button', { name: 'Invite friends' })
+            fireEvent.click(invite)
+            expect(card.closest('.app-arrival')).toBeNull()
+            const modal = screen.getByRole('button', { name })
+            fireEvent.click(modal)
+            expect(modal).toBeInTheDocument()
+            expect(modal).not.toBeVisible()
+            fireEvent.click(invite)
+            expect(screen.getByRole('button', { name })).not.toBe(modal)
+            expect(modal).not.toBeInTheDocument()
         })
 
         it('names no inviter and draws no chain for an invited user', async () => {

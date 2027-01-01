@@ -16,7 +16,7 @@ import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useLocale, useTranslations } from 'next-intl'
 import { formatEffectiveDate } from '@/utils/format.utils'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
     accountsDrawerButtons,
     rowPill,
@@ -79,6 +79,10 @@ export function AccountsDrawer({
     const tCommon = useTranslations('common')
     const locale = useLocale()
     const [nested, setNested] = useState<'limit' | 'providers' | null>(null)
+
+    useEffect(() => {
+        if (!open) setNested(null)
+    }, [open])
 
     const allRows = [...model.mine, ...model.transfers]
     const isUnderReview = allRows.some((row) => row.word === 'under_review')
@@ -366,7 +370,7 @@ export function AccountsDrawer({
                     </div>
                 </div>
                 <AccountLimitDrawer
-                    open={nested === 'limit'}
+                    open={open && nested === 'limit'}
                     onClose={() => setNested(null)}
                     onContactSupport={onContactSupport}
                     holders={model.holders}
@@ -374,7 +378,7 @@ export function AccountsDrawer({
                     canSwitch={model.mine.some((row) => row.swap)}
                 />
                 <ProvidersLimitsDrawer
-                    open={nested === 'providers'}
+                    open={open && nested === 'providers'}
                     onClose={() => setNested(null)}
                     accountsProvider={providers.accounts}
                     transferProviders={providers.transfers}
@@ -388,7 +392,7 @@ export function AccountsDrawer({
                             : undefined
                     }
                 />
-                {nestedDrawer}
+                {open && nestedDrawer}
             </DrawerContent>
         </Drawer>
     )

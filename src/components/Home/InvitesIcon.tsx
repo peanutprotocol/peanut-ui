@@ -13,7 +13,7 @@ const InvitesIcon = ({
 }) => {
     return (
         <Image
-            className={twMerge(animate && 'animate-star-pulsate-wiggle', className)}
+            className={twMerge(animate && 'motion-safe:animate-star-pulsate-wiggle', className)}
             src={STAR_STRAIGHT_ICON}
             alt="star"
             width={20}

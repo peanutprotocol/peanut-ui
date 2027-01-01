@@ -496,6 +496,7 @@ export function ReceiptActions({
                                 <DrawerDescription>{closeConfirmDescription}</DrawerDescription>
                             </DrawerHeader>
                             <Button
+                                stationary
                                 shadowSize="4"
                                 className="w-full justify-center"
                                 onClick={confirmCloseRequest}
@@ -521,6 +522,7 @@ export function ReceiptActions({
                         {t('actions.pay')}
                     </Button>
                     <Button
+                        stationary
                         icon="ban"
                         disabled={isLoading}
                         onClick={handleRejectRequest}

@@ -110,7 +110,7 @@ const AccordionTrigger = ({ className, children, leading, title, body, ...props 
                     <Icon
                         name="chevron-down"
                         size={16}
-                        className="shrink-0 transition-transform duration-moderate group-data-[state=open]:rotate-180"
+                        className="shrink-0 group-data-[state=open]:rotate-180 motion-safe:transition-transform motion-safe:duration-moderate"
                     />
                 </AccordionPrimitive.Trigger>
             </RowHeader>
@@ -121,7 +121,7 @@ const AccordionTrigger = ({ className, children, leading, title, body, ...props 
         <Icon
             name="chevron-down"
             size={20}
-            className="shrink-0 transition-transform duration-moderate group-data-[state=open]:rotate-180"
+            className="shrink-0 group-data-[state=open]:rotate-180 motion-safe:transition-transform motion-safe:duration-moderate"
         />
     )
 
@@ -194,6 +194,7 @@ const AccordionContent = ({ className, children, flush, forceMount, ...props }: 
     const variant = useContext(VariantContext)
     return (
         <AccordionPrimitive.Content
+            data-app-disclosure=""
             forceMount={forceMount}
             className={twMerge(
                 'overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down',

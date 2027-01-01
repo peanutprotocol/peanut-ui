@@ -8,6 +8,14 @@ jest.mock('next-intl', () => ({
 }))
 
 describe('SuccessViewDetailsCard', () => {
+    it('animates only the icon after the link has been funded', () => {
+        const view = render(<SuccessViewDetailsCard title="Creating link" amountDisplay="25.00" status="pending" />)
+        expect(view.container.querySelector('.app-success')).toBeNull()
+        view.rerender(<SuccessViewDetailsCard title="Link created" amountDisplay="25.00" status="completed" />)
+        expect(view.container.querySelectorAll('.app-success')).toHaveLength(1)
+        expect(screen.getByText('$25.00').closest('.app-success')).toBeNull()
+    })
+
     it('renders the amount as one unbreakable "$25.00"', () => {
         render(<SuccessViewDetailsCard title="Link created!" amountDisplay="25.00" />)
 

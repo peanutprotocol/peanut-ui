@@ -519,7 +519,11 @@ const SupportDrawer = () => {
                 aria-hidden={!isSupportModalOpen || undefined}
                 inert={!isSupportModalOpen}
                 className={`fixed inset-x-0 z-[999999] flex flex-col rounded-t-2xl bg-background-page pt-2 ${
-                    isSupportModalOpen ? 'pointer-events-auto translate-y-0' : 'pointer-events-none translate-y-full'
+                    isSupportModalOpen ? 'pointer-events-auto' : 'pointer-events-none'
+                } ${
+                    isDragging
+                        ? 'transition-none'
+                        : 'motion-safe:transition-transform motion-safe:duration-moderate motion-safe:ease-out'
                 }`}
                 style={{
                     // Sit on top of the keyboard rather than behind it: `bottom: 0` is the
@@ -537,7 +541,6 @@ const SupportDrawer = () => {
                     // would just wedge a dead strip between the composer and the keys.
                     paddingBottom: keyboardInset ? 0 : 'var(--safe-bottom)',
                     transform: isSupportModalOpen ? `translateY(${dragOffset}px)` : 'translateY(100%)',
-                    transition: isDragging ? 'none' : 'transform 300ms ease-out',
                 }}
             >
                 {/* drag handle */}

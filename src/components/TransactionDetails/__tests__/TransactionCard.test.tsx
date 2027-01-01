@@ -597,6 +597,20 @@ describe('TransactionCard — amount format', () => {
         expect(screen.getByText(expected)).toBeInTheDocument()
     })
 
+    it('skips the collection total when an ordinary payment returns to Activity', () => {
+        const payment = eligibleTx()
+        const readCollected = jest.fn(() => 0)
+        Object.defineProperty(payment, 'totalAmountCollected', { get: readCollected })
+        renderCard(payment)
+        expect(screen.getByText('-$10')).toBeInTheDocument()
+        expect(readCollected).not.toHaveBeenCalled()
+    })
+
+    it('shows just the collected total for a request pot without a target', () => {
+        renderAmount(0, { isRequestPotLink: true, totalAmountCollected: 16.2 })
+        expect(screen.getByText('$16.20')).toBeInTheDocument()
+    })
+
     it('shows a request pot as collected / asked in the same format', () => {
         renderAmount(22.3, { isRequestPotLink: true, totalAmountCollected: 0 })
         expect(screen.getByText('$0 / $22.30')).toBeInTheDocument()

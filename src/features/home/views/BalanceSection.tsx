@@ -1,5 +1,6 @@
 'use client'
 
+import { BalanceAmount } from './BalanceAmount'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Loading from '@/components/Global/Loading'
@@ -26,6 +27,7 @@ interface BalanceSectionProps {
     isVerified?: boolean
     balance: bigint | undefined
     isFetching: boolean
+    isSettled: boolean
     /** balance is the last-known-good while the live sum is refreshing or failed —
      *  dim it and show an updating status rather than asserting it as current */
     isStale?: boolean
@@ -60,6 +62,7 @@ export function BalanceSection({
     isVerified = false,
     balance,
     isFetching,
+    isSettled,
     isStale,
     isUnavailable = false,
     isRetrying = false,
@@ -93,7 +96,7 @@ export function BalanceSection({
         <div className="flex flex-col gap-6 pb-4">
             <div className="flex flex-col items-center gap-1">
                 {/* Keep the amount's line height while its smaller spinner is visible. */}
-                <div className="flex min-h-[var(--text-heading-xl--line-height)] items-center justify-center gap-2">
+                <div className="flex min-h-[var(--text-heading-xl--line-height)] w-full items-center justify-center gap-2">
                     {showLoader ? (
                         <Loading />
                     ) : showUnavailable ? (
@@ -106,11 +109,14 @@ export function BalanceSection({
                             <span>{t(isRetrying ? 'balanceLoading' : 'balanceUnavailable')}</span>
                         </span>
                     ) : (
-                        <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
+                        <span className={twMerge('flex min-w-0 items-center gap-2', isStale && 'opacity-50')}>
                             <span className="text-heading-s text-foreground-primary">$</span>
-                            <span className="text-heading-xl text-foreground-primary">
-                                {isHidden ? '****' : formatExtendedNumber(printableUsdc(balance!))}
-                            </span>
+                            <BalanceAmount
+                                units={isHidden ? undefined : balance}
+                                hidden={isHidden}
+                                settled={isSettled && !showStaleStatus}
+                                value={isHidden ? '' : formatExtendedNumber(printableUsdc(balance!))}
+                            />
                         </span>
                     )}
                     {/* hidden while the line shows a message, so the message is centred
@@ -120,7 +126,7 @@ export function BalanceSection({
                             type="button"
                             onClick={onToggleVisibility}
                             // 20px visual — extend the pressable area to 44px (touch-target law)
-                            className="relative cursor-pointer after:absolute after:-inset-3"
+                            className="relative shrink-0 cursor-pointer after:absolute after:-inset-3"
                             aria-pressed={isHidden}
                             aria-label={isHidden ? t('showBalance') : t('hideBalance')}
                         >
@@ -186,7 +192,7 @@ export function BalanceSection({
                                         : 'active:border-border-button active:bg-action-primary',
                                     // last, so its press colour wins over the ghost press above
                                     isPinkAdd &&
-                                        'border-border-button bg-action-primary shadow-4 transition-[translate,box-shadow,background-color] active:translate-x-1 active:translate-y-1 active:bg-action-primary-press active:shadow-none'
+                                        'border-border-button bg-action-primary shadow-4 transition-[translate,box-shadow,background-color] active:bg-action-primary-press active:shadow-none motion-safe:active:translate-x-1 motion-safe:active:translate-y-1'
                                 )}
                             >
                                 <Icon name={action.icon} size={24} className="text-foreground-primary" />

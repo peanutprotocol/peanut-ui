@@ -171,6 +171,7 @@ export const InitialClaimLinkView = (props: IClaimScreenProps) => {
                 <div className="space-y-2">
                     {!!(claimToExternalWallet || !!user?.user.userId) && (
                         <Button
+                            stationary
                             icon={'arrow-down'}
                             shadowSize="4"
                             onClick={handleClaimAction}

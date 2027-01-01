@@ -5,16 +5,33 @@ import { twMerge } from '@/utils/tw'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { useBackHandler } from '@/hooks/useBackHandler'
 import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
-import { useOverlayVisibility } from '@/utils/overlay-visibility'
+import { closingOverlayProps, useOverlayVisibility } from '@/utils/overlay-visibility'
 
 const DrawerVisibilityContext = React.createContext<{ owner: symbol; open: boolean } | null>(null)
 
 // Radix keeps this child mounted during the exit animation, just like its
 // portalled content and focus lock. A force-mounted, closed sheet stays inert.
-const DrawerVisibility = ({ forceMount }: { forceMount?: true }) => {
+const DrawerBody = ({
+    children,
+    accessibleTitle,
+    forceMount,
+}: Pick<DrawerContentProps, 'children' | 'accessibleTitle' | 'forceMount'>) => {
     const drawer = React.useContext(DrawerVisibilityContext)
     useOverlayVisibility(!forceMount || !!drawer?.open, drawer?.owner)
-    return null
+    // Selection-driven sheets clear their data on close. Keep the last frame only
+    // while Radix keeps this portal mounted. A reopened sheet always uses live props.
+    const last = React.useRef({ children, accessibleTitle })
+    React.useLayoutEffect(() => {
+        if (drawer?.open) last.current = { children, accessibleTitle }
+    }, [drawer?.open, children, accessibleTitle])
+    const cleared = children == null || children === false
+    const frame = drawer && !drawer.open && !forceMount && cleared ? last.current : { children, accessibleTitle }
+    return (
+        <>
+            {frame.accessibleTitle && <DrawerTitle className="sr-only">{frame.accessibleTitle}</DrawerTitle>}
+            {frame.children}
+        </>
+    )
 }
 
 type DrawerProps = React.ComponentProps<typeof DrawerPrimitive.Root> & {
@@ -137,13 +154,12 @@ const DrawerContent = React.forwardRef<React.ElementRef<typeof DrawerPrimitive.C
                 )}
                 aria-describedby={undefined}
                 {...props}
+                {...(React.useContext(DrawerVisibilityContext)?.open === false && closingOverlayProps)}
                 // no onTouchMove stopPropagation here: it silenced vaul's own
                 // document-level touchmove handlers (scroll containment + drag
                 // coordination), which broke dragging the sheet from its body.
                 // pull-to-refresh ignores drawer touches itself (usePullToRefresh).
             >
-                <DrawerVisibility forceMount={props.forceMount} />
-                {accessibleTitle && <DrawerTitle className="sr-only">{accessibleTitle}</DrawerTitle>}
                 <div className="mx-auto mt-2 mb-6 h-[5px] w-8 rounded-full bg-foreground-secondary" />
                 {/* -mb-2 gives back the 8px shadow reserve below, so the sheet
                  * keeps its height and every consumer's bottom spacing. */}
@@ -173,7 +189,9 @@ const DrawerContent = React.forwardRef<React.ElementRef<typeof DrawerPrimitive.C
                             scrollAreaClassName
                         )}
                     >
-                        {children}
+                        <DrawerBody accessibleTitle={accessibleTitle} forceMount={props.forceMount}>
+                            {children}
+                        </DrawerBody>
                     </div>
                 </div>
             </DrawerPrimitive.Content>

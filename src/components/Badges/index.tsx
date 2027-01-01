@@ -31,7 +31,9 @@ export const Badges = () => {
     const locale = useLocale()
     const onBack = useSafeBack('/settings')
     const { user: authUser, fetchUser } = useAuth()
-    const [selectedBadge, setSelectedBadge] = useState<BadgeView | null>(null)
+    // Keep the last badge mounted through the drawer's close gesture.
+    const [detail, setDetail] = useState<{ badge: BadgeView; open: boolean } | null>(null)
+    const selectedBadge = detail?.badge
     const [isPointsExplainerOpen, setIsPointsExplainerOpen] = useState(false)
 
     useEffect(() => {
@@ -148,7 +150,7 @@ export const Badges = () => {
                                     key={badge.code}
                                     type="button"
                                     aria-label={`${badge.name}, ${badge.earned ? t('earned') : t('locked')}`}
-                                    onClick={() => setSelectedBadge(badge)}
+                                    onClick={() => setDetail({ badge, open: true })}
                                     className={twMerge(
                                         // Two tiles per row on every phone: three squeezed names and copy at 320-430px
                                         // (TASK-22677). The art is a square 3/4 of the tile width, so it scales with the
@@ -199,8 +201,8 @@ export const Badges = () => {
             )}
             {selectedBadge && (
                 <BadgeDetailDrawer
-                    isOpen
-                    onClose={() => setSelectedBadge(null)}
+                    isOpen={detail.open}
+                    onClose={() => setDetail({ badge: selectedBadge, open: false })}
                     code={selectedBadge.code}
                     title={selectedBadge.name}
                     description={selectedBadge.description}

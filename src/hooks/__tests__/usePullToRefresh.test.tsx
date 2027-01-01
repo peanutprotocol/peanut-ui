@@ -113,6 +113,33 @@ describe('usePullToRefresh', () => {
         expect(impactHaptic).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps the refresh cue still without losing the result or haptic in reduced motion', async () => {
+        const media = window.matchMedia
+        window.matchMedia = jest
+            .fn()
+            .mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() })
+        try {
+            jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
+            const view = renderHook(() => usePullToRefresh(), { wrapper })
+            touch('touchstart', 0)
+            touch('touchmove', 100)
+            const initial = indicator()?.style.transform
+            touch('touchmove', 200)
+            expect(indicator()?.style.transform).toBe(initial)
+            touch('touchend', 200)
+            await act(async () => {})
+            act(() => {
+                jest.advanceTimersByTime(600)
+            })
+            expect(animateCalls).toHaveLength(0)
+            expect(iconHtml()).toContain('M5 13l4 4L19 7')
+            expect(notifyHaptic).toHaveBeenCalledWith('success')
+            view.unmount()
+        } finally {
+            window.matchMedia = media
+        }
+    })
+
     it('runs spinner → checkmark → success haptic after the refetch lands', async () => {
         const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
         renderHook(() => usePullToRefresh(), { wrapper })

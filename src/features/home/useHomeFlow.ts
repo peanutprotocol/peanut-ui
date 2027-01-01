@@ -1,5 +1,7 @@
 'use client'
 
+import { useIsMutating } from '@tanstack/react-query'
+import { BALANCE_DECREASE } from '@/constants/query.consts'
 import { showWrappedEntry } from '@/features/wrapped/season'
 import { useAuth } from '@/context/authContext'
 import { useClaimBankFlow } from '@/context/ClaimBankFlowContext'
@@ -23,8 +25,11 @@ export function useHomeFlow() {
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
         isSpendableBalanceReady,
+        isSpendableBalanceSettled,
         retryBalance,
     } = useWallet()
+    // A send can write an optimistic debit before either wallet read starts.
+    const pendingSpends = useIsMutating({ mutationKey: [BALANCE_DECREASE] })
     const { user, isFetchingUser, isUserConfirmed, isUserLive, fetchUser } = useAuth()
     const { isActivated, onboarding, isOnboardingComplete } = useActivationStatus()
     const { identityVerified: isIdentityVerified } = useVerification()
@@ -73,6 +78,7 @@ export function useHomeFlow() {
         isUserConfirmed,
         isUserLive,
         username,
+        userId,
         showWrapped: showWrappedEntry(user?.user.createdAt),
         isActivated,
         onboarding,
@@ -85,6 +91,7 @@ export function useHomeFlow() {
         isBalanceRetrying,
         retryBalance,
         isSpendableBalanceReady,
+        isBalanceSettled: isSpendableBalanceSettled && pendingSpends === 0,
         isBalanceHidden,
         toggleBalanceVisibility,
     }

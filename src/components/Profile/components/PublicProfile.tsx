@@ -266,7 +266,8 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
                 {/* Show history to logged in users  */}
                 {isLoggedIn && (
                     <div>
-                        <HomeHistory username={username} />
+                        {/* Each viewer gets their own live Activity buffer. */}
+                        <HomeHistory key={user?.user.userId} username={username} />
                         {isSelfProfile && (
                             <p className="mt-3 mb-1 text-center text-body-s text-foreground-secondary">
                                 {t('activityPrivateNote')}

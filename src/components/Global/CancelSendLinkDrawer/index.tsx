@@ -58,6 +58,7 @@ const CancelSendLinkDrawer = ({
                     </DrawerHeader>
 
                     <Button
+                        stationary
                         onClick={onClick}
                         loading={isLoading}
                         disabled={isLoading}

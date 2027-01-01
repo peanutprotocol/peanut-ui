@@ -43,6 +43,7 @@ const RESIDENCE_COPY = {
  */
 export function ClosedRowDrawer({
     closed,
+    open = !!closed,
     onClose,
     returnTo,
     onPayQr,
@@ -53,6 +54,7 @@ export function ClosedRowDrawer({
 }: {
     /** the tapped row and why it is closed; null keeps the drawer shut */
     closed: ClosedRow | null
+    open?: boolean
     onClose: () => void
     /** where Back from the residence screen lands, when the residence door is offered */
     returnTo?: string
@@ -303,7 +305,7 @@ export function ClosedRowDrawer({
     }
 
     return (
-        <Drawer open={!!closed} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="pb-4" data-testid="closed-row-drawer">
                 {content && (
                     <div className="flex flex-col items-center text-center">

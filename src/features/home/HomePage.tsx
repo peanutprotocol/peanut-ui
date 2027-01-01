@@ -1,6 +1,9 @@
 'use client'
 
+import MotionReplay from '@/dev/fixtures/MotionReplay'
 import { useRef } from 'react'
+import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
+import { isMotionFixture, peekActiveFixture } from '@/dev/fixtures/active'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import Loading from '@/components/Global/Loading'
 import HomeHistory from '@/components/Home/HomeHistory'
@@ -32,6 +35,7 @@ export function HomePage() {
         isUserLive,
         address,
         username,
+        userId,
         showWrapped,
         isActivated,
         isIdentityVerified,
@@ -40,6 +44,7 @@ export function HomePage() {
         totalBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
+        isBalanceSettled,
         isBalanceUnavailable,
         isBalanceRetrying,
         retryBalance,
@@ -65,6 +70,7 @@ export function HomePage() {
         return <Loading variant="mascot" coverFullScreen />
     }
 
+    const fixture = peekActiveFixture()
     return (
         <PageContainer>
             <div className="flex h-full w-full flex-col gap-6">
@@ -75,6 +81,7 @@ export function HomePage() {
                     balance={totalBalance}
                     isFetching={isFetchingSpendableBalance}
                     isStale={isSpendableBalanceStale}
+                    isSettled={isBalanceSettled}
                     isUnavailable={isBalanceUnavailable}
                     isRetrying={isBalanceRetrying}
                     onRetry={retryBalance ? () => void retryBalance() : undefined}
@@ -83,14 +90,19 @@ export function HomePage() {
                 />
                 <div className="flex flex-col gap-2">
                     <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
+                    {/* A different account must start with an empty socket buffer. */}
                     <HomeHistory
+                        key={userId}
+                        onHome
                         activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
+                        settledBalance={isBalanceSettled && !isSpendableBalanceStale ? totalBalance : undefined}
                         hideEmptyState={!isOnboardingComplete}
                     />
                 </div>
             </div>
+            {DEV_TOOLS_ENABLED && isMotionFixture(fixture) && <MotionReplay name={fixture} />}
             <HomeModals />
             <HomeActionDrawers addMoney={addMoney} />
         </PageContainer>

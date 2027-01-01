@@ -179,3 +179,15 @@ describe('Button link mode', () => {
         expect(btnClasses.filter((c) => !linkClasses.includes(c))).toEqual([])
     })
 })
+
+test('a financial confirmation keeps its press feedback without displacing the hit target', () => {
+    render(
+        <Button stationary shadowSize="4">
+            Confirm
+        </Button>
+    )
+    const button = screen.getByRole('button', { name: 'Confirm' })
+    expect(button.className).not.toContain('active:translate-')
+    expect(button).toHaveClass('active:shadow-none')
+    expect(button).not.toHaveAttribute('stationary')
+})

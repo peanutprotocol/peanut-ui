@@ -308,6 +308,7 @@ export function QrPayFormView() {
                         ) : (
                             <Button
                                 data-testid="qr-pay-confirm"
+                                stationary
                                 onClick={pay}
                                 shadowSize="4"
                                 loading={isLoading || isQuoteRecovering}
@@ -342,6 +343,7 @@ export function QrPayFormView() {
                                     text: t('repeatPayee.payAgain'),
                                     variant: 'primary',
                                     shadowSize: '4',
+                                    stationary: true,
                                     'data-testid': 'qr-pay-repeat-confirm',
                                     onClick: () => {
                                         setIsRepeatPromptOpen(false)

@@ -6,6 +6,10 @@ import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 
 export const FIXTURE_PARAM = '__fixture'
 
+export function isMotionFixture(name: string | null): name is 'motion-deposit' | 'motion-payment' {
+    return name === 'motion-deposit' || name === 'motion-payment'
+}
+
 /**
  * The one fixture that shows the web "The Peanut app is here" prompt. It
  * outranks every other home modal, so any other fixture hides it: otherwise it

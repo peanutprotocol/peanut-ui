@@ -59,7 +59,7 @@ test.each(['PENDING', 'PROCESSING'])('a charge still %s after the read-back show
     expect(screen.getByText('Confirming payment')).toBeInTheDocument()
     expect(screen.getByText(/Check Activity for it\./)).toBeInTheDocument()
     expect(screen.getByText(/If it does not arrive, contact support\./)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
     expect(screen.queryByText(/Sent/)).toBeNull()
     expect(mockSuccessView).not.toHaveBeenCalled()
     // no points estimate for a payment that has not landed

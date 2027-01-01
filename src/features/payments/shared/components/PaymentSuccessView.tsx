@@ -23,7 +23,7 @@ import CreateAccountButton from '@/components/Global/CreateAccountButton'
 import NavHeader from '@/components/Global/NavHeader'
 import { SoundPlayer } from '@/components/Global/SoundPlayer'
 import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
-import { type IconStatusType } from '@/components/Global/Badges/Badge'
+import Badge, { STATUS_LABEL_KEYS, type IconStatusType } from '@/components/Global/Badges/Badge'
 import { TransactionDetailsDrawer } from '@/components/TransactionDetails/TransactionDetailsDrawer'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { useTokenChainIcons } from '@/hooks/useTokenChainIcons'
@@ -57,6 +57,7 @@ import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import type { ProviderId } from '@/types/provider.types'
 import {
     receiptKindForCharge,
+    receiptStatusForCharge,
     settledReceiptFields,
     sponsoredNetworkFee,
 } from '@/features/payments/shared/utils/charge-receipt.utils'
@@ -113,11 +114,12 @@ type DirectSuccessViewProps = {
     /** The provider that moved the money; named in the fine print under the card. */
     providerId?: ProviderId
     /**
-     * The in-place receipt's status. A flow that read the charge back after
-     * the payment passes what the charge says; the default is for flows whose
-     * own send just confirmed.
+     * Explicit evidence from the flow, for example a read-back after an
+     * external-wallet payment. A newly recorded charge can still be in flight.
      */
     receiptStatus?: IconStatusType
+    /** A bank payout has an OFFRAMP intent, even though it is not a payment charge. */
+    bankIntentId?: string
     /**
      * The QR reward the payment earned (a Pix send to another person's key earns Manteca's key-send
      * reward): the same card and hold-to-claim as the QR payment's success. Absent for every other flow.
@@ -152,7 +154,8 @@ const PaymentSuccessView = ({
     usdAmount,
     transactionDetails: transactionDetailsProp,
     providerId,
-    receiptStatus = 'completed',
+    receiptStatus: suppliedStatus,
+    bankIntentId,
     paidReward = null,
     onRewardClaimed = NO_REWARD_CLAIM,
 }: DirectSuccessViewProps) => {
@@ -198,6 +201,17 @@ const PaymentSuccessView = ({
         // 3. fallback: we only know the raw amount which is USD
         return formatBankAmount(amountValue, 'USD')
     }, [amountValue, currencyAmount, usdAmount])
+
+    // recordPayment can be optimistic, including while the bridge still owes
+    // delivery. A recovered charge can already be final. Otherwise history
+    // supplies the proof. The demo has no backend to read.
+    const receiptStatus =
+        suppliedStatus ??
+        (chargeDetails === undefined || isDemoMode()
+            ? 'completed'
+            : paymentDetails
+              ? 'processing'
+              : (receiptStatusForCharge(chargeDetails) ?? 'processing'))
 
     // construct transaction details for the drawer
     const transactionForDrawer: TransactionDetails | null = useMemo(() => {
@@ -287,13 +301,29 @@ const PaymentSuccessView = ({
     // fee, polled while a withdrawal's fee settles. A guest cannot read it (the
     // API answers 404 by design), and demo mode has no backend.
     const { data: historyEntry } = useHistoryEntry(
-        chargeDetails?.uuid,
-        chargeDetails ? receiptKindForCharge(chargeDetails) : undefined,
+        chargeDetails?.uuid ?? bankIntentId,
+        chargeDetails ? receiptKindForCharge(chargeDetails) : bankIntentId ? 'OFFRAMP' : undefined,
         {
-            enabled: !!authUser?.user.userId && !isDemoMode() && !transactionDetailsProp && !!chargeDetails,
+            enabled:
+                !!authUser?.user.userId &&
+                !isDemoMode() &&
+                !transactionDetailsProp &&
+                !!(chargeDetails || bankIntentId),
             retry: false,
+            // The receipt can open before the indexer answers. The history hook
+            // bounds failed first reads. Once found, keep its usual settlement cadence.
+            pollMs: receiptStatus === 'processing' ? (entry) => (entry ? undefined : 3000) : undefined,
         }
     )
+
+    const historyFields = useMemo(() => {
+        if (!historyEntry) return
+        const fields = settledReceiptFields(historyEntry)
+        // A mined payment or a recovered payout can beat its history projection.
+        // Do not replay success when the row catches up. A refund or failure still wins.
+        if (receiptStatus === 'completed' && (fields.status === 'pending' || fields.status === 'processing')) return
+        return fields
+    }, [historyEntry, receiptStatus])
 
     // the one transaction this view's receipt drawer shows — the drawer opens
     // when the url's `?tx=` matches its id (see useTransactionDetailsDrawer).
@@ -303,28 +333,32 @@ const PaymentSuccessView = ({
     const receiptTransaction = useMemo(() => {
         if (transactionDetailsProp) return transactionDetailsProp
         if (!transactionForDrawer || !historyEntry) return transactionForDrawer
-        return withPublicReceipt({ ...transactionForDrawer, ...settledReceiptFields(historyEntry) }, historyEntry)
-    }, [transactionDetailsProp, transactionForDrawer, historyEntry])
+        return withPublicReceipt({ ...transactionForDrawer, ...historyFields }, historyEntry)
+    }, [transactionDetailsProp, transactionForDrawer, historyEntry, historyFields])
 
+    const common = useTranslations('common')
+    const status = receiptTransaction?.status ?? historyFields?.status ?? receiptStatus
+    const confirmed = type !== 'REQUEST' && status === 'completed'
+    const showStatus = type !== 'REQUEST' && !confirmed
     const pointsDivRef = useRef<HTMLDivElement>(null)
-    usePointsConfetti(points, pointsDivRef)
+    usePointsConfetti(confirmed ? points : undefined, pointsDivRef)
     // The reward's rules are the QR success's: offered (reserved, not a failed payout), then revealed by
     // the hold or read as claimed. While offered it takes the points card's place; while it waits for
     // its hold, the hold is the only CTA.
     const { rewardOffered, perkClaimed, holdProgress, isShaking, shakeIntensity, startHold, cancelHold } =
-        usePerkHoldToClaim(paidReward, onRewardClaimed)
+        usePerkHoldToClaim(confirmed ? paidReward : null, onRewardClaimed)
     const rewardRevealed = rewardOffered && (perkClaimed || !!paidReward?.perk?.claimed)
     const rewardClaimable = rewardOffered && !rewardRevealed
 
     useEffect(() => {
-        if (points) {
+        if (points && confirmed) {
             posthog.capture(ANALYTICS_EVENTS.POINTS_EARNED, {
                 points,
                 flow_type: isWithdrawFlow ? 'withdraw' : type?.toLowerCase(),
                 acquisition_source: authUser?.invitedBy ? 'referred' : 'organic',
             })
         }
-    }, [points, isWithdrawFlow, type, authUser?.invitedBy])
+    }, [confirmed, points, isWithdrawFlow, type, authUser?.invitedBy])
 
     useEffect(() => {
         // demo: log this send so it shows up in Activity (no backend to fetch it from).
@@ -361,11 +395,11 @@ const PaymentSuccessView = ({
     }
 
     // type REQUEST is the "request created" screen — a link made, not money moved
-    useAppReviewNudge(authUser?.user.userId, 'payment_completed', type !== 'REQUEST')
+    useAppReviewNudge(authUser?.user.userId, 'payment_completed', confirmed)
 
     return (
         <PageStack className={getShakeClass(isShaking, shakeIntensity)}>
-            {type !== 'REQUEST' && (
+            {confirmed && (
                 <>
                     <SoundPlayer sound="success" />
                     <SuccessHaptic />
@@ -378,22 +412,29 @@ const PaymentSuccessView = ({
                 {/* the card is the first child, so this box ends at the card's top edge. clipping
                     there keeps the legs hidden: the lottie art fills more of its box than the old
                     raster did, and a short card no longer covers the lower half */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-full -z-10 h-32 overflow-hidden">
-                    <PeanutMascot
-                        pose="cheering"
-                        alt="Peanut Mascot"
-                        className="absolute top-0 left-1/2 h-60 w-auto -translate-x-1/2"
-                    />
-                </div>
+                {!showStatus && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-full -z-10 h-32 overflow-hidden">
+                        <PeanutMascot
+                            pose="cheering"
+                            alt="Peanut Mascot"
+                            className="absolute top-0 left-1/2 h-60 w-auto -translate-x-1/2"
+                        />
+                    </div>
+                )}
                 <Card className="flex items-center gap-3 p-4">
-                    <div className="flex items-center gap-3">
-                        <IconBubble icon="check" color="green" />
+                    <div className="flex size-12 shrink-0 items-center justify-center">
+                        {showStatus ? (
+                            <Badge status={status} type="icon" />
+                        ) : (
+                            <IconBubble className={confirmed ? 'app-success' : undefined} icon="check" color="green" />
+                        )}
                     </div>
 
                     <div className="space-y-1">
                         <h1 className="text-body-s text-foreground-secondary">
-                            {getTitle()}
-                            {!isExternalWalletFlow &&
+                            {showStatus ? common(STATUS_LABEL_KEYS[status]) : getTitle()}
+                            {!showStatus &&
+                                !isExternalWalletFlow &&
                                 !isWithdrawFlow &&
                                 type !== 'DEPOSIT' &&
                                 (recipientType !== 'USERNAME' ? (
@@ -422,7 +463,7 @@ const PaymentSuccessView = ({
                 {rewardOffered ? (
                     <PaidRewardCard reward={paidReward} revealed={rewardRevealed} cardRef={pointsDivRef} />
                 ) : (
-                    points && <PointsCard points={points} pointsDivRef={pointsDivRef} />
+                    confirmed && points && <PointsCard points={points} pointsDivRef={pointsDivRef} />
                 )}
 
                 <div className="flex w-full flex-col gap-4">

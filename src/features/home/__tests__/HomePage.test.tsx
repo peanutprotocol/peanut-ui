@@ -4,13 +4,16 @@
  * feed whether to hide its empty state before activation.
  */
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 let mockFlow: {
     isOnboardingComplete: boolean
     isActivated: boolean
     isPageLoading?: boolean
     isIdentityVerified?: boolean
+    userId?: string
+    username?: string
+    isBalanceSettled?: boolean
     showWrapped?: boolean
     isUserLive?: boolean
 }
@@ -45,7 +48,7 @@ jest.mock('@/components/Home/HomeHistory', () => ({
     __esModule: true,
     default: (props: { hideEmptyState: boolean }) => {
         mockHistory(props)
-        return null
+        return <input aria-label="Live Activity" />
     },
 }))
 jest.mock('../components/HomeActionDrawers', () => ({ HomeActionDrawers: () => null }))
@@ -84,6 +87,19 @@ it('shows the empty feed once onboarding is complete', () => {
     expect(mockHistory).toHaveBeenCalledWith(expect.objectContaining({ hideEmptyState: false }))
 })
 
+it('drops the local Activity buffer on account change only', () => {
+    mockFlow = { isOnboardingComplete: true, isActivated: true, userId: 'first' }
+    const view = render(<HomePage />)
+    const buffer = () => screen.getByLabelText('Live Activity')
+    fireEvent.change(buffer(), { target: { value: 'deposit' } })
+    mockFlow.username = 'renamed'
+    view.rerender(<HomePage />)
+    expect(buffer()).toHaveValue('deposit')
+    mockFlow.userId = 'second'
+    view.rerender(<HomePage />)
+    expect(buffer()).toHaveValue('')
+})
+
 it('shows the loader while the user loads', () => {
     mockFlow = { isOnboardingComplete: false, isActivated: false, isPageLoading: true }
     render(<HomePage />)
@@ -96,9 +112,12 @@ it('hands identity verification to the balance section', () => {
         isOnboardingComplete: false,
         isActivated: true,
         isIdentityVerified: true,
+        isBalanceSettled: false,
     }
     render(<HomePage />)
-    expect(mockBalanceSection).toHaveBeenCalledWith(expect.objectContaining({ isVerified: true, balance: 0n }))
+    expect(mockBalanceSection).toHaveBeenCalledWith(
+        expect.objectContaining({ isVerified: true, balance: 0n, isSettled: false, isStale: false })
+    )
 })
 
 it.each([

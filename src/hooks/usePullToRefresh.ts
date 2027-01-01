@@ -119,23 +119,32 @@ export const usePullToRefresh = (options: UsePullToRefreshOptions = {}) => {
         let startY = 0
         let pullDistance = 0
         let axisLock: 'x' | 'y' | null = null
-        let spinAnimation: Animation | null = null
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+        let iconAnimation: Animation | null = null
         const timers: ReturnType<typeof setTimeout>[] = []
 
         // Element.animate is missing in jsdom and in older WebViews — the
         // indicator must still work without it, just without the flourish
         const animate = (element: Element, keyframes: Keyframe[], animationOptions: KeyframeAnimationOptions) =>
-            typeof element.animate === 'function' ? element.animate(keyframes, animationOptions) : null
+            !reduce?.matches && typeof element.animate === 'function'
+                ? element.animate(keyframes, animationOptions)
+                : null
 
         const setIndicator = (pull: number, withTransition: boolean) => {
+            indicator.style.opacity = pull > 10 ? '1' : '0'
+            if (reduce?.matches) {
+                indicator.style.transition = 'none'
+                indicator.style.transform = `translateY(${DIST_RELOAD + INDICATOR_HIDDEN_Y}px)`
+                icon.style.transform = 'none'
+                return
+            }
             indicator.style.transition = withTransition
-                ? 'transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease'
-                : 'background-color 0.2s ease'
+                ? 'transform var(--app-duration, 200ms) var(--app-ease, ease), opacity var(--app-duration, 200ms) ease'
+                : 'none'
             const progress = Math.min(pull / DIST_RELOAD, 1)
             const y = Math.min(pull, DIST_MAX) + INDICATOR_HIDDEN_Y
             // the indicator grows into place as the gesture approaches the threshold
             indicator.style.transform = `translateY(${y}px) scale(${0.6 + 0.4 * progress})`
-            indicator.style.opacity = pull > 10 ? '1' : '0'
             // arrow points down at rest and is upright at the threshold — the
             // standard "release to refresh" affordance
             if (!refreshing) icon.style.transform = `rotate(${progress * 180}deg)`
@@ -218,15 +227,19 @@ export const usePullToRefresh = (options: UsePullToRefreshOptions = {}) => {
         }
 
         const finishRefresh = () => {
-            spinAnimation?.cancel()
-            spinAnimation = null
+            iconAnimation?.cancel()
+            iconAnimation = null
             icon.innerHTML = CHECK_ICON
             icon.style.transform = 'none'
             indicator.style.background = SUCCESS_BG
-            animate(icon, [{ transform: 'scale(0.3)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], {
-                duration: CHECK_POP_MS,
-                easing: 'ease-out',
-            })
+            iconAnimation = animate(
+                icon,
+                [{ transform: 'scale(0.3)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }],
+                {
+                    duration: CHECK_POP_MS,
+                    easing: 'ease-out',
+                }
+            )
             notifyHaptic('success')
             timers.push(
                 setTimeout(() => {
@@ -255,7 +268,7 @@ export const usePullToRefresh = (options: UsePullToRefreshOptions = {}) => {
             setIndicator(DIST_RELOAD, true)
             icon.innerHTML = SPINNER_ICON
             icon.style.transform = 'none'
-            spinAnimation = animate(icon, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
+            iconAnimation = animate(icon, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
                 duration: 800,
                 iterations: Infinity,
             })
@@ -276,6 +289,12 @@ export const usePullToRefresh = (options: UsePullToRefreshOptions = {}) => {
             }
         }
 
+        const stopMotion = () => {
+            if (!reduce?.matches) return
+            iconAnimation?.cancel()
+            setIndicator(refreshing ? DIST_RELOAD : pullDistance, false)
+        }
+        reduce?.addEventListener('change', stopMotion)
         const listenerOptions: AddEventListenerOptions = { passive: true }
         document.addEventListener('touchstart', onTouchStart, listenerOptions)
         document.addEventListener('touchmove', onTouchMove, listenerOptions)
@@ -283,12 +302,13 @@ export const usePullToRefresh = (options: UsePullToRefreshOptions = {}) => {
         document.addEventListener('touchcancel', resetPull, listenerOptions)
 
         return () => {
+            reduce?.removeEventListener('change', stopMotion)
             document.removeEventListener('touchstart', onTouchStart)
             document.removeEventListener('touchmove', onTouchMove)
             document.removeEventListener('touchend', onTouchEnd)
             document.removeEventListener('touchcancel', resetPull)
             timers.forEach(clearTimeout)
-            spinAnimation?.cancel()
+            iconAnimation?.cancel()
             indicator.remove()
         }
     }, [enabled])

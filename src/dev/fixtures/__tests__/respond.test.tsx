@@ -3,9 +3,11 @@ import { DEMO_USER } from '@/constants/demo-data'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { otherWaysRows } from '@/features/deposit-accounts/hubRows'
 import { useBankRows } from '@/hooks/useBankRows'
+import { clearFixture } from '@/dev/fixtures/active'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { featureReport } from '@/dev/fixtures/featureReport'
-import { fixtureRespond } from '@/dev/fixtures/respond'
+import { addLiveActivity, fixtureRespond, settleMotion } from '@/dev/fixtures/respond'
+import { getDemoBalanceUnits } from '@/utils/demo-balance'
 import type { Fixture } from '@/dev/fixtures/types'
 import type { IdentityVerification, UserCapabilities } from '@/types/capabilities'
 
@@ -347,6 +349,24 @@ describe('fixtureRespond capability report', () => {
 })
 
 describe('fixtureRespond sequences', () => {
+    afterEach(clearFixture)
+
+    it('quotes the amount the bank transfer will show on the receipt', async () => {
+        activateFixture('add-money-bank-transfer-received')
+        const quote = await fixtureRespond('/bridge/onramp/quote?accountType=iban')
+        const rate = await fixtureRespond('/bridge/exchange-rate?accountType=iban')
+        expect(quote.ok && rate.ok).toBe(true)
+        const { netRate, peanutFee } = await quote.json()
+        const { buy_rate } = await rate.json()
+        const { transferId, depositInstructions } = await (
+            await fixtureRespond('/bridge/onramp/create', { method: 'POST' })
+        ).json()
+        const entry = await (await fixtureRespond(`/history/${transferId}`)).json()
+        expect(peanutFee).toBe('0.0000')
+        expect((Number(depositInstructions.amount) * Number(netRate)).toFixed(2)).toBe(entry.amount)
+        expect((Number(depositInstructions.amount) / Number(buy_rate)).toFixed(2)).toBe(entry.amount)
+    })
+
     it('answers a polled route in turn, then repeats the last answer', async () => {
         activateFixture('add-money-bank-transfer-received')
         const path = '/history/fixture-onramp-eur'
@@ -390,5 +410,59 @@ describe('fixtureRespond delays', () => {
         } finally {
             jest.useRealTimers()
         }
+    })
+})
+
+describe('motion fixtures', () => {
+    it('opens another review on Pay without a personal Pix key in the URL', async () => {
+        activateFixture('motion-confirm')
+        mockDemoRespond.mockResolvedValue(new TestResponse({}))
+        expect(FIXTURES['motion-confirm'].route).toMatch(/-DEMO$/)
+        const locked = await fixtureRespond('/manteca/qr-payment/init', { method: 'POST' })
+        expect((await locked.json()).unsettledPayeePayment).toMatchObject({ currency: 'BRL', amount: '21.00' })
+    })
+
+    it('keeps interactive deposits and card charges in this demo, with distinct rows and receipts', async () => {
+        activateFixture('motion-tour')
+        expect(addLiveActivity('deposit')).toBe(false)
+        activateFixture('motion-live')
+        const history = async () => (await (await fixtureRespond('/users/history?limit=5')).json()).entries
+        await history()
+        expect(getDemoBalanceUnits()).toBe(186750000n)
+        expect(addLiveActivity('deposit')).toBe(true)
+        const [credit] = await history()
+        expect(getDemoBalanceUnits()).toBe(211070000n)
+        expect(credit).toMatchObject({ status: 'PAYMENT_PROCESSED', amount: '24.32' })
+        expect(addLiveActivity('charge')).toBe(true)
+        expect(addLiveActivity('charge')).toBe(true)
+        const [second, first, deposit] = await history()
+        expect(getDemoBalanceUnits()).toBe(202070000n)
+        expect(deposit).toEqual(credit)
+        expect(first.uuid).not.toEqual(second.uuid)
+        expect(first.extraData.merchantName).toBe('Corner Coffee')
+        expect(await (await fixtureRespond('/history/' + second.uuid)).json()).toEqual(second)
+        activateFixture('motion-tour')
+        mockDemoRespond.mockResolvedValue(new TestResponse({ entries: [], hasMore: false }))
+        expect(await history()).toEqual([])
+        expect(getDemoBalanceUnits()).toBe(186750000n)
+    })
+
+    it.each([
+        ['motion-deposit', 211070000n, '24.32'],
+        ['motion-payment', 168250000n, '18.50'],
+    ] as const)('%s keeps one matching Activity row through background reads', async (name, balance, amount) => {
+        activateFixture(name)
+        mockDemoRespond.mockResolvedValue(new TestResponse({ entries: [], hasMore: false }))
+        const history = async () => (await (await fixtureRespond('/users/history?limit=5')).json()).entries
+        expect(await history()).toEqual([])
+        expect(getDemoBalanceUnits()).toBe(186750000n)
+        settleMotion(name)
+        settleMotion(name)
+        await fixtureRespond('/rewards')
+        const rows = await history()
+        expect(getDemoBalanceUnits()).toBe(balance)
+        expect(rows[0]).toMatchObject({ uuid: name, amount })
+        expect(rows.filter((row: { uuid: string }) => row.uuid === name)).toHaveLength(1)
+        expect(await (await fixtureRespond(`/history/${name}`)).json()).toEqual(rows[0])
     })
 })

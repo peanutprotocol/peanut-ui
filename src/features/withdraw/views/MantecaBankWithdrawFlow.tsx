@@ -23,6 +23,7 @@ import {
     type SendOrderRead,
 } from '@/features/payments/shared/utils/pending-charge-send'
 import { PaymentConfirmingView } from '@/features/payments/shared/components/PaymentConfirmingView'
+import Badge, { STATUS_LABEL_KEYS } from '@/components/Global/Badges/Badge'
 import { rainApi } from '@/services/rain'
 import { serverFetch } from '@/utils/api-fetch'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
@@ -66,6 +67,7 @@ import { loadingStateContext } from '@/context/loadingStates.context'
 import { countryData } from '@/components/AddMoney/consts'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { formatCurrency } from '@/utils/general.utils'
+import { qrPaymentDisplayStatus } from '@/utils/qr-payment.utils'
 import { validateCbuCvuAlias } from '@/utils/withdraw.utils'
 import ValidatedInput from '@/components/Global/ValidatedInput'
 import AmountInput from '@/components/Global/AmountInput'
@@ -320,6 +322,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // submission. A hand-edited ?step=success (or =failure) with no completed
     // operation falls back to a working step (Chip review, PR #2917).
     const [outcome, setOutcome] = useState<MantecaOutcome>(null)
+    const [submittedStatus, setSubmittedStatus] = useState<string>()
     // Destination first; the rate is locked only after the amount is entered.
     const stepper = useFlowStepper({
         steps: WITHDRAW_MANTECA_STEPS,
@@ -1233,6 +1236,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 return
             }
 
+            setSubmittedStatus(result.data?.status)
             setOutcome('success')
             void stepper.goTo('success')
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_COMPLETED, {
@@ -1307,6 +1311,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         resetSeed()
         setDestinationConfirmed(isSavedAccount)
         setOutcome(null)
+        setSubmittedStatus(undefined)
         setCurrencyAmount(undefined)
         setUsdAmount(undefined)
         setAmountEnteredIn('local')
@@ -1428,8 +1433,12 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Use flowId as uniqueId to prevent cache collisions between different withdrawal flows
     const { pointsData, pointsDivRef } = usePointsCalculation(PointsAction.MANTECA_TRANSFER, usdAmount, true, flowId)
 
-    // Use points confetti hook for animation - must be called unconditionally
-    usePointsConfetti(step === 'success' ? pointsData?.estimatedPoints : undefined, pointsDivRef)
+    // Recovery proves completion only for the matched order. The submitted status
+    // controls receipt feedback and must never release the recovery guard.
+    const receiptStatus = bookedAmounts ? 'completed' : qrPaymentDisplayStatus(submittedStatus)
+    const confirmed = step === 'success' && !isPaymentStatusUnknown && receiptStatus === 'completed'
+    const points = confirmed ? pointsData?.estimatedPoints : undefined
+    usePointsConfetti(points, pointsDivRef)
 
     useEffect(() => {
         if (step === 'success') {
@@ -1505,20 +1514,27 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     if (step === 'success') {
         return (
             <div className="flex min-h-inherit flex-col gap-8">
-                <SoundPlayer sound="success" />
-                {/* feedback on the success screen only: no withdraw or recovery step changes */}
-                <SuccessHaptic />
+                {confirmed && (
+                    <>
+                        <SoundPlayer sound="success" />
+                        <SuccessHaptic />
+                    </>
+                )}
                 <NavHeader title={tNav(isFromSendFlow ? 'send' : 'withdraw')} />
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
                     <Card className="flex flex-row items-center gap-3 p-4">
-                        <div className="flex items-center gap-3">
-                            <IconBubble icon="check" color="green" />
+                        <div className="flex size-12 shrink-0 items-center justify-center">
+                            {confirmed ? (
+                                <IconBubble className="app-success" icon="check" color="green" />
+                            ) : (
+                                <Badge status={receiptStatus} type="icon" />
+                            )}
                         </div>
                         <div className="space-y-1">
                             <h1 className="text-body-s font-normal text-foreground-secondary">
-                                {t('manteca.youJustWithdrew')}
+                                {confirmed ? t('manteca.youJustWithdrew') : tCommon(STATUS_LABEL_KEYS[receiptStatus])}
                             </h1>
-                            {/* exact: the order ran at the locked price, fiat = USD × price */}
+                            {/* The amounts come from the price lock or the booked withdrawal. */}
                             {successAmount && (
                                 <div className="text-heading-s text-foreground-primary">{successAmount}</div>
                             )}
@@ -1535,10 +1551,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         </div>
                     </Card>
 
-                    {/* Points Display - ref used for confetti origin point */}
-                    {pointsData?.estimatedPoints && (
-                        <PointsCard points={pointsData.estimatedPoints} pointsDivRef={pointsDivRef} />
-                    )}
+                    {!!points && <PointsCard points={points} pointsDivRef={pointsDivRef} />}
 
                     <div className="space-y-4 w-full">
                         <Button
@@ -1909,6 +1922,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
                     <Button
                         icon="arrow-up"
+                        stationary
                         onClick={handleWithdraw}
                         // A quote refresh (cooldown wait included) owns the
                         // button: nothing may be signed against the old lock.

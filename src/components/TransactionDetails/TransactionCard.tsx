@@ -59,6 +59,7 @@ interface TransactionCardProps {
     initials?: string
     position?: CardPosition
     transaction: TransactionDetails
+    arriving?: boolean
     isPending?: boolean
     haveSentMoneyToUser?: boolean
     hideTxnAmount?: boolean
@@ -83,6 +84,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
     initials = '',
     position = 'middle',
     transaction,
+    arriving,
     isPending = false,
     haveSentMoneyToUser = false,
     hideTxnAmount = false,
@@ -169,7 +171,6 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
     // The row used to drop a trailing zero, so the list said "$12.5" beside a
     // receipt that said "$12.50".
     const formattedAmount = formatBankAmount(Math.abs(usdAmount), 'USD')
-    const formattedTotalAmountCollected = formatBankAmount(transaction.totalAmountCollected, 'USD')
 
     // a deposit that never reaches the balance shows the exact amount the bank
     // sent, unsigned (TASK-23245)
@@ -181,10 +182,11 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
 
     if (depositKind && depositAmountDisplay) {
         displayAmount = depositAmountDisplay
-    } else if (transaction.isRequestPotLink && Number(transaction.amount) > 0) {
-        displayAmount = `${formattedTotalAmountCollected} / ${formattedAmount}`
-    } else if (transaction.isRequestPotLink && Number(transaction.amount) === 0) {
-        displayAmount = formattedTotalAmountCollected
+    } else if (transaction.isRequestPotLink) {
+        const collected = formatBankAmount(transaction.totalAmountCollected, 'USD')
+        const target = Number(transaction.amount)
+        if (target > 0) displayAmount = `${collected} / ${formattedAmount}`
+        else if (target === 0) displayAmount = collected
     }
 
     let currencyDisplayAmount: string | undefined
@@ -327,7 +329,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             {/* the clickable row — figma list-item board anatomy */}
             {/* ph-sensitive: the row can show a counterparty's real name; autocapture keeps the click, not the text */}
             <ListItem
-                className="ph-sensitive"
+                className={twMerge('ph-sensitive', arriving && 'app-arrival')}
                 position={position}
                 onClick={handleClick}
                 data-testid="transaction-card"

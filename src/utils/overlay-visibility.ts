@@ -1,5 +1,28 @@
-import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import {
+    type KeyboardEvent,
+    type SyntheticEvent,
+    createContext,
+    useContext,
+    useLayoutEffect,
+    useRef,
+    useSyncExternalStore,
+} from 'react'
 import * as Sentry from '@sentry/nextjs'
+
+// Chromium can leave focus on an inert button until the next frame. Catch
+// Escape followed immediately by Enter before it can activate a closed action.
+function cancelActivation(event: SyntheticEvent) {
+    event.preventDefault()
+    event.stopPropagation()
+}
+
+export const closingOverlayProps = {
+    inert: true,
+    onClickCapture: cancelActivation,
+    onKeyDownCapture: (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') cancelActivation(event)
+    },
+}
 
 // Track committed open surfaces independently of their portal or route. Each
 // hold releases separately, including nested drawers and StrictMode remounts.

@@ -298,6 +298,7 @@ export const ConfirmClaimLinkView = ({
                 )}
 
                 <Button
+                    stationary
                     icon="arrow-down"
                     shadowSize="4"
                     onClick={handleOnClaim}

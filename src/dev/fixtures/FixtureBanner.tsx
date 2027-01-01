@@ -6,6 +6,8 @@
 // their real account.
 
 import { useEffect, useState } from 'react'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { MotionLiveControls } from './MotionLiveControls'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { FIXTURE_PARAM, peekActiveFixture } from '@/dev/fixtures/active'
@@ -13,12 +15,32 @@ import { FIXTURE_PARAM, peekActiveFixture } from '@/dev/fixtures/active'
 export function FixtureBanner() {
     // read after mount: peekActiveFixture is window-only, so rendering from it
     // during SSR/hydration would mismatch.
-    const [name, setName] = useState<string | null>(null)
+    const [name, setName] = useState<string | null>()
     useEffect(() => {
         if ((window as Window & { __screenCapture?: boolean }).__screenCapture) return
         if (DEV_TOOLS_ENABLED) setName(peekActiveFixture())
     }, [])
     if (!name) return null
+    const exit = () => {
+        window.location.href = `?${FIXTURE_PARAM}=off`
+    }
+    if (name.startsWith('motion-')) {
+        return (
+            <div
+                data-fixture-banner=""
+                data-testid="fixture-banner"
+                className={
+                    name === 'motion-live'
+                        ? 'mx-auto flex flex-wrap items-center justify-center gap-x-2 rounded-sm bg-background-badge-attention px-2 pt-1'
+                        : 'mx-auto flex items-center gap-2 rounded-full bg-background-badge-attention px-2'
+                }
+            >
+                <span className="text-label-l">Pulse · Simulated</span>
+                <LinkButton onClick={exit}>Exit demo</LinkButton>
+                {name === 'motion-live' && <MotionLiveControls />}
+            </div>
+        )
+    }
 
     return (
         <Callout
@@ -27,14 +49,7 @@ export function FixtureBanner() {
             priority="attention"
             title={`Fixture: ${name}`}
             className="fixed right-4 bottom-[calc(var(--safe-bottom)_+_1rem)] left-4 z-50 mx-auto max-w-xl"
-            ctas={[
-                {
-                    label: 'Exit fixture',
-                    onClick: () => {
-                        window.location.href = `?${FIXTURE_PARAM}=off`
-                    },
-                },
-            ]}
+            ctas={[{ label: 'Exit fixture', onClick: exit }]}
         >
             API responses on this page are simulated.
         </Callout>

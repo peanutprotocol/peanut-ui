@@ -45,7 +45,8 @@ export function QrPaymentsDrawer({
                     <DrawerStatusHeader title={tRoot('kyc.documents.qr')} word={word} />
                     <p className="text-body-m text-foreground-primary">{t('qrBody')}</p>
                     <Card position="solo" className="px-4 py-0">
-                        <ProviderRow providerId={providerId} nested />
+                        {/* Provider help uses a separate portal. Reset it when its parent closes. */}
+                        <ProviderRow key={open ? 'open' : 'closing'} providerId={providerId} nested />
                     </Card>
                     <ProviderLimitsSection
                         title={t('limits')}

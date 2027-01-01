@@ -110,6 +110,16 @@ describe('PaymentSuccessView success buzz', () => {
         expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
     })
 
+    it('keeps a pending payment quiet until completion', () => {
+        const view = render(<PaymentSuccessView type="SEND" amount="5" receiptStatus="pending" />)
+        expect(screen.getByText('status.pending')).toBeInTheDocument()
+        expect(screen.queryByTestId('success-sound')).toBeNull()
+        expect(vibrate).not.toHaveBeenCalled()
+        view.rerender(<PaymentSuccessView type="SEND" amount="5" receiptStatus="completed" />)
+        expect(screen.getByTestId('success-sound')).toBeInTheDocument()
+        expect(vibrate).toHaveBeenCalledTimes(1)
+    })
+
     it('a withdrawal buzzes the success pattern exactly once', () => {
         render(<PaymentSuccessView type="SEND" amount="5" isWithdrawFlow />)
         expect(vibrate).toHaveBeenCalledTimes(1)

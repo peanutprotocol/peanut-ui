@@ -30,7 +30,7 @@ export const Toggle = ({ checked, onChange, disabled, className, ...props }: Tog
     >
         <span
             className={twMerge(
-                'inline-block size-4 rounded-full transition-transform duration-instant',
+                'inline-block size-4 rounded-full motion-safe:transition-transform motion-safe:duration-instant motion-reduce:transition-none',
                 checked
                     ? 'translate-x-6 bg-foreground-primary'
                     : 'translate-x-0.5 border border-border-default bg-background-default'

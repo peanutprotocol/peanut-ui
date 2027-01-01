@@ -2,7 +2,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import type { RewardsResponse } from '@/services/rewards'
@@ -482,9 +482,16 @@ describe('circle of friends on /rewards/friends', () => {
         const row = within(await screen.findByTestId('rewards-friend-sheet')).getByTestId('rewards-friend-profile')
         // the bordered list row with the navigation chevron
         expect(row).toHaveClass('border')
+        const dialog = screen.getByRole('dialog')
         fireEvent.click(row)
         expect(mockPush).toHaveBeenCalledWith('/sam')
-        expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument()
+        // Navigation starts while the sheet is leaving. Its row must no longer accept input.
+        expect(dialog).toHaveAttribute('data-state', 'closed')
+        expect(dialog).toHaveAttribute('inert')
+        // jsdom does not play CSS animations. Signal the actual exit before checking removal.
+        const animationName = getComputedStyle(dialog).animationName
+        fireEvent(dialog, Object.assign(createEvent.animationEnd(dialog), { animationName }))
+        await waitFor(() => expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument())
     })
 
     it('with 220 friends says how many the circle shows, 8px under it, and titles the full list', async () => {

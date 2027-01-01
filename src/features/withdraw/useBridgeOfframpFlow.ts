@@ -173,19 +173,17 @@ export function useBridgeOfframpFlow() {
     // native/capacitor passes the country as ?country= instead of a path segment
     const [countryFromQuery] = useQueryState('country', parseAsString.withDefault(''))
     const [isLoading, setIsLoading] = useState(false)
-    // Execution proof for the success step: set only once the withdrawal is
-    // confirmed. The ?step= param is user-editable — without this, a
-    // hand-edited ?step=success rendered a success screen for a withdrawal
-    // that never ran.
-    const [isCompleted, setIsCompleted] = useState(false)
+    // A confirmed deposit unlocks the receipt even if the bank payout is still processing.
+    // The editable ?step=success cannot unlock it. Only the OFFRAMP intent proves completion.
+    const [hasReceipt, setHasReceipt] = useState(false)
+    const [payoutCompleted, setPayoutCompleted] = useState(false)
+    const [bankIntentId, setBankIntentId] = useState<string>()
     // A recovery could not confirm the outcome: the confirming screen shows
     // and the withdrawal is never offered again meanwhile.
     const [isPaymentStatusUnknown, setIsPaymentStatusUnknown] = useState(false)
     // The deposit the recovery found: the funds left on-chain, and Bridge has yet to confirm them.
     const [sentTxHash, setSentTxHash] = useState<Hash | null>(null)
-    // The USD amount the completed offramp actually moved. The success screen
-    // renders THIS — `?amount=` stays user-editable after completion, and
-    // rendering it would let a URL edit forge the confirmation (Chip round 8).
+    // Pin the deposit amount so editing `?amount=` cannot change the receipt (Chip round 8).
     const [executedAmountUsd, setExecutedAmountUsd] = useState<string | null>(null)
     // What the bank gets for that executed amount, pinned with it for the same reason.
     const [executedPayout, setExecutedPayout] = useState<ReviewPayout | null>(null)
@@ -308,7 +306,7 @@ export function useBridgeOfframpFlow() {
 
     const stepper = useFlowStepper({
         steps: WITHDRAW_BANK_STEPS,
-        guards: bankStepGuards({ executed: isCompleted }),
+        guards: bankStepGuards({ executed: hasReceipt }),
     })
     const step = stepper.step
 
@@ -319,7 +317,7 @@ export function useBridgeOfframpFlow() {
         (success: boolean) => {
             if (!success) return
             queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
-            setIsCompleted(true)
+            setHasReceipt(true)
         },
         [queryClient]
     )
@@ -327,9 +325,9 @@ export function useBridgeOfframpFlow() {
     // live withdrawal and a recovered one alike: moving in the same tick as the
     // proof can meet a render without it and bounce back to the review.
     useEffect(() => {
-        if (isCompleted && step !== 'success') void stepper.goTo('success')
+        if (hasReceipt && step !== 'success') void stepper.goTo('success')
         // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new proof moves the step
-    }, [isCompleted])
+    }, [hasReceipt])
     const showRecoveredReview = useCallback(
         (view: 'INITIAL' | 'STATUS') => {
             if (view === 'INITIAL') void stepper.goTo('review')
@@ -339,7 +337,16 @@ export function useBridgeOfframpFlow() {
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
         walletAddress: address as Hash | undefined,
-        readOrder: readOfframp,
+        readOrder: async (send) => {
+            const order = await readOfframp(send)
+            return {
+                ...order,
+                show: () => {
+                    setPayoutCompleted(order.state === 'completed')
+                    setBankIntentId(send.intentId ?? undefined)
+                },
+            }
+        },
         recordPayment: confirmFoundDeposit,
         canResume: step === 'review',
         setIsSuccess: showRecoveredWithdrawal,
@@ -869,10 +876,10 @@ export function useBridgeOfframpFlow() {
             // 30s tanstack staleTime + Bridge polling cadence.
             queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
 
-            // The proof; the step follows it (the effect above). The executed
-            // amount pins alongside it: the success screen must show what
-            // moved, not what the URL says now.
-            setIsCompleted(true)
+            // Confirm attaches the deposit hash. The bank payout can still be processing.
+            setPayoutCompleted(false)
+            setBankIntentId(data.intentId ?? undefined)
+            setHasReceipt(true)
             setExecutedAmountUsd(amountUsd)
             setExecutedPayout(payout)
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_COMPLETED, {
@@ -969,8 +976,9 @@ export function useBridgeOfframpFlow() {
             !limitsValidation.isBlocking &&
             !pendingSend.isPending,
         limitsValidation,
-        // the amount the completed offramp moved — success screens render this,
-        // never the still-editable ?amount= (Chip round 8)
+        payoutCompleted,
+        bankIntentId,
+        // The receipt shows the confirmed deposit amount, even before the bank payout completes.
         executedAmountUsd,
         executedPayout,
         amountToWithdraw,

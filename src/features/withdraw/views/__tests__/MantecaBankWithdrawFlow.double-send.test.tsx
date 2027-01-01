@@ -134,9 +134,10 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => ({ isModalOpen: false, errorCooldown: null, error: null }),
 }))
 jest.mock('@/hooks/usePointsCalculation', () => ({
-    usePointsCalculation: () => ({ pointsData: null, pointsDivRef: { current: null } }),
+    usePointsCalculation: () => ({ pointsData: { estimatedPoints: 12 }, pointsDivRef: { current: null } }),
 }))
-jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => {} }))
+const mockPointsConfetti = jest.fn()
+jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: (points?: number) => mockPointsConfetti(points) }))
 jest.mock('@/hooks/useCurrency', () => ({
     useCurrency: () => ({ code: 'ARS', price: { sell: 1000, buy: 1000 }, isLoading: false, refetch: jest.fn() }),
 }))
@@ -204,8 +205,9 @@ const Passthrough = ({ children }: { children?: React.ReactNode }) => <>{childre
 const Nothing = () => null
 jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: Nothing }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: Nothing }))
-jest.mock('@/components/Global/SoundPlayer', () => ({ SoundPlayer: Nothing }))
-jest.mock('@/components/Common/PointsCard', () => ({ __esModule: true, default: Nothing }))
+jest.mock('@/components/Global/SoundPlayer', () => ({ SoundPlayer: () => <div data-testid="success-sound" /> }))
+jest.mock('@/components/Global/SuccessHaptic', () => ({ SuccessHaptic: () => <div data-testid="success-haptic" /> }))
+jest.mock('@/components/Common/PointsCard', () => ({ __esModule: true, default: () => <div data-testid="points" /> }))
 jest.mock('@/components/Global/ValidatedInput', () => ({
     __esModule: true,
     default: ({
@@ -411,6 +413,47 @@ afterEach(async () => {
 
 // ---------- tests ----------
 
+it.each([
+    ['PENDING', 'processing'],
+    ['UNKNOWN_STATUS', 'processing'],
+    ['FAILED', 'failed'],
+    ['CANCELLED', 'cancelled'],
+    ['REFUNDED', 'refunded'],
+])('shows the receipt without success feedback for %s', async (status, label) => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ data: { id: 'order-1', status } })
+    const view = await openReview()
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.getByText(`common.status.${label}`)).toBeInTheDocument()
+    expect(screen.getByText(`ARS ${formatCurrency(LOCK.fiatAmount)}`)).toBeInTheDocument()
+    expect(screen.getByText(formatBankAmount(LOCK.usdAmount, 'USD'))).toBeInTheDocument()
+    expect(screen.getByText(/^withdraw\.manteca\.toDestination/)).toHaveTextContent(DESTINATION)
+    expect(screen.getByText('withdraw.backToHome')).toBeInTheDocument()
+    expect(screen.queryByText('withdraw.manteca.youJustWithdrew')).toBeNull()
+    expect(view.container.querySelector('.app-success')).toBeNull()
+    expect(screen.queryByTestId('success-sound')).toBeNull()
+    expect(screen.queryByTestId('success-haptic')).toBeNull()
+    expect(screen.queryByTestId('points')).toBeNull()
+    expect(mockPointsConfetti).not.toHaveBeenCalledWith(expect.any(Number))
+})
+
+it('celebrates an explicitly completed withdrawal', async () => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ data: { id: 'order-1', status: 'COMPLETED' } })
+    const view = await openReview()
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.getByText('withdraw.manteca.youJustWithdrew')).toBeInTheDocument()
+    expect(view.container.querySelector('.app-success')).toBeInTheDocument()
+    expect(screen.getByTestId('success-sound')).toBeInTheDocument()
+    expect(screen.getByTestId('success-haptic')).toBeInTheDocument()
+    expect(screen.getByTestId('points')).toBeInTheDocument()
+    expect(mockPointsConfetti).toHaveBeenLastCalledWith(12)
+})
+
 it('a lost answer to the final submit reads the withdrawal back: no failure screen, no Try again, no new quote', async () => {
     mockWithdrawWithSignedTx.mockRejectedValue(new TypeError('Failed to fetch'))
     mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
@@ -452,6 +495,9 @@ it('a submit that answered 500 reaches success once the withdrawal completes', a
     await flush()
     view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
     expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+    expect(screen.queryByTestId('success-sound')).toBeNull()
+    expect(screen.queryByTestId('success-haptic')).toBeNull()
+    expect(mockPointsConfetti).not.toHaveBeenCalledWith(expect.any(Number))
 
     // Manteca pays it out: the next read finds the booked withdrawal completed
     mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
@@ -462,6 +508,8 @@ it('a submit that answered 500 reaches success once the withdrawal completes', a
 
     expect(mockHistory).toHaveBeenCalledWith(expect.stringContaining('/users/history?from='))
     expect(mockStepper.step).toBe('success')
+    expect(screen.getByTestId('success-sound')).toBeInTheDocument()
+    expect(screen.getByTestId('success-haptic')).toBeInTheDocument()
     expect(screen.queryByTestId('payment-confirming')).toBeNull()
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })

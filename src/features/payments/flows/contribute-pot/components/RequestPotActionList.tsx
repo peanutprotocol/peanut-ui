@@ -434,6 +434,7 @@ export function RequestPotActionList({
                     {
                         text: t('usePeanutBalance.payWithPeanut'),
                         shadowSize: '4',
+                        stationary: true,
                         onClick: () => {
                             setShowUsePeanutBalanceModal(false)
                             setIsUsePeanutBalanceModalShown(true)

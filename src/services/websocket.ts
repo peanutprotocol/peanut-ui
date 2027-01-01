@@ -105,6 +105,15 @@ export class PeanutWebSocket {
         }
     }
 
+    // A long absence can exhaust the reconnect attempts. Only a closed
+    // transport can resume. An explicit disconnect clears the socket entirely.
+    public resume(): void {
+        if (this.authFailed || this.socket?.readyState !== WebSocket.CLOSED) return
+        this.clearReconnectTimeout()
+        this.reconnectAttempts = 0
+        this.connect()
+    }
+
     public disconnect(): void {
         this.clearPingInterval()
         this.clearReconnectTimeout()

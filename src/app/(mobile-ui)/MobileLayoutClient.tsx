@@ -267,7 +267,14 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             <NavHeaderPresenceProvider>
                 <AppShell
                     variant="app"
-                    banner={!isDev && <ShellBannerFallback />}
+                    banner={
+                        <>
+                            {!isDev && <ShellBannerFallback />}
+                            <Suspense fallback={null}>
+                                <FixtureBanner />
+                            </Suspense>
+                        </>
+                    }
                     nav={!isDev && !isVerify && hasBottomNav && <BottomNav />}
                     // Verification and setup surface previews share the real setup status-bar paint.
                     pageClassName={
@@ -332,8 +339,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                             {/* push pre-prompt for money moments off Home; on Home it
                         renders inside HomeModals' priority chain instead */}
                             {isUserLoggedIn && <SetupNotificationsModal />}
-                            {/* dev fixture warning strip — renders null outside fixture mode */}
-                            <FixtureBanner />
                         </>
                     }
                 >

@@ -115,10 +115,8 @@ export default function BridgeBankWithdrawView() {
         ? `${t('bank.total')}: ${formatBankAmount(flow.executedAmountUsd ?? '', 'USD')}`
         : undefined
 
-    // A recovery could not confirm the withdrawal: show confirming copy and keep
-    // Pay off. When recovery HAS confirmed completion (step === 'success' &&
-    // !isPaymentStatusUnknown), render the completed view even if this visit
-    // reloaded without local quote amounts.
+    // An unknown deposit stays on the confirming screen with Pay off. A recovered
+    // receipt can still show the payout status after a reload lost the quote.
     if (flow.isPaymentStatusUnknown) {
         return (
             <PaymentConfirmingView
@@ -195,11 +193,13 @@ export default function BridgeBankWithdrawView() {
             {step === 'success' && (
                 <PaymentSuccessView
                     isWithdrawFlow
+                    bankIntentId={flow.bankIntentId}
+                    receiptStatus={flow.payoutCompleted ? 'completed' : 'processing'}
                     isFromSendFlow={fromSendFlow}
                     currencyAmount={successAmounts?.headline}
                     secondaryAmount={successAmounts ? (successAmounts.secondary ?? totalLine) : undefined}
                     message={bankAccount ? shortenStringLong(bankAccount.identifier.toUpperCase()) : ''}
-                    points={flow.pointsData?.estimatedPoints}
+                    points={flow.executedAmountUsd ? flow.pointsData?.estimatedPoints : undefined}
                     providerId={providerId}
                 />
             )}

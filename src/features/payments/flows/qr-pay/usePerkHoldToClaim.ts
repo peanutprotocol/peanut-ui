@@ -142,8 +142,9 @@ export function usePerkHoldToClaim(reward: PaidReward | null, onClaimed: () => v
         // 3. Final success haptic feedback - POWERFUL celebratory double pulse!
         notifyHaptic('success')
 
-        // 4. Trigger confetti immediately
-        shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.5 } })
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.5 } })
+        }
 
         // 5. Surface the reward. The perk was already issued server-side during
         //    QR-payment processing, and reward.perk already carries the

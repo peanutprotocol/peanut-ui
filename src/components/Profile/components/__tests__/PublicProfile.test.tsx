@@ -19,7 +19,10 @@ const mockGetByUsername = jest.fn()
 const mockValidateInviteCode = jest.fn()
 const mockInterceptGuestCta = jest.fn((_handoff?: unknown) => false)
 const mockUseUserInteractions = jest.fn()
-let mockAuth: { user: null | { user: { username: string; hasAppAccess: boolean } }; isFetchingUser: boolean }
+let mockAuth: {
+    user: null | { user: { username: string; userId?: string; hasAppAccess: boolean } }
+    isFetchingUser: boolean
+}
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, back: mockBack }) }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
@@ -64,7 +67,10 @@ jest.mock('../ProfileHeader', () => ({
     ),
 }))
 jest.mock('@/components/Badges/BadgesRow', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/Home/HomeHistory', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Home/HomeHistory', () => ({
+    __esModule: true,
+    default: () => <div data-testid="activity-buffer" />,
+}))
 jest.mock('@/components/Global/NavHeader', () => ({
     __esModule: true,
     default: ({ onPrev }: { onPrev?: () => void }) =>
@@ -240,6 +246,15 @@ describe('PublicProfile guest door', () => {
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/invite?code=satoshi'))
         expect(mockInterceptGuestCta).not.toHaveBeenCalled()
         expect(mockStashInvite).not.toHaveBeenCalled()
+    })
+
+    it('discards the Activity buffer if the signed-in viewer changes on the same profile', async () => {
+        mockAuth = { user: { user: { username: 'hal', userId: 'a', hasAppAccess: true } }, isFetchingUser: false }
+        const view = renderProfile(<PublicProfile username="satoshi" isLoggedIn />)
+        const previous = await screen.findByTestId('activity-buffer')
+        mockAuth = { user: { user: { username: 'satoshi', userId: 'b', hasAppAccess: true } }, isFetchingUser: false }
+        view.rerender(<PublicProfile username="satoshi" isLoggedIn />)
+        expect(screen.getByTestId('activity-buffer')).not.toBe(previous)
     })
 
     it('shows no join cta to a logged-in visitor', async () => {

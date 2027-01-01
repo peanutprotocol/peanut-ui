@@ -4208,6 +4208,38 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+const QUIET_HOME_RESPONSES = {
+    'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+    'GET /users/me/attention': {
+        catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+        settings: ATTENTION_POLICY.settings,
+        catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+            ...row,
+            policy: { ...row.policy, interrupt: 'never' },
+        })),
+    },
+}
+
+export const LIVE_ACTIVITY = { deposit: DEPOSIT_COMPLETED_ENTRY, charge: CARD_SPEND_ENTRY }
+
+export const MOTION_EVENTS = {
+    'motion-deposit': {
+        balance: '211.07',
+        entry: { ...DEPOSIT_COMPLETED_ENTRY, uuid: 'motion-deposit', timestamp: new Date() },
+    },
+    'motion-payment': {
+        balance: '168.25',
+        entry: {
+            ...DEMO_HISTORY_ENTRIES[1],
+            uuid: 'motion-payment',
+            timestamp: new Date(),
+            amount: '18.50',
+            extraData: { kind: 'DIRECT_TRANSFER', usdAmount: '18.50' },
+            memo: 'Dinner',
+        },
+    },
+} as const
+
 export const FIXTURES: Record<string, Fixture> = {
     ...WITHDRAW_ADD_MONEY_FIXTURES,
     ...QR_ADD_MONEY_FIXTURES,
@@ -4346,17 +4378,40 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-no-drawer': {
         route: '/home',
         about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
-        responses: {
-            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
-            'GET /users/me/attention': {
-                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
-                settings: ATTENTION_POLICY.settings,
-                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
-                    ...row,
-                    policy: { ...row.policy, interrupt: 'never' },
-                })),
-            },
-        },
+        responses: QUIET_HOME_RESPONSES,
+    },
+    'motion-confirm': {
+        ...QR_ADD_MONEY_FIXTURES['qr-pay-repeat-payee'],
+        // Keep personal details out of the demo link. Pay opens a second review.
+        route: '/qr-pay?type=PIX&qrCode=0002010014br.gov.bcb.pix53039865802BR-DEMO',
+        about: 'Press Pay on a simulated Pix payment. Cancel the repeat-payment question.',
+        views: undefined,
+    },
+    'motion-live': {
+        route: '/home',
+        about: 'Add a simulated deposit or a coffee shop charge to Home, as often as you like.',
+        balance: '186.75',
+        responses: QUIET_HOME_RESPONSES,
+    },
+    'motion-tour': {
+        route: '/home',
+        about: 'Explore menus, drawers and payment steps without a timed event.',
+        balance: '186.75',
+        responses: QUIET_HOME_RESPONSES,
+    },
+    'motion-deposit': {
+        route: '/home',
+        about: 'A bank deposit arrives while Home is open. Reload to replay.',
+        balance: '186.75',
+        responses: { ...QUIET_HOME_RESPONSES, 'GET /history/motion-deposit': MOTION_EVENTS['motion-deposit'].entry },
+        completeResponses: ['GET /history/motion-deposit'],
+    },
+    'motion-payment': {
+        route: '/home',
+        about: 'A payment succeeds. Return Home for the new balance and Activity row. Reload to replay.',
+        balance: '186.75',
+        responses: { ...QUIET_HOME_RESPONSES, 'GET /history/motion-payment': MOTION_EVENTS['motion-payment'].entry },
+        completeResponses: ['GET /history/motion-payment'],
     },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
     'home-low-balance-top-up': {
@@ -5615,7 +5670,26 @@ export const FIXTURES: Record<string, Fixture> = {
     'add-money-bank-transfer-received': {
         route: '/add-money/germany/bank?step=inputAmount&amount=20',
         about: 'Bridge one-time transfer that lands while the bank details are up: the success screen.',
-        responses: { ...VA_READY_RESPONSE, 'POST /bridge/onramp/create': EUR_ONRAMP },
+        responses: {
+            ...VA_READY_RESPONSE,
+            // The fee check and the limit check quote the same €20 → $21.62 in opposite directions.
+            'GET /bridge/onramp/quote': {
+                from: 'eur',
+                to: 'usd',
+                grossRate: '1.08100000',
+                netRate: '1.08100000',
+                peanutFee: '0.0000',
+                updatedAt: '2026-09-01T11:00:00.000Z',
+            },
+            'GET /bridge/exchange-rate': {
+                from: 'USD',
+                to: 'EUR',
+                buy_rate: '0.92506938',
+                sell_rate: '0.92506938',
+                midmarket_rate: '0.92506938',
+            },
+            'POST /bridge/onramp/create': EUR_ONRAMP,
+        },
         sequences: {
             [`GET /history/${EUR_ONRAMP.transferId}`]: [
                 eurTransferEntry('AWAITING_FUNDS'),

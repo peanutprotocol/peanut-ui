@@ -1,9 +1,10 @@
 import { Dialog, DialogBackdrop, DialogPanel, Transition } from '@headlessui/react'
-import { Fragment, useRef } from 'react'
+import { Fragment, useContext, useRef } from 'react'
+import { HomeMotion } from '../AppShell/motion'
 import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 import { useBackHandler } from '@/hooks/useBackHandler'
-import { useOverlayVisibility } from '@/utils/overlay-visibility'
+import { closingOverlayProps, useOverlayVisibility } from '@/utils/overlay-visibility'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '../Icons/Icon'
 
@@ -48,6 +49,7 @@ const Modal = ({
     closeTestId,
 }: ModalProps) => {
     let dialogRef = useRef(null)
+    const inApp = useContext(HomeMotion)
     const tCommon = useTranslations('common')
 
     useBackHandler(() => {
@@ -56,7 +58,7 @@ const Modal = ({
     }, visible)
 
     return (
-        <Transition show={visible} as={Fragment}>
+        <Transition show={visible} appear={!!inApp} as={Fragment}>
             <Dialog
                 ref={dialogRef}
                 initialFocus={initialFocus ?? dialogRef}
@@ -93,13 +95,15 @@ const Modal = ({
                 <Transition.Child
                     as={Fragment}
                     enter="ease-out duration-moderate"
-                    enterFrom={`opacity-0 ${!video && 'scale-95'}`}
+                    enterFrom={`opacity-0 ${!video && 'motion-safe:scale-95'}`}
                     enterTo={`opacity-100 ${!video && 'scale-100'}`}
                     leave="ease-in duration-fast"
                     leaveFrom={`opacity-100 ${!video && 'scale-100'}`}
-                    leaveTo={`opacity-0 ${!video && 'scale-95'}`}
+                    leaveTo={`opacity-0 ${!video && 'motion-safe:scale-95'}`}
                 >
                     <DialogPanel
+                        data-app-modal={inApp ? '' : undefined}
+                        {...(!visible && closingOverlayProps)}
                         className={twMerge(
                             // transform-gpu + will-change promote the panel to its own
                             // compositor layer up front, so the scale/opacity enter tween

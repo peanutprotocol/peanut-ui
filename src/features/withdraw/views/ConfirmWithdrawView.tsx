@@ -269,6 +269,7 @@ export default function ConfirmWithdrawView({
                     <Button
                         variant="primary"
                         shadowSize="4"
+                        stationary={error !== ROUTE_NOT_FOUND_ERROR && !quoteFailed}
                         onClick={() => {
                             if (error === ROUTE_NOT_FOUND_ERROR) {
                                 onBack()
@@ -293,6 +294,7 @@ export default function ConfirmWithdrawView({
                         <Button
                             variant="primary"
                             shadowSize="4"
+                            stationary
                             onClick={onConfirm}
                             disabled={
                                 isProcessing ||

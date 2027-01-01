@@ -9,10 +9,11 @@ import { useWrappedFacts } from '../useWrappedFacts'
 import { Wrapped } from '../Wrapped'
 
 jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
-jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
+const mockBack = jest.fn()
+jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockBack }))
 jest.mock('@/services/wrapped-badge', () => ({ claimWrappedBadge: jest.fn() }))
 jest.mock('../useWrappedFacts', () => ({ useWrappedFacts: jest.fn() }))
-let story: { badge?: string; onOpen: () => void; onFinish: () => void }
+let story: { badge?: string; onOpen: () => void; onFinish: () => void; exit: () => void }
 jest.mock('../StoryScreen', () => ({
     Story: (props: typeof story) => {
         story = props
@@ -40,6 +41,13 @@ const finish = () => act(async () => story.onFinish())
 beforeEach(() => {
     jest.clearAllMocks()
     mockClaim.mockResolvedValue(true)
+})
+
+it('goes back immediately and only once on a double close', () => {
+    open({})
+    story.exit()
+    story.exit()
+    expect(mockBack).toHaveBeenCalledTimes(1)
 })
 
 it('claims the badge for the title at the end, then loads the profile that holds it', async () => {

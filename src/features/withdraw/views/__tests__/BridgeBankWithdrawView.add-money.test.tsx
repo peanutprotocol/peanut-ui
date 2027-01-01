@@ -22,6 +22,22 @@ jest.mock('@/hooks/useGateActions', () => ({ useGateActions: () => ({}) }))
 jest.mock('@/hooks/useBankRegionIntent', () => ({ useBankRegionIntent: () => () => undefined }))
 jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'bridge-eea' }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/features/payments/shared/components/PaymentSuccessView', () => ({
+    __esModule: true,
+    default: ({
+        receiptStatus,
+        currencyAmount,
+        points,
+    }: {
+        receiptStatus: string
+        currencyAmount?: string
+        points?: number
+    }) => (
+        <div data-testid="receipt" data-status={receiptStatus} data-points={points}>
+            {currencyAmount}
+        </div>
+    ),
+}))
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Provider/ProviderRow', () => ({ ProviderRow: () => null }))
 jest.mock('@/features/attention/AttentionSlot', () => ({ AttentionSlot: () => null }))
@@ -151,6 +167,36 @@ beforeEach(() => {
     ])
     mockFlow = flow()
     window.history.replaceState({}, '', '/withdraw/us/bank?step=review&amount=100')
+})
+
+it.each([
+    { payoutCompleted: false, status: 'processing' },
+    { payoutCompleted: true, status: 'completed' },
+])('shows a $status bank receipt with the executed amount', ({ payoutCompleted, status }) => {
+    mockFlow = flow({ step: 'success', executedAmountUsd: '50', payoutCompleted })
+    renderView()
+    const receipt = screen.getByTestId('receipt')
+    expect(receipt).toHaveAttribute('data-status', status)
+    expect(receipt).toHaveTextContent('$50')
+})
+
+it('omits estimated points on a recovered receipt with no executed amount', () => {
+    mockFlow = flow({
+        step: 'success',
+        payoutCompleted: true,
+        executedAmountUsd: null,
+        pointsData: { estimatedPoints: 5000 },
+    })
+    renderView()
+    expect(screen.getByTestId('receipt')).toHaveAttribute('data-status', 'completed')
+    expect(screen.getByTestId('receipt')).not.toHaveAttribute('data-points')
+})
+
+it('keeps an unknown deposit on the confirming screen', () => {
+    mockFlow = flow({ step: 'success', isPaymentStatusUnknown: true, sentTxHash: '0xtx' })
+    renderView()
+    expect(screen.getByRole('heading', { name: en.withdraw.bank.transferProcessing })).toBeInTheDocument()
+    expect(screen.queryByTestId('receipt')).not.toBeInTheDocument()
 })
 
 it('short: "Add $X" for the gap leads, "Withdraw $<balance>" follows, and the error stays', () => {

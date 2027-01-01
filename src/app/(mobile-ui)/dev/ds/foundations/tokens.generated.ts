@@ -1009,6 +1009,11 @@ export const TOKEN_GROUPS: Record<string, ThemeToken[]> = {
             "section": "semantic"
         },
         {
+            "name": "settle",
+            "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+            "section": "semantic"
+        },
+        {
             "name": "nav-spring",
             "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
             "section": "semantic"

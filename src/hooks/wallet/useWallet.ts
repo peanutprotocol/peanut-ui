@@ -10,6 +10,7 @@ import { useZeroDev } from '../useZeroDev'
 import { useAuth } from '@/context/authContext'
 import { AccountType } from '@/interfaces/interfaces'
 import { useBalance } from './useBalance'
+import { useBalanceRecheck } from './useBalanceRecheck'
 import { useSendMoney as useSendMoneyMutation } from './useSendMoney'
 import { useRainCardOverview, RAIN_CARD_OVERVIEW_QUERY_KEY } from '../useRainCardOverview'
 import {
@@ -271,11 +272,10 @@ export const useWallet = () => {
     // Total spendable balance: smart-account balance + Rain collateral. What the
     // payment screens show, what useSpendBundle can route this instant, and what
     // every affordability gate runs on.
-    const availableSpendableBalance = useMemo(() => {
+    const rawSpendableBalance = useMemo(() => {
         if (balance === undefined) return undefined
         return computeAvailableSpendable(balance, rainOverview?.balance?.spendingPower)
     }, [balance, rainOverview?.balance?.spendingPower])
-    const rawSpendableBalance = availableSpendableBalance
 
     // The spendable total plus a card top-up on its way to Rain, for Home only.
     // Summed in cents before the clamp: a top-up pays a card debt first.
@@ -305,13 +305,14 @@ export const useWallet = () => {
     // "both-settled" value on-screen until both queries are idle again.
     const isSmartFetchingActive = useIsFetching({ queryKey: ['balance'] }) > 0
     const isRainFetchingActive = useIsFetching({ queryKey: [RAIN_CARD_OVERVIEW_QUERY_KEY] }) > 0
-    const anyFetching = isSmartFetchingActive || isRainFetchingActive
+    const userId = user?.user?.userId
+    const rechecking = useBalanceRecheck(userId)
+    const anyFetching = isSmartFetchingActive || isRainFetchingActive || rechecking
     // Every in-memory hold is tagged with the user it belongs to: on an account
     // switch the previous user's number must neither paint for the next user nor
     // (via an equal total) suppress their cache write.
     const [stableSpendable, setStableSpendable] = useState<(OwnedSpendable & { total: bigint }) | undefined>(undefined)
 
-    const userId = user?.user?.userId
     const stableForUser = stableSpendable?.owner === userId ? stableSpendable : undefined
     const [lastKnownSpendable, setLastKnownSpendable] = useState<OwnedSpendable | undefined>(undefined)
     useEffect(() => {
@@ -331,13 +332,15 @@ export const useWallet = () => {
     const smartReadFailed =
         Boolean(isSmartBalanceError) || (smartErrorUpdatedAt > 0 && smartErrorUpdatedAt > smartDataUpdatedAt)
     const rainReadFailed =
-        Boolean(rainOverviewError) ||
-        (rainErrorUpdatedAt > 0 && rainErrorUpdatedAt > rainDataUpdatedAt) ||
-        rainBalanceUnavailable
-    const hasReadError = !demoMode && (smartReadFailed || rainReadFailed)
+        Boolean(rainOverviewError) || (rainErrorUpdatedAt > 0 && rainErrorUpdatedAt > rainDataUpdatedAt)
+    const queryFailed = !demoMode && (smartReadFailed || rainReadFailed)
+    const hasReadError = queryFailed || (!demoMode && rainBalanceUnavailable)
+    // A failed refetch leaves one old value in the query cache. Neither a
+    // withdrawal nor a newly opened screen can use that pair as live funds.
+    const availableSpendableBalance = hasReadError || rechecking ? undefined : rawSpendableBalance
     const isRetryingBalance = anyFetching || Boolean(isSmartQueryFetching) || Boolean(isRainQueryFetching)
     useEffect(() => {
-        if (anyFetching || !isRainReady || demoMode || hasReadError) return
+        if (isRetryingBalance || !isRainReady || demoMode || hasReadError) return
         if (rawSpendableBalance === undefined || rawTotalBalance === undefined) return
         setStableSpendable((prev) =>
             prev !== undefined &&
@@ -352,7 +355,7 @@ export const useWallet = () => {
         if (persisted !== undefined && persisted.owner === userId && persisted.value === rawSpendableBalance) return
         persistedSpendableRef.current = { owner: userId, value: rawSpendableBalance }
         writeLastKnownSpendable(userId, rawSpendableBalance)
-    }, [anyFetching, isRainReady, rawSpendableBalance, rawTotalBalance, userId, demoMode, hasReadError])
+    }, [isRetryingBalance, isRainReady, rawSpendableBalance, rawTotalBalance, userId, demoMode, hasReadError])
 
     // The spendable amount and the total resolve from the same inputs, so they
     // always carry the same status and each holds its own both-settled value.
@@ -360,7 +363,8 @@ export const useWallet = () => {
         const resolve = (liveTotal: bigint | undefined, stableTotal: bigint | undefined) =>
             resolveSpendableBalanceState({
                 demoMode,
-                liveTotal,
+                // A newly mounted reader has no stable total yet. It must not show the mixed pair either.
+                liveTotal: queryFailed || (!demoMode && isRetryingBalance) ? stableTotal : liveTotal,
                 isRainKnown: isRainReady,
                 hasReadError,
                 stableTotal,
@@ -375,6 +379,7 @@ export const useWallet = () => {
         demoMode,
         rawSpendableBalance,
         rawTotalBalance,
+        queryFailed,
         isRainReady,
         hasReadError,
         stableForUser,
@@ -397,7 +402,7 @@ export const useWallet = () => {
         isRainReady && availableSpendableBalance !== undefined && (demoMode || isAddressReady)
     // ready, and neither read is refetching: the raw sum cannot be a mid-move skew (money counted in
     // both the smart account and Rain). A "funded" decision waits for this; the gates do not.
-    const isSpendableBalanceSettled = isSpendableBalanceReady && (demoMode || !anyFetching)
+    const isSpendableBalanceSettled = isSpendableBalanceReady && (demoMode || !isRetryingBalance)
 
     // formatted balance for display (e.g. "1,234.56"). Smart-account only —
     // use `formattedSpendableBalance` below for user-facing widgets that

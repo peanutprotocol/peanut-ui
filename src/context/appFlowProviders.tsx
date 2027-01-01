@@ -2,6 +2,7 @@
 
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { AuthProvider } from './authContext'
+import { HomeMotionProvider } from '@/components/Global/AppShell/HomeMotionProvider'
 import { OnrampFlowContextProvider } from './OnrampFlowContext'
 import { KernelClientProvider } from './kernelClient.context'
 import { LoadingStateContextProvider } from './loadingStates.context'
@@ -49,7 +50,7 @@ export const AppFlowProviders = ({ children }: { children: React.ReactNode }) =>
                                                 {/* connectivity state rides the toast surface (ruled 2026-09-03) */}
                                                 <ConnectivityToast />
                                                 <SocketQueryRefresh />
-                                                {children}
+                                                <HomeMotionProvider>{children}</HomeMotionProvider>
                                             </RainCooldownProvider>
                                         </ModalsProvider>
                                     </PasskeySupportProvider>

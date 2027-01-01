@@ -137,8 +137,9 @@ export function useAddMoneyAction({
     const [bankSent, setBankSent] = useState<{ usd: number | null }>()
     const onBankSent = (inDollars: boolean) => {
         dismiss()
-        if (!gapUsd) return
-        const next = { usd: inDollars ? gapUsd : null }
+        if (funded) return
+        // A recheck can hide or distort the gap. Keep the user's transfer notice without guessing its amount.
+        const next = { usd: inDollars && balanceSettled ? (gapUsd ?? null) : null }
         setBankSent(next)
         writeStoredValue(sentKey, JSON.stringify({ step, ...next }), 'sessionStorage')
     }
