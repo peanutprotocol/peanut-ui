@@ -989,7 +989,7 @@ function applyDefaults() {
     })
 
     mockUseTosGuard.mockReturnValue({
-        guardWithTos: jest.fn(() => false),
+        openTos: jest.fn(),
         showBridgeTos: false,
         hideTos: jest.fn(),
     })
@@ -1685,7 +1685,7 @@ describe('GROUP 5: Bridge Bank Onramp', () => {
     test('Bridge TOS guard shows TOS step', async () => {
         setGate('accept-tos')
         mockUseTosGuard.mockReturnValue({
-            guardWithTos: jest.fn(() => true),
+            openTos: jest.fn(),
             showBridgeTos: true,
             hideTos: jest.fn(),
         })

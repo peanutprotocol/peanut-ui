@@ -227,7 +227,7 @@ jest.mock('@/features/withdraw/useWithdrawAmount', () => ({
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }),
 }))
-// useTosGuard is real: its own unscoped deposit read is what the ToS regressions below exercise
+// useTosGuard is real: the ToS regressions below open its step
 let mockCooldown: { retryAt?: string } | null = null
 let mockShowWrapper = false
 const mockDismissCooldown = jest.fn()

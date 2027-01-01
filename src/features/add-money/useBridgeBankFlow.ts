@@ -152,7 +152,7 @@ export function useBridgeBankFlow() {
                   (bankRequest?.state === 'open' ? (bankRequest.deadline ?? undefined) : undefined))
             : undefined
     )
-    const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const gateActions = useGateActions(sumsubFlow)
 
     // close kyc modal when sumsub sdk opens
@@ -297,7 +297,7 @@ export function useBridgeBankFlow() {
                 return
             }
             if (remedy === 'accept-tos') {
-                guardWithTos()
+                openTos()
             } else if (remedy === 'provide-email') {
                 setShowProvideEmail(true)
             } else {

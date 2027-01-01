@@ -44,7 +44,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ gateFor: (...args: unknown[]) => (gateFor as jest.Mock)(...args) }),
 }))
 jest.mock('@/hooks/useTosGuard', () => ({
-    useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
+    useTosGuard: () => ({ openTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
 }))
 const mockSetIsSupportModalOpen = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()

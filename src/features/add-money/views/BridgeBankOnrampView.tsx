@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Field } from '@/components/0_Bruddle/Field'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -31,6 +32,7 @@ import {
 } from '@/utils/capability-gate'
 import { useBridgeBankFlow } from '../useBridgeBankFlow'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.utils'
 
@@ -82,6 +84,18 @@ export function BridgeBankOnrampView() {
         onrampData,
     } = useBridgeBankFlow()
     const bridgeProviderId = useBridgeProviderId()
+    // What the person saw when the tap opened the terms. After signing, `quoteRead`
+    // turns true once the quote was read again, and the deposit starts only if
+    // nothing moved.
+    const [resume, setResume] = useState<{
+        amount: string
+        fee: number
+        acceptedKey?: string
+        quoteRead: boolean
+    } | null>(null)
+    const [tapBeforeTos, setTapBeforeTos] = useState<{ amount: string; fee: number } | null>(null)
+    const acceptedKeys = useAcceptedBridgeTosKeys(user?.user?.userId)
+    const [signedTerms, setSignedTerms] = useState<string | undefined>(undefined)
     // Peanut's fee on this currency, from the same quote the API charges with;
     // 0 everywhere but EUR, and on EUR while the fee is off. EUR waits for the
     // quote: without it the fee line cannot show, and the transfer would carry
@@ -99,6 +113,32 @@ export function BridgeBankOnrampView() {
     // the destination's intent; a residence no bank onboards gets the bank-unavailable screen, which names no provider
     const kycProviderId =
         providerForRegionIntent(getBankRegionIntent(selectedCountry)) === 'bridge' ? bridgeProviderId : undefined
+
+    const tosActionKey = selectedCountry
+        ? resolveBridgeTosActionKey({ capabilities, nextActions, currency: localCurrency, country: selectedCountry.id })
+        : undefined
+    const amountBlocked =
+        !parseFloat(rawTokenAmount) ||
+        parseFloat(rawTokenAmount) < minimumAmount ||
+        error.showError ||
+        !!validationError ||
+        isCreatingOnramp ||
+        limitsValidation.isBlocking ||
+        // Without a rate the limit check can't run.
+        (localCurrency !== 'USD' && (isRateLoading || isRateError)) ||
+        feeQuotePending
+
+    useEffect(() => {
+        if (!resume?.quoteRead) return
+        setResume(null)
+        // The account can still list the signed terms while Bridge updates it.
+        const sameTerms = gate.kind === 'accept-tos' && resume.acceptedKey && resume.acceptedKey === tosActionKey
+        if (gate.kind !== 'ready' && !sameTerms) return
+        // The fee row shows the new fee, and the next tap agrees to it. The rate is
+        // not compared: a bank deposit converts when the money arrives.
+        if (amountBlocked || resume.amount !== rawTokenAmount || resume.fee !== peanutFee) return
+        void handleWarningConfirm()
+    }, [resume]) // eslint-disable-line react-hooks/exhaustive-deps -- decides once, on the render after the quote read
 
     // Show loading while user is being fetched and no step in URL yet
     if (!urlState.step && user === null) {
@@ -174,6 +214,33 @@ export function BridgeBankOnrampView() {
     }
 
     if (urlState.step === 'inputAmount') {
+        const continueDisabled = amountBlocked || !!resume
+
+        const handleContinue = () => {
+            if (gate.kind === 'accept-tos') {
+                // A new tap confirms the updated values without asking for the same signature again.
+                if (tosActionKey && signedTerms === tosActionKey && acceptedKeys.has(tosActionKey)) {
+                    void handleWarningConfirm()
+                    return
+                }
+                setTapBeforeTos({ amount: rawTokenAmount, fee: peanutFee })
+            }
+            handleAmountContinue()
+        }
+
+        const resumeAfterTos = async (acceptedKey: string | undefined) => {
+            hideTos()
+            // kept through a failed attempt, so a retry does not ask for the same signature
+            setSignedTerms(acceptedKey)
+            if (!tapBeforeTos) return
+            setTapBeforeTos(null)
+            const pending = { ...tapBeforeTos, acceptedKey, quoteRead: false }
+            setResume(pending)
+            // USD has no quote to read; a failed read shows as isFeeQuoteError or a rate of 0
+            if (localCurrency !== 'USD') await refetchFeeQuote()
+            setResume({ ...pending, quoteRead: true })
+        }
+
         // the card is the only thing that can replace the amount message, so the
         // message rule reads the same props the card is rendered from
         const limitsCardProps = getLimitsWarningCardProps({
@@ -242,22 +309,12 @@ export function BridgeBankOnrampView() {
                     <Button
                         variant="primary"
                         shadowSize="4"
-                        onClick={handleAmountContinue}
-                        disabled={
-                            !parseFloat(rawTokenAmount) ||
-                            parseFloat(rawTokenAmount) < minimumAmount ||
-                            error.showError ||
-                            !!validationError ||
-                            isCreatingOnramp ||
-                            limitsValidation.isBlocking ||
-                            // fail closed: without a rate the limit check can't run, so don't
-                            // let an unchecked deposit through on a failed FX fetch
-                            (localCurrency !== 'USD' && (isRateLoading || isRateError)) ||
-                            feeQuotePending
-                        }
+                        onClick={handleContinue}
+                        disabled={continueDisabled}
                         className="w-full"
                         loading={
                             isCreatingOnramp ||
+                            !!resume ||
                             (localCurrency !== 'USD' && isRateLoading) ||
                             (localCurrency === 'EUR' && isFeeQuoteLoading)
                         }
@@ -332,16 +389,8 @@ export function BridgeBankOnrampView() {
                 <BridgeTosStep
                     visible={showBridgeTos}
                     country={selectedCountry?.id}
-                    actionKey={resolveBridgeTosActionKey({
-                        capabilities,
-                        nextActions,
-                        currency: localCurrency,
-                        country: selectedCountry?.id,
-                    })}
-                    onComplete={() => {
-                        hideTos()
-                        handleWarningConfirm()
-                    }}
+                    actionKey={tosActionKey}
+                    onComplete={resumeAfterTos}
                     onSkip={hideTos}
                 />
             </PageStack>

@@ -27,7 +27,7 @@ interface BridgeTosStepProps {
     actionKey?: string
     /** Fires as soon as Bridge confirms the signature, even if capabilities have not flipped yet. */
     onAccepted?: () => void
-    onComplete: () => void
+    onComplete: (acceptedActionKey: string | undefined) => void
     onSkip: () => void
 }
 
@@ -105,7 +105,7 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                     await new Promise((resolve) => setTimeout(resolve, 0))
                     if (generation !== lifetime.current) return
                     callbacks.current.onAccepted?.()
-                    callbacks.current.onComplete()
+                    callbacks.current.onComplete(attemptActionKey)
                     return
                 }
                 // only a confirmed missing signature sends the next tap to a new terms page, also after the

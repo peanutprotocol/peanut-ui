@@ -308,9 +308,6 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     }, [user, fetchedBlock])
     const gate = fetchedBlock?.gate ?? renderGate
     const modalNextActions = fetchedBlock?.nextActions ?? nextActions
-    // `openTos`, not `guardWithTos`: the verdict is resolved here, for this
-    // country and operation (or the fetched profile); the guard's own unscoped
-    // deposit read can still say ready
     const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const [showProvideEmail, setShowProvideEmail] = useState(false)
     const gateActions = useGateActions(sumsubFlow)
