@@ -1,9 +1,9 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { closedLimitsKey } from '../ruleLines'
 import type { DepositRail } from '../types'
 import { useDepositAccountCopy, type ResolvedRuleLine } from '../useDepositAccountCopy'
@@ -21,20 +21,20 @@ import { useDepositAccountCopy, type ResolvedRuleLine } from '../useDepositAccou
 export function DepositLimitsAccordionItem({
     rail,
     rules,
-    withArrival = false,
+    paymentRails,
     children,
 }: {
     rail: DepositRail
     rules: ResolvedRuleLine[]
-    /** the details screen says here when a transfer arrives; the opening step has a row of its own for it */
-    withArrival?: boolean
+    /** the rails an open account takes: then a row says when a transfer arrives. The opening step has its own row for it */
+    paymentRails?: readonly string[]
     children?: ReactNode
 }) {
-    const { t, arrivalRow, arrivalDetail } = useDepositAccountCopy()
+    const { t, accountArrival } = useDepositAccountCopy()
     const closedLine = closedLimitsKey(rules)
     const min = rules.find(({ key }) => key === 'minimum')?.value ?? ''
     const converts = rail.currency !== 'USD'
-    const arrivalWhy = [arrivalDetail(rail.corridor), !converts && t('details.achPushOnly')].filter(Boolean).join(' ')
+    const arrival = paymentRails && accountArrival(rail.corridor, paymentRails)
     return (
         <Accordion.Item value="limits">
             <Accordion.Trigger
@@ -55,13 +55,12 @@ export function DepositLimitsAccordionItem({
                             label={t('fees.converted')}
                             // the page takes its pair from the URL: a payer sends the account's currency, dollars arrive
                             value={
-                                <Link
+                                <LinkButton
                                     href={`/profile/exchange-rate?from=${rail.currency}&to=USD`}
-                                    className="rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-action-focus"
                                     data-testid="deposit-fee-rates"
                                 >
                                     {t('fees.seeRates')}
-                                </Link>
+                                </LinkButton>
                             }
                             wrapLabel
                             wrapValue
@@ -71,11 +70,11 @@ export function DepositLimitsAccordionItem({
                             <DataRow label={t('rules.depositFee.label')} value={t('fees.free')} />
                         )
                     )}
-                    {withArrival && (
+                    {arrival && (
                         <DataRow
                             label={t('details.arrives')}
-                            value={arrivalRow(rail.corridor)}
-                            moreInfoText={arrivalWhy}
+                            value={arrival.value}
+                            moreInfoText={arrival.why}
                             wrapLabel
                             wrapValue
                         />

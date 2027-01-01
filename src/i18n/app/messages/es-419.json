@@ -5626,7 +5626,13 @@
                 "arrivalDetail": "ACH tarda de uno a tres días hábiles. Una transferencia wire llega el mismo día.",
                 "arrivalShort": "De 1 a 3 días hábiles por ACH, el mismo día por wire",
                 "railName": "ACH, FedNow, RTP o wire",
-                "arrivalRow": "1 a 3 días hábiles"
+                "arrivalRow": "1 a 3 días hábiles",
+                "arrivalRowFaster": "Hasta 3 días hábiles",
+                "arrivalRowWire": "El mismo día",
+                "arrivalByRail": {
+                    "ach": "ACH tarda de uno a tres días hábiles.",
+                    "wire": "Una transferencia wire llega el mismo día."
+                }
             },
             "SPEI_MX": {
                 "arrivalDetail": "Las transferencias SPEI suelen llegar en minutos.",

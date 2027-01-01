@@ -5626,7 +5626,13 @@
                 "arrivalDetail": "ACH arrives in one to three business days. A wire arrives the same day.",
                 "arrivalShort": "1 to 3 business days by ACH, same day by wire",
                 "railName": "ACH, FedNow, RTP or wire",
-                "arrivalRow": "1 to 3 business days"
+                "arrivalRow": "1 to 3 business days",
+                "arrivalRowFaster": "Up to 3 business days",
+                "arrivalRowWire": "Same day",
+                "arrivalByRail": {
+                    "ach": "ACH arrives in one to three business days.",
+                    "wire": "A wire arrives the same day."
+                }
             },
             "SPEI_MX": {
                 "arrivalDetail": "SPEI transfers usually arrive within minutes.",
