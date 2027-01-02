@@ -13,10 +13,23 @@ import { IntlWrapper } from '@/test-utils/intl'
 
 // The form exposes the flow so the test can tap Pay; the other screens are their names.
 let mockSurface: { payQR: () => Promise<void> } | null = null
+// USD typed in the field, which reports its reais at each price, as AmountInput does
+let mockTypedUsd: number | null = null
+let mockFieldPrices: number[] = []
 jest.mock('../views/QrPayFormView', () => ({
     QrPayFormView: () => {
         const { useQrPayFlow } = jest.requireActual('../QrPayFlowContext')
-        mockSurface = useQrPayFlow()
+        const { useEffect } = jest.requireActual('react')
+        const flow = useQrPayFlow()
+        mockSurface = flow
+        const price = flow.currency?.price
+        useEffect(() => {
+            if (mockTypedUsd === null || !price) return
+            mockFieldPrices.push(price)
+            flow.setAmount(String(mockTypedUsd))
+            flow.handleCurrencyAmountChange((mockTypedUsd * price).toFixed(2))
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [price])
         return <div>Payment form</div>
     },
 }))
@@ -334,6 +347,8 @@ function renderScan() {
 beforeEach(() => {
     jest.clearAllMocks()
     mockSurface = null
+    mockTypedUsd = null
+    mockFieldPrices = []
     fakeClient = makeFakeClient()
     mockUseWallet.mockReturnValue({
         address: ACCOUNT,
@@ -723,4 +738,36 @@ describe('an Avenia QR funded through "Add $X"', () => {
         expect(mockPixApi.previewPayment).toHaveBeenCalledTimes(2)
         expect(mockPixApi.openPayment).not.toHaveBeenCalled()
     })
+})
+
+// Crisp report, 2026-12-31: USD 200 on a code without an amount flipped between two BRL figures, and the
+// review reloaded without end
+describe('an amount typed in USD on an Avenia code without an amount', () => {
+    it('is reviewed until its reais settle, never again at the market rate', async () => {
+        mockRoutes = [payRoute('avenia')]
+        mockTypedUsd = 200
+        mockGetCurrencyPrice.mockResolvedValue({ sell: 5.6791, buy: 5.7 })
+        mockPixApi.previewPayment.mockImplementation(async ({ amountBrl }: { amountBrl?: string }) => {
+            if (!amountBrl) {
+                throw new ApiError('no amount', { status: 400, code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' })
+            }
+            const withdrawUsd = ((Number(amountBrl) + 0.75) / 5.635).toFixed(6)
+            return { ...review, amountBrl, amountFixed: false, withdrawUsd }
+        })
+        renderScan()
+        await screen.findByText('Payment form')
+        // several debounced reviews' worth of time
+        for (let step = 0; step < 50; step++) {
+            await act(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 100))
+            })
+        }
+
+        const typed = mockPixApi.previewPayment.mock.calls.filter(([request]) => request.amountBrl)
+        expect(typed.length).toBeGreaterThan(0)
+        expect(typed.length).toBeLessThanOrEqual(3)
+        expect(mockFieldPrices.filter((price) => price === 5.6791)).toHaveLength(1)
+        const flow = mockSurface as unknown as { conversionPending: boolean }
+        expect(flow.conversionPending).toBe(false)
+    }, 15_000)
 })

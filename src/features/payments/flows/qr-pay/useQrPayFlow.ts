@@ -490,7 +490,11 @@ export function useQrPayFlowController(
     // rate row (`shownRate` below) is Avenia's own rate; another pay-route provider's is the all-in rate
     // (`pixShownRate`). Before a review names them (an open amount not typed yet, a reload of an opened
     // payment), the field converts with the market rate, as for Manteca's open-amount codes.
-    const pixPayPrice = pixPayReviewed ? Number(pixPayReviewed.amountBrl) / Number(pixPayReviewed.withdrawUsd) : null
+    // While a new amount is reviewed, the price stays at the last review's (`merchant`), as the Pix
+    // withdrawal keeps its last quote's. Back at the market rate, an amount typed in USD would convert to
+    // other reais, which are reviewed, which moves the price again: the review would never end.
+    const pixPayPriced = pixPayment.merchant
+    const pixPayPrice = pixPayPriced ? Number(pixPayPriced.amountBrl) / Number(pixPayPriced.withdrawUsd) : null
     const allInRate = isPixPay && pixPayReviewed ? Number(pixShownRate(pixPayReviewed)) : null
     // An opened payment (`?intentId=`) shows its result from its own read: the reais it paid, and the
     // USD from its history entry once paid. No live rate is asked for it, so an FX outage cannot hide
