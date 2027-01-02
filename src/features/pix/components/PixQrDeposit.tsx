@@ -18,6 +18,7 @@ import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import { useAuth } from '@/context/authContext'
 import { PixRateAndFeeCard } from '@/features/pix/components/PixRateAndFeeCard'
 import { pixRateAndFee, showsProviderRateAndFee } from '@/features/pix/pixRateAndFee'
+import { pixReturnAdviceKey } from '@/features/pix/pixReturnReason'
 import { usePixDeposit } from '@/features/pix/usePixDeposit'
 import { useExpiryCountdown } from '@/hooks/useExpiryCountdown'
 import { formatBankAmount } from '@/utils/currency'
@@ -38,6 +39,7 @@ export function PixQrDeposit({
     onBack,
     onDone,
     onNewDeposit,
+    onOtherMethod,
     onComplete,
 }: {
     intentId: string
@@ -47,6 +49,8 @@ export function PixQrDeposit({
     onDone: () => void
     /** The amount step for another deposit: offered once this code cannot be paid. */
     onNewDeposit: () => void
+    /** The Add money picker: offered when no Pix from this user can arrive. */
+    onOtherMethod: () => void
     onComplete: () => void
 }) {
     const t = useTranslations('addMoney')
@@ -106,18 +110,20 @@ export function PixQrDeposit({
     }
 
     if (phase === 'returned') {
+        // the provider takes no Pix from this user: another code would only come back too
+        const canPayAgain = deposit.returnReason !== 'payer_not_accepted'
+        // no reason sent: the provider gives none, so the money is not said to be back
+        const advice = deposit.returnReason
+            ? (pixReturnAdviceKey(deposit.returnReason) ?? 'returnedOther')
+            : 'returnedBody'
         return (
             <PageStack>
                 <NavHeader title={t('title')} onPrev={onBack} />
                 <PageStack.Center className="items-center text-center">
                     <IconBubble icon="alert" size="l" color="red" />
-                    <TitleBlock
-                        align="center"
-                        title={tDeposit('returnedTitle')}
-                        description={tDeposit('returnedBody')}
-                    />
-                    <Button variant="primary" className="w-full" onClick={onNewDeposit}>
-                        {tDeposit('startNew')}
+                    <TitleBlock align="center" title={tDeposit('returnedTitle')} description={tDeposit(advice)} />
+                    <Button variant="primary" className="w-full" onClick={canPayAgain ? onNewDeposit : onOtherMethod}>
+                        {canPayAgain ? tDeposit('startNew') : t('anotherWay')}
                     </Button>
                 </PageStack.Center>
             </PageStack>

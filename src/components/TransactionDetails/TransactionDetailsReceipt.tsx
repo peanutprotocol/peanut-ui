@@ -21,6 +21,7 @@ import { LocalRailNudge } from './provider-rows/LocalRailNudge'
 import { CardUsdAbroadNotice } from './provider-rows/CardUsdAbroadNotice'
 import { CardAdjustmentNotice } from './provider-rows/CardAdjustmentNotice'
 import { PixPayCodeNotice } from '@/features/pix/components/PixPayCodeNotice'
+import { pixReturnAdviceKey } from '@/features/pix/pixReturnReason'
 import { PerkRewardReceipt } from './provider-receipts/PerkRewardReceipt'
 import {
     hasUserProfile,
@@ -129,22 +130,23 @@ export const TransactionDetailsReceipt = ({
     // `refund.reason` joined with its undocumented `risk_rejection_reason`,
     // and marks the result "for support, not for display" (QA-08, 2026-09-24).
     const returnReasonCode = transaction.extraDataForDrawer?.returnReasonCode
+    const pixAdviceKey = transaction.extraDataForDrawer?.isPix ? pixReturnAdviceKey(returnReasonCode) : undefined
     const returnReasonLine =
         transaction.actionLabelKey !== 'type.returnedToSender'
             ? undefined
-            : returnReasonCode === 'third_party'
+            : pixAdviceKey
               ? // a Pix the provider gave back says what the deposit screen said: one sentence for both.
                 // It speaks to the payer ("your CPF"), so a shared receipt keeps the general line.
-                transaction.extraDataForDrawer?.isPix
-                  ? isPublic
-                      ? t('returnedReason')
-                      : tPixDeposit('returnedBody')
-                  : t('returnedReasonThirdParty')
-              : returnReasonCode === 'too_many_recent'
-                ? t('returnedReasonTooManyRecent')
-                : returnReasonCode === 'name_mismatch'
-                  ? t('returnedReasonNameMismatch')
-                  : t('returnedReason')
+                isPublic
+                  ? t('returnedReason')
+                  : tPixDeposit(pixAdviceKey)
+              : returnReasonCode === 'third_party'
+                ? t('returnedReasonThirdParty')
+                : returnReasonCode === 'too_many_recent'
+                  ? t('returnedReasonTooManyRecent')
+                  : returnReasonCode === 'name_mismatch'
+                    ? t('returnedReasonNameMismatch')
+                    : t('returnedReason')
     const minimumAmountDisplay = transaction.extraDataForDrawer?.minimumAmountDisplay
     // a request asked in euros says so under its dollar headline
     const requestedAmountDisplay = requestedInCurrency(transaction)

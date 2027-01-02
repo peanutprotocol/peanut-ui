@@ -13,6 +13,8 @@
 //     credit-card icon while the direction stays `qr_payment`.
 // Every strategy picks one of each (see strategies/types.ts).
 
+import type { PixDeposit } from '@/services/pix'
+
 export type TransactionDirection =
     | 'send'
     | 'receive'
@@ -56,7 +58,7 @@ export type TransactionType =
 
 /** Why the bank sent a deposit back (peanut-api-ts `DepositReturnReasonCode`).
  *  `other` gets the general explanation. */
-export type DepositReturnReasonCode = 'third_party' | 'too_many_recent' | 'name_mismatch' | 'other'
+export type DepositReturnReasonCode = NonNullable<PixDeposit['returnReason']>
 
 /** The network-fee row of a receipt. `pending`: the fee is not settled yet;
  *  `amountDisplay`, when present, is the quote the confirm screen showed,

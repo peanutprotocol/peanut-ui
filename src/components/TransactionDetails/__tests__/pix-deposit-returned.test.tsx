@@ -41,7 +41,7 @@ jest.mock('next/image', () => ({
     default: ({ src, alt }: { src: string; alt: string }) => React.createElement('img', { src, alt }),
 }))
 
-type Reason = 'third_party' | 'other'
+type Reason = 'third_party' | 'bank_not_accepted' | 'payer_not_accepted' | 'other'
 
 // R$22 quoted at about 3.84 USDC: the API books the quoted USD as the amount and keeps the reais
 const publicPart = (status: string, returned: boolean) => ({
@@ -142,6 +142,22 @@ describe('a Pix deposit the provider gave back, to its owner', () => {
         const amount = screen.getByText('$3.84', { exact: false })
         expect(amount.closest('h1')).toHaveClass('line-through')
     })
+
+    it.each([
+        ['bank_not_accepted', en.pix.deposit.returnedBankNotAccepted],
+        ['payer_not_accepted', en.pix.deposit.returnedPayerNotAccepted],
+    ] as const)(
+        '%s: the deposit screen’s sentence to the owner, the general line on a shared receipt',
+        (reason, line) => {
+            const transaction = details(ownerDeposit('FAILED', { reason }))
+            const { unmount } = render(<Header transaction={transaction} />, { wrapper: IntlWrapper })
+            expect(screen.getByText(line)).toBeInTheDocument()
+            unmount()
+            render(<Header transaction={transaction} isPublic />, { wrapper: IntlWrapper })
+            expect(screen.queryByText(line)).toBeNull()
+            expect(screen.getByText(en.transaction.returnedReason)).toBeInTheDocument()
+        }
+    )
 
     it('other: the general line', () => {
         render(<Header transaction={details(ownerDeposit('FAILED', { reason: 'other' }))} />, { wrapper: IntlWrapper })

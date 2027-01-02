@@ -8935,6 +8935,11 @@ export interface paths {
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
                             providerFeeBrl?: string;
+                            /**
+                             * @description Why the provider gave the Pix back to the payer, on a returned deposit only. `third_party`: pay from an account under the user’s CPF. `bank_not_accepted`: pay from another bank. `payer_not_accepted`: the provider takes no Pix from this user, so paying again cannot work. Any other value: the general explanation.
+                             * @enum {string}
+                             */
+                            returnReason?: "third_party" | "too_many_recent" | "name_mismatch" | "bank_not_accepted" | "payer_not_accepted" | "other";
                             /** @description The intent’s own status, as stored */
                             status: string;
                             /** @description USDC the wallet receives, after every fee */
@@ -9348,6 +9353,11 @@ export interface paths {
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
                             providerFeeBrl?: string;
+                            /**
+                             * @description Why the provider gave the Pix back to the payer, on a returned deposit only. `third_party`: pay from an account under the user’s CPF. `bank_not_accepted`: pay from another bank. `payer_not_accepted`: the provider takes no Pix from this user, so paying again cannot work. Any other value: the general explanation.
+                             * @enum {string}
+                             */
+                            returnReason?: "third_party" | "too_many_recent" | "name_mismatch" | "bank_not_accepted" | "payer_not_accepted" | "other";
                             /** @description The intent’s own status, as stored */
                             status: string;
                             /** @description USDC the wallet receives, after every fee */
