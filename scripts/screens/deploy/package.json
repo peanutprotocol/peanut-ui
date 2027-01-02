@@ -5,6 +5,6 @@
     "type": "module",
     "dependencies": {
         "jose": "6.2.12",
-        "wrangler": "4.40.2"
+        "wrangler": "4.171.1"
     }
 }

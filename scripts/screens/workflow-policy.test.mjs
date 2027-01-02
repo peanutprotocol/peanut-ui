@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFile, spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { currentCaptureReview } from './check-review-current.mjs'
 
@@ -10,6 +15,7 @@ const baseline = readFileSync('.github/workflows/screen-library-baseline.yml', '
 const publisher = readFileSync('.github/workflows/screen-library-publish.yml', 'utf8')
 const gallery = readFileSync('.github/workflows/screen-library-gallery.yml', 'utf8')
 const collections = readFileSync('.github/workflows/screen-library-collection.yml', 'utf8')
+const supplyChain = readFileSync('.github/workflows/supply-chain-check.yml', 'utf8')
 const publishRun = readFileSync('scripts/screens/publish-run.mjs', 'utf8')
 const baselinePublisher = readFileSync('scripts/screens/publish-baseline-viewports.mjs', 'utf8')
 const captureDecision = readFileSync('scripts/screens/decide-capture.mjs', 'utf8')
@@ -338,5 +344,103 @@ test('collection API and MCP setup retain the shared Access audience', () => {
         const step = steps.find((entry) => entry.startsWith(`name: ${name}\n`))
         assert.ok(step, name)
         assert.match(step, /^ {18}SCREEN_LIBRARY_ACCESS_AUD: \$\{\{ vars\.SCREEN_LIBRARY_ACCESS_AUD \}\}$/m)
+    }
+})
+
+test('every npm-installed Screen Library package passes the minimum release age check', () => {
+    const packages = readdirSync('scripts/screens').filter((name) =>
+        existsSync(`scripts/screens/${name}/package-lock.json`)
+    )
+    assert.ok(packages.length > 0)
+    const checked = supplyChain.match(/for package in ([^;\n]+); do\n([\s\S]*?)\n\s+done/)
+    assert.ok(checked, 'the workflow must check the packages that pnpm does not install')
+    assert.deepEqual(checked[1].trim().split(/\s+/).sort(), packages.sort())
+    assert.match(
+        checked[2],
+        /check-min-release-age\.mjs --head "scripts\/screens\/\$package\/package-lock\.json" --base /
+    )
+    for (const file of ['package.json', 'package-lock.json'])
+        assert.ok(supplyChain.includes(`- 'scripts/screens/*/${file}'`), `a ${file} change must start the check`)
+})
+
+test('the release age check still runs for a package that the base branch does not have', () => {
+    const loop = supplyChain.match(/for package in [^\n]+; do\n[\s\S]*?\n\s+done/)
+    assert.ok(loop)
+    const directory = mkdtempSync(join(tmpdir(), 'screen-library-age-'))
+    try {
+        const command = (name, body) => {
+            writeFileSync(join(directory, name), `#!/bin/sh\n${body}\n`)
+            chmodSync(join(directory, name), 0o755)
+        }
+        command('git', 'case "$2" in *new-package*) exit 128 ;; *) echo "{}" ;; esac')
+        // The arguments are: script --head <path> --base <path>
+        command('node', 'if [ -e "$5" ]; then echo "$3 with base"; else echo "$3 without base"; fi')
+        const script = loop[0]
+            .replace(/for package in [^;]+;/, 'for package in new-package old-package;')
+            .replaceAll('/tmp/', `${directory}/`)
+        const run = spawnSync('bash', ['-e', '-c', script], {
+            encoding: 'utf8',
+            env: { ...process.env, BASE_REF: 'dev', PATH: `${directory}:${process.env.PATH}` },
+        })
+        assert.equal(run.status, 0, run.stderr)
+        assert.deepEqual(run.stdout.trim().split('\n'), [
+            'scripts/screens/new-package/package-lock.json without base',
+            'scripts/screens/old-package/package-lock.json with base',
+        ])
+    } finally {
+        rmSync(directory, { recursive: true, force: true })
+    }
+})
+
+test('the release age check finds a new indirect version when only the lockfile changes', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'lockfile-age-'))
+    const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString()
+    const published = { direct: { '1.0.0': daysAgo(90) }, indirect: { '2.0.0': daysAgo(60), '2.0.1': daysAgo(1) } }
+    const asked = []
+    const registry = createServer((request, response) => {
+        const name = request.url.slice(1)
+        asked.push(name)
+        if (name === 'throttled') response.statusCode = 429
+        response.end(JSON.stringify({ time: published[name] }))
+    })
+    await new Promise((ready) => registry.listen(0, '127.0.0.1', ready))
+    const lockfile = (file, indirect, extra = {}) => {
+        const path = join(directory, file)
+        const packages = {
+            '': { dependencies: { direct: '1.0.0' } },
+            'node_modules/direct': { version: '1.0.0' },
+            'node_modules/direct/node_modules/indirect': { version: indirect },
+            ...extra,
+        }
+        writeFileSync(path, JSON.stringify({ lockfileVersion: 3, packages }))
+        return path
+    }
+    const check = (head, base) =>
+        promisify(execFile)(process.execPath, ['scripts/check-min-release-age.mjs', '--head', head, '--base', base], {
+            env: { ...process.env, NPM_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
+        })
+    try {
+        const base = lockfile('base.json', '2.0.0')
+        await assert.rejects(check(lockfile('head.json', '2.0.1'), base), (error) => {
+            assert.equal(error.code, 1)
+            assert.match(error.stderr, /indirect@2\.0\.1/)
+            return true
+        })
+        assert.deepEqual(asked, ['indirect'], 'an unchanged version is not checked again')
+        assert.match((await check(base, base)).stdout, /nothing to check/)
+        assert.match((await check(base, join(directory, 'missing.json'))).stdout, /all 2 dep\(s\) meet/)
+        // The first is refused with HTTP 429, the second has no release date.
+        for (const name of ['throttled', 'undated']) {
+            const head = lockfile('unverified.json', '2.0.0', { [`node_modules/${name}`]: { version: '3.0.0' } })
+            await assert.rejects(check(head, base), (error) => {
+                assert.equal(error.code, 1)
+                assert.match(error.stderr, new RegExp(`warn ${name}@3\\.0\\.0`))
+                return true
+            })
+            assert.equal(asked.filter((asking) => asking === name).length, 3, 'a failed lookup is tried again')
+        }
+    } finally {
+        registry.close()
+        rmSync(directory, { recursive: true, force: true })
     }
 })
